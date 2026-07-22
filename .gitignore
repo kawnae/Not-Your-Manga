@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+.output/
+.vinxi/
+dist/
+.wrangler/
+.tanstack/
+
+# Vite
+*.local
+
+# Environment
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# TypeScript
+*.tsbuildinfo
