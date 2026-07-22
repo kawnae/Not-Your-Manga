@@ -1,0 +1,185 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Kanso design system.
+ * Brand: #1F6F5F (primary), #2FA084 (accent), #6FCF97 (accent-soft), #EEEEEE (surface tint)
+ * All colors in oklch. Dark mode tuned for accessibility (contrast >= 4.5:1).
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --font-display:
+    "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-meta: "Source Sans 3", "Inter", sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px rgb(0 0 0 / 0.04);
+}
+
+:root {
+  --radius: 0.5rem;
+  /* Warm neutral off-white, easier on the eyes than pure #EEE */
+  --background: oklch(0.985 0.002 120);
+  --foreground: oklch(0.22 0.02 180);
+  --surface: oklch(0.945 0.005 150);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.02 180);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.02 180);
+  /* #1F6F5F */
+  --primary: oklch(0.474 0.075 173);
+  --primary-foreground: oklch(0.985 0.002 120);
+  /* #2FA084 */
+  --accent: oklch(0.63 0.11 170);
+  --accent-foreground: oklch(0.99 0.002 120);
+  /* #6FCF97 */
+  --accent-soft: oklch(0.82 0.095 158);
+  --secondary: oklch(0.945 0.005 150);
+  --secondary-foreground: oklch(0.28 0.03 180);
+  --muted: oklch(0.945 0.005 150);
+  --muted-foreground: oklch(0.48 0.015 180);
+  --destructive: oklch(0.58 0.2 25);
+  --destructive-foreground: oklch(0.99 0.002 120);
+  --border: oklch(0.9 0.006 160);
+  --input: oklch(0.9 0.006 160);
+  --ring: oklch(0.63 0.11 170);
+}
+
+.dark {
+  --background: oklch(0.18 0.012 175);
+  --foreground: oklch(0.955 0.005 150);
+  --surface: oklch(0.225 0.014 175);
+  --card: oklch(0.225 0.014 175);
+  --card-foreground: oklch(0.955 0.005 150);
+  --popover: oklch(0.225 0.014 175);
+  --popover-foreground: oklch(0.955 0.005 150);
+  /* Lighter primary in dark for readable text-on-dark */
+  --primary: oklch(0.82 0.09 165);
+  --primary-foreground: oklch(0.18 0.012 175);
+  /* Slightly desaturated accent so it doesn't glow */
+  --accent: oklch(0.7 0.1 168);
+  --accent-foreground: oklch(0.15 0.01 175);
+  --accent-soft: oklch(0.6 0.07 160);
+  --secondary: oklch(0.27 0.015 175);
+  --secondary-foreground: oklch(0.955 0.005 150);
+  --muted: oklch(0.27 0.015 175);
+  /* AA contrast against --background */
+  --muted-foreground: oklch(0.75 0.012 170);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-foreground: oklch(0.99 0.002 120);
+  --border: oklch(0.32 0.012 175);
+  --input: oklch(0.32 0.012 175);
+  --ring: oklch(0.7 0.1 168);
+}
+
+/* Reader forces its own dark palette regardless of app theme */
+.reader-scope {
+  --background: oklch(0.16 0.008 175);
+  --foreground: oklch(0.95 0.005 150);
+  --muted-foreground: oklch(0.72 0.012 170);
+  --border: oklch(0.28 0.012 175);
+  color: var(--foreground);
+  background-color: var(--background);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+}
+
+@utility font-meta {
+  font-family: var(--font-meta);
+  font-feature-settings: "tnum";
+}
+
+@utility tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-family: var(--font-meta);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--color-foreground);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+@utility tag-chip-interactive {
+  cursor: pointer;
+  &:hover {
+    background-color: color-mix(
+      in oklab,
+      var(--color-accent) 12%,
+      var(--color-surface)
+    );
+    border-color: color-mix(
+      in oklab,
+      var(--color-accent) 40%,
+      var(--color-border)
+    );
+  }
+}

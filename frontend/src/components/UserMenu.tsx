@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ChevronDown,
+  UserRoundPen,
+  Heart,
+  BookOpen,
+  CheckCircle2,
+  History,
+  FolderOpen,
+  Rss,
+  Bell,
+  MessageSquare,
+  Upload,
+  ArrowLeftRight,
+  Settings,
+  LogOut,
+} from "lucide-react";
+import { signOut, type AuthUser } from "@/lib/auth";
+
+const menuItems: { label: string; icon: typeof Heart; to: string }[] = [
+  { label: "Edit Profile", icon: UserRoundPen, to: "/profile/edit" },
+  { label: "Following Titles", icon: Heart, to: "/library" },
+  { label: "Reading", icon: BookOpen, to: "/library" },
+  { label: "Completed", icon: CheckCircle2, to: "/library" },
+  { label: "Read History", icon: History, to: "/library" },
+  { label: "Collections", icon: FolderOpen, to: "/library" },
+  { label: "Feed", icon: Rss, to: "/library" },
+  { label: "Notifications", icon: Bell, to: "/library" },
+  { label: "Comments", icon: MessageSquare, to: "/library" },
+  { label: "Uploaded Chapters", icon: Upload, to: "/library" },
+  { label: "Import / Export", icon: ArrowLeftRight, to: "/library" },
+  { label: "Settings", icon: Settings, to: "/library" },
+];
+
+export function UserMenu({ user }: { user: AuthUser }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2 pr-2.5 text-sm text-foreground transition hover:bg-surface"
+      >
+        <span
+          aria-hidden
+          className="grid h-6 w-6 place-items-center rounded-full font-display text-[11px] font-semibold text-primary-foreground"
+          style={{
+            background:
+              "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+          }}
+        >
+          {user.initial}
+        </span>
+        <span className="hidden max-w-[8rem] truncate sm:inline">
+          {user.name}
+        </span>
+        <ChevronDown
+          className="h-3.5 w-3.5 text-muted-foreground"
+          strokeWidth={1.5}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+          <div className="border-b border-border px-3 py-3">
+            <p className="truncate font-display text-sm font-semibold text-foreground">
+              {user.name}
+            </p>
+            <p className="truncate font-meta text-xs text-muted-foreground">
+              {user.email}
+            </p>
+          </div>
+          <ul className="max-h-[60vh] overflow-y-auto p-1">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.label}>
+                  <Link
+                    to={item.to}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-3 rounded-md px-3 py-2 font-meta text-sm text-muted-foreground transition hover:bg-surface hover:text-foreground"
+                  >
+                    <Icon className="h-4 w-4" strokeWidth={1.5} />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="border-t border-border p-1">
+            <button
+              type="button"
+              onClick={() => {
+                signOut();
+                setOpen(false);
+                navigate({ to: "/" });
+              }}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left font-meta text-sm text-muted-foreground transition hover:bg-surface hover:text-foreground"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.5} />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
