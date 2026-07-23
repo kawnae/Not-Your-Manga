@@ -7,13 +7,13 @@ import { mangaList, genresIndex } from "@/lib/manga-data";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Kanso — Calm manga reading" },
+      { title: "NotYourManga — Calm manga reading" },
       {
         name: "description",
         content:
           "Browse a curated library of manga in a calm, distraction-free reader. Continue where you left off, track favorites, and discover new series.",
       },
-      { property: "og:title", content: "Kanso — Calm manga reading" },
+      { property: "og:title", content: "NotYourManga — Calm manga reading" },
       { property: "og:url", content: "/" },
     ],
     links: [{ rel: "canonical", href: "/" }],
@@ -176,23 +176,6 @@ function HomePage() {
           </div>
         </div>
       </section>
-
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <p className="font-meta">© 2026 Kanso · A minimalist manga reader</p>
-          <div className="flex gap-6 font-meta">
-            <a href="#" className="transition hover:text-foreground">
-              About
-            </a>
-            <a href="#" className="transition hover:text-foreground">
-              Terms
-            </a>
-            <a href="#" className="transition hover:text-foreground">
-              Privacy
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

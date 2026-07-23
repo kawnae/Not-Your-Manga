@@ -4,12 +4,14 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { SiteFooter } from "../components/SiteFooter";
 
 function NotFoundComponent() {
   return (
@@ -78,15 +80,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: "Kanso — Calm manga reading" },
+        { title: "NotYourManga — Calm manga reading" },
         {
           name: "description",
           content:
-            "Kanso is a minimalist manga reading platform. Browse, bookmark, and read your library in a calm, distraction-free interface.",
+            "NotYourManga is a minimalist manga reading platform. Browse, bookmark, and read your library in a calm, distraction-free interface.",
         },
-        { name: "author", content: "Kanso" },
-        { property: "og:site_name", content: "Kanso" },
-        { property: "og:title", content: "Kanso — Calm manga reading" },
+        { name: "author", content: "NotYourManga" },
+        { property: "og:site_name", content: "NotYourManga" },
+        { property: "og:title", content: "NotYourManga — Calm manga reading" },
         {
           property: "og:description",
           content:
@@ -133,10 +135,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const isReader = useRouterState({
+    select: (s) =>
+      s.matches.some((m) => m.routeId === "/manga/$slug/chapter/$chapterId"),
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
+      {!isReader && <SiteFooter />}
     </QueryClientProvider>
   );
 }

@@ -1,0 +1,844 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  Search,
+  SlidersHorizontal,
+  LayoutGrid,
+  List,
+  UserRoundPen,
+  Heart,
+  BookOpen,
+  CheckCircle2,
+  History,
+  FolderOpen,
+  Rss,
+  Bell,
+  MessageSquare,
+  Upload,
+  ArrowLeftRight,
+  Settings,
+  Save,
+  Menu,
+  X,
+} from "lucide-react";
+import { SiteHeader } from "@/components/SiteHeader";
+import { mangaList, genresIndex } from "@/lib/manga-data";
+import { signIn, useAuth } from "@/lib/auth";
+
+export const Route = createFileRoute("/library")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: "My Library — NotYourManga" },
+      {
+        name: "description",
+        content:
+          "Your personal manga library. Track what you're reading, what you've completed, and what's on your list.",
+      },
+      { property: "og:title", content: "My Library — NotYourManga" },
+    ],
+    links: [{ rel: "canonical", href: "/library" }],
+  }),
+  component: LibraryPage,
+});
+
+const sidebarItems = [
+  { label: "Edit Profile", icon: UserRoundPen },
+  { label: "Following Titles", icon: Heart, active: true },
+  { label: "Reading", icon: BookOpen },
+  { label: "Completed", icon: CheckCircle2 },
+  { label: "Read History", icon: History },
+  { label: "Collections", icon: FolderOpen },
+  { label: "Feed", icon: Rss },
+  { label: "Notifications", icon: Bell },
+  { label: "Comments", icon: MessageSquare },
+  { label: "Uploaded Chapters", icon: Upload },
+  { label: "Import / Export", icon: ArrowLeftRight },
+  { label: "Settings", icon: Settings },
+];
+
+const libraryTabs = [
+  "All",
+  "Reading",
+  "Completed",
+  "On-Hold",
+  "Plan to Read",
+  "Dropped",
+] as const;
+const sortOptions = [
+  "Recently updated",
+  "Recently added",
+  "Recently read",
+] as const;
+
+const stats = [
+  { label: "Titles", value: "128" },
+  { label: "Chapters", value: "3,412" },
+  { label: "Comments", value: "84" },
+  { label: "Collections", value: "12" },
+  { label: "Likes", value: "1.2K" },
+];
+
+const statusOptions = ["Ongoing", "Completed", "Hiatus"] as const;
+const typeOptions = ["Manga", "Manhwa", "Manhua"] as const;
+
+function LibraryPage() {
+  const navigate = useNavigate({ from: Route.fullPath });
+  const { tab } = Route.useSearch();
+  const [activeTab, setActiveTab] =
+    useState<(typeof libraryTabs)[number]>("All");
+  const [activeSort, setActiveSort] =
+    useState<(typeof sortOptions)[number]>("Recently updated");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [activeSidebar, setActiveSidebar] = useState(() =>
+    tab === "edit-profile" ? "Edit Profile" : "Following Titles",
+  );
+  const [query, setQuery] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [minRating, setMinRating] = useState(0);
+  const isEditProfile = activeSidebar === "Edit Profile";
+
+  useEffect(() => {
+    if (tab === "edit-profile") {
+      setActiveSidebar("Edit Profile");
+      return;
+    }
+    setActiveSidebar((current) =>
+      current === "Edit Profile" ? "Following Titles" : current,
+    );
+  }, [tab]);
+
+  function selectSidebar(label: string) {
+    setActiveSidebar(label);
+    void navigate({
+      search: (prev) => ({
+        ...prev,
+        tab: label === "Edit Profile" ? "edit-profile" : undefined,
+      }),
+      replace: true,
+    });
+  }
+
+  const activeFilterCount =
+    selectedGenres.length +
+    selectedStatuses.length +
+    selectedTypes.length +
+    (minRating > 0 ? 1 : 0);
+
+  const titles = useMemo(() => {
+    const doubled = [...mangaList, ...mangaList].map((m, i) => ({
+      ...m,
+      _k: i,
+    }));
+    const q = query.trim().toLowerCase();
+    return doubled.filter((m) => {
+      if (q) {
+        const hit =
+          m.title.toLowerCase().includes(q) ||
+          m.author.toLowerCase().includes(q) ||
+          m.genres.some((g) => g.toLowerCase().includes(q));
+        if (!hit) return false;
+      }
+      if (
+        selectedGenres.length &&
+        !selectedGenres.every((g) => m.genres.includes(g))
+      )
+        return false;
+      if (selectedStatuses.length && !selectedStatuses.includes(m.status))
+        return false;
+      if (selectedTypes.length && !selectedTypes.includes(m.type)) return false;
+      if (minRating > 0 && m.rating < minRating) return false;
+      return true;
+    });
+  }, [query, selectedGenres, selectedStatuses, selectedTypes, minRating]);
+
+  function toggle<T extends string>(
+    setter: (v: string[]) => void,
+    list: string[],
+    v: T,
+  ) {
+    setter(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  }
+
+  function clearFilters() {
+    setSelectedGenres([]);
+    setSelectedStatuses([]);
+    setSelectedTypes([]);
+    setMinRating(0);
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Profile banner */}
+        <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+              <div
+                aria-hidden
+                className="grid h-16 w-16 shrink-0 place-items-center rounded-full font-display text-xl font-semibold text-primary-foreground sm:h-20 sm:w-20 sm:text-2xl"
+                style={{
+                  background:
+                    "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+                }}
+              >
+                A
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-xl font-semibold sm:text-2xl">
+                  akira_reads
+                </h1>
+                <p className="mt-1 font-meta text-xs text-muted-foreground sm:text-sm">
+                  Reader since 2022 · Tokyo
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className="tag-chip">Slice of Life</span>
+                  <span className="tag-chip">Seinen</span>
+                  <span className="tag-chip">Historical</span>
+                </div>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-3 gap-4 sm:grid-cols-5 sm:gap-6 lg:border-l lg:border-border lg:pl-8">
+              {stats.map((s) => (
+                <div key={s.label} className="min-w-0">
+                  <dt className="font-meta text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+                    {s.label}
+                  </dt>
+                  <dd className="mt-1 font-display text-lg font-semibold text-foreground sm:text-xl">
+                    {s.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Mobile sidebar toggle */}
+        <div className="mt-6 lg:hidden">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
+          >
+            <Menu className="h-4 w-4" strokeWidth={1.5} />
+            Profile menu
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+          {/* Sidebar (desktop) */}
+          <aside className="hidden lg:block">
+            <nav className="sticky top-24 rounded-xl border border-border bg-card p-2">
+              <SidebarList active={activeSidebar} onSelect={selectSidebar} />
+            </nav>
+          </aside>
+
+          {/* Sidebar (mobile drawer) */}
+          {sidebarOpen && (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <div
+                className="absolute inset-0 bg-black/60"
+                onClick={() => setSidebarOpen(false)}
+              />
+              <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] overflow-y-auto border-r border-border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between px-2 py-1">
+                  <span className="font-display text-sm font-semibold">
+                    Profile
+                  </span>
+                  <button
+                    aria-label="Close menu"
+                    onClick={() => setSidebarOpen(false)}
+                    className="rounded-md p-1 text-muted-foreground hover:bg-surface hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+                <SidebarList
+                  active={activeSidebar}
+                  onSelect={(l) => {
+                    selectSidebar(l);
+                    setSidebarOpen(false);
+                  }}
+                />
+              </aside>
+            </div>
+          )}
+
+          {/* Main */}
+          <main className="min-w-0">
+            <header className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {isEditProfile ? "Edit Profile" : "Following Titles"}
+                </h2>
+                <p className="mt-1 font-meta text-sm text-muted-foreground">
+                  {isEditProfile
+                    ? "Update how you appear across NotYourManga."
+                    : `${titles.length} titles in your library`}
+                </p>
+              </div>
+            </header>
+
+            {isEditProfile ? (
+              <LibraryProfileEditor />
+            ) : (
+              <>
+                {/* Tabs */}
+                <div className="mt-5 -mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+                  {libraryTabs.map((t) => {
+                    const isActive = t === activeTab;
+                    return (
+                      <button
+                        key={t}
+                        onClick={() => setActiveTab(t)}
+                        className={
+                          "whitespace-nowrap rounded-md px-3.5 py-1.5 font-meta text-sm transition " +
+                          (isActive
+                            ? "bg-accent/15 text-accent"
+                            : "text-muted-foreground hover:bg-surface hover:text-foreground")
+                        }
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Search + filters row */}
+                <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto]">
+                  <div className="relative min-w-0">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                      strokeWidth={1.5}
+                    />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search titles in your library…"
+                      className="h-10 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    />
+                  </div>
+                  <button
+                    onClick={() => setFiltersOpen((v) => !v)}
+                    aria-expanded={filtersOpen}
+                    className={
+                      "inline-flex h-10 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition " +
+                      (filtersOpen || activeFilterCount > 0
+                        ? "border-accent/50 bg-accent/10 text-accent"
+                        : "border-border bg-surface text-foreground hover:border-accent/40 hover:text-accent")
+                    }
+                  >
+                    <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
+                    Advanced filters
+                    {activeFilterCount > 0 && (
+                      <span className="ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-foreground">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {filtersOpen && (
+                  <div className="mt-4 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-5">
+                    <FilterGroup label="Genres">
+                      <div className="flex flex-wrap gap-2">
+                        {genresIndex.map((g) => {
+                          const on = selectedGenres.includes(g);
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() =>
+                                toggle(setSelectedGenres, selectedGenres, g)
+                              }
+                              className={
+                                "rounded-full border px-3 py-1 font-meta text-xs transition " +
+                                (on
+                                  ? "border-accent/50 bg-accent/15 text-accent"
+                                  : "border-border bg-surface text-muted-foreground hover:text-foreground")
+                              }
+                            >
+                              {g}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </FilterGroup>
+
+                    <div className="grid gap-5 sm:grid-cols-3">
+                      <FilterGroup label="Status">
+                        <div className="flex flex-wrap gap-2">
+                          {statusOptions.map((s) => {
+                            const on = selectedStatuses.includes(s);
+                            return (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() =>
+                                  toggle(
+                                    setSelectedStatuses,
+                                    selectedStatuses,
+                                    s,
+                                  )
+                                }
+                                className={
+                                  "rounded-full border px-3 py-1 font-meta text-xs transition " +
+                                  (on
+                                    ? "border-accent/50 bg-accent/15 text-accent"
+                                    : "border-border bg-surface text-muted-foreground hover:text-foreground")
+                                }
+                              >
+                                {s}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </FilterGroup>
+
+                      <FilterGroup label="Type">
+                        <div className="flex flex-wrap gap-2">
+                          {typeOptions.map((t) => {
+                            const on = selectedTypes.includes(t);
+                            return (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() =>
+                                  toggle(setSelectedTypes, selectedTypes, t)
+                                }
+                                className={
+                                  "rounded-full border px-3 py-1 font-meta text-xs transition " +
+                                  (on
+                                    ? "border-accent/50 bg-accent/15 text-accent"
+                                    : "border-border bg-surface text-muted-foreground hover:text-foreground")
+                                }
+                              >
+                                {t}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </FilterGroup>
+
+                      <FilterGroup
+                        label={`Min rating: ${minRating.toFixed(1)}`}
+                      >
+                        <input
+                          type="range"
+                          min={0}
+                          max={5}
+                          step={0.5}
+                          value={minRating}
+                          onChange={(e) => setMinRating(Number(e.target.value))}
+                          className="w-full accent-[oklch(0.63_0.11_170)]"
+                        />
+                      </FilterGroup>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <p className="font-meta text-xs text-muted-foreground">
+                        {activeFilterCount} filter
+                        {activeFilterCount === 1 ? "" : "s"} applied
+                      </p>
+                      <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="rounded-md border border-border bg-surface px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-accent/40 hover:text-accent"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Sort + view toggle */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {sortOptions.map((s) => {
+                      const isActive = s === activeSort;
+                      return (
+                        <button
+                          key={s}
+                          onClick={() => setActiveSort(s)}
+                          className={
+                            "rounded-full border px-3 py-1 font-meta text-xs transition " +
+                            (isActive
+                              ? "border-accent/50 bg-accent/10 text-accent"
+                              : "border-border bg-surface text-muted-foreground hover:text-foreground")
+                          }
+                        >
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-1">
+                    <button
+                      aria-label="Grid view"
+                      onClick={() => setView("grid")}
+                      className={
+                        "rounded p-1.5 transition " +
+                        (view === "grid"
+                          ? "bg-accent/15 text-accent"
+                          : "text-muted-foreground hover:text-foreground")
+                      }
+                    >
+                      <LayoutGrid className="h-4 w-4" strokeWidth={1.5} />
+                    </button>
+                    <button
+                      aria-label="List view"
+                      onClick={() => setView("list")}
+                      className={
+                        "rounded p-1.5 transition " +
+                        (view === "list"
+                          ? "bg-accent/15 text-accent"
+                          : "text-muted-foreground hover:text-foreground")
+                      }
+                    >
+                      <List className="h-4 w-4" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Grid / List */}
+                {view === "grid" ? (
+                  <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                    {titles.map((m) => (
+                      <li key={m._k}>
+                        <LibraryCard manga={m} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <ul className="mt-6 divide-y divide-border rounded-xl border border-border bg-card">
+                    {titles.map((m) => (
+                      <li key={m._k}>
+                        <LibraryRow manga={m} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SidebarList({
+  active,
+  onSelect,
+}: {
+  active: string;
+  onSelect: (label: string) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {sidebarItems.map((item) => {
+        const Icon = item.icon;
+        const isActive = active === item.label;
+        return (
+          <li key={item.label}>
+            <button
+              onClick={() => onSelect(item.label)}
+              className={
+                "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left font-meta text-sm transition " +
+                (isActive
+                  ? "bg-accent/15 text-accent"
+                  : "text-muted-foreground hover:bg-surface hover:text-foreground")
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span className="truncate">{item.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+type LibraryManga = (typeof mangaList)[number] & { _k?: number };
+
+function LibraryCard({ manga }: { manga: LibraryManga }) {
+  const progress =
+    typeof manga.progress === "number"
+      ? Math.round(manga.progress * 100)
+      : null;
+  return (
+    <Link
+      to="/manga/$slug"
+      params={{ slug: manga.slug }}
+      className="group block"
+    >
+      <div className="overflow-hidden rounded-md bg-surface">
+        <div className="aspect-[3/4] w-full overflow-hidden">
+          <img
+            src={manga.cover}
+            alt={manga.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+          />
+        </div>
+        {progress !== null && (
+          <div className="h-0.5 w-full bg-border">
+            <div
+              className="h-full bg-accent"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        )}
+      </div>
+      <div className="mt-2.5 space-y-1">
+        <h3 className="line-clamp-2 font-display text-sm font-medium text-foreground group-hover:text-accent">
+          {manga.title}
+        </h3>
+        <p className="font-meta text-[11px] text-muted-foreground">
+          {progress !== null
+            ? `Ch. ${manga.latestChapter.number} · ${progress}% read`
+            : `Ch. ${manga.latestChapter.number}`}
+        </p>
+        <p className="font-meta text-[11px] text-muted-foreground">
+          Updated {manga.latestChapter.date}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+function LibraryRow({ manga }: { manga: LibraryManga }) {
+  const progress =
+    typeof manga.progress === "number"
+      ? Math.round(manga.progress * 100)
+      : null;
+  return (
+    <Link
+      to="/manga/$slug"
+      params={{ slug: manga.slug }}
+      className="flex items-center gap-4 p-3 transition hover:bg-surface/60"
+    >
+      <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-surface">
+        <img
+          src={manga.cover}
+          alt={manga.title}
+          className="h-full w-full object-cover"
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-display text-sm font-medium text-foreground">
+          {manga.title}
+        </h3>
+        <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
+          {manga.author} · {manga.genres.slice(0, 2).join(", ")}
+        </p>
+      </div>
+      <div className="hidden sm:block text-right">
+        <p className="font-meta text-xs text-foreground">
+          Ch. {manga.latestChapter.number}
+        </p>
+        <p className="font-meta text-[11px] text-muted-foreground">
+          {manga.latestChapter.date}
+        </p>
+      </div>
+      {progress !== null && (
+        <div className="hidden w-24 sm:block">
+          <div className="h-1 w-full rounded-full bg-border">
+            <div
+              className="h-full rounded-full bg-accent"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="mt-1 text-right font-meta text-[10px] text-muted-foreground">
+            {progress}%
+          </p>
+        </div>
+      )}
+    </Link>
+  );
+}
+
+function FilterGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <p className="mb-2 font-meta text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+      <div className="[&_input]:border-border [&_input]:bg-surface [&_input]:text-foreground [&_select]:border-border [&_select]:bg-surface [&_select]:text-foreground [&_textarea]:border-border [&_textarea]:bg-surface [&_textarea]:text-foreground">
+        {children}
+      </div>
+    </label>
+  );
+}
+
+function LibraryProfileEditor() {
+  const { user } = useAuth();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [bio, setBio] = useState("Reader since 2022 · Tokyo");
+  const [location, setLocation] = useState("Tokyo");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name);
+    setEmail(user.email);
+  }, [user]);
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!email) return;
+    signIn({ name, email });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
+
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <div className="flex items-center gap-5">
+        <div
+          aria-hidden
+          className="grid h-20 w-20 shrink-0 place-items-center rounded-full font-display text-2xl font-semibold text-primary-foreground"
+          style={{
+            background:
+              "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+          }}
+        >
+          {(name[0] || "?").toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <p className="font-display text-lg font-semibold">
+            {name || "Your name"}
+          </p>
+          <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
+            {email || "you@example.com"}
+          </p>
+          <button
+            type="button"
+            className="mt-2 rounded-md border border-border bg-surface px-3 py-1 font-meta text-xs text-foreground transition hover:border-accent/40 hover:text-accent"
+          >
+            Change avatar
+          </button>
+        </div>
+      </div>
+
+      <form className="mt-8 grid gap-5 sm:grid-cols-2" onSubmit={onSubmit}>
+        <Field label="Display name">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="input-base"
+            placeholder="Your name"
+            maxLength={32}
+          />
+        </Field>
+        <Field label="Email">
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            type="email"
+            className="input-base"
+            placeholder="you@example.com"
+          />
+        </Field>
+        <Field label="Location">
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            className="input-base"
+            placeholder="City, Country"
+          />
+        </Field>
+        <Field label="Preferred language">
+          <select className="input-base">
+            <option>English</option>
+            <option>Japanese</option>
+            <option>Korean</option>
+            <option>Chinese</option>
+          </select>
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Bio">
+            <textarea
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              rows={3}
+              className="input-base resize-none py-2"
+              placeholder="A little about your reading taste..."
+              maxLength={160}
+            />
+          </Field>
+          <p className="mt-1 text-right font-meta text-[11px] text-muted-foreground">
+            {bio.length}/160
+          </p>
+        </div>
+
+        <div className="sm:col-span-2 flex items-center justify-between gap-3 pt-2">
+          <p className="font-meta text-xs text-muted-foreground">
+            {saved ? "Saved." : "Changes save to this browser."}
+          </p>
+          <button
+            type="submit"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+          >
+            <Save className="h-4 w-4" strokeWidth={1.5} />
+            Save changes
+          </button>
+        </div>
+      </form>
+
+      <style>{`
+        .input-base {
+          height: 2.5rem;
+          width: 100%;
+          border-radius: 0.375rem;
+          border: 1px solid hsl(var(--border, 0 0% 90%));
+          background: var(--surface, transparent);
+          padding-left: 0.75rem;
+          padding-right: 0.75rem;
+          font-size: 0.875rem;
+          color: inherit;
+        }
+        .input-base:focus {
+          outline: none;
+          border-color: oklch(0.63 0.11 170);
+          box-shadow: 0 0 0 2px oklch(0.63 0.11 170 / 0.25);
+        }
+      `}</style>
+    </section>
+  );
+}

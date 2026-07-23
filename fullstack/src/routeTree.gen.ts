@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as ProfileEditRouteImport } from './routes/profile.edit'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
 import { Route as MangaSlugChapterChapterIdRouteImport } from './routes/manga.$slug.chapter.$chapterId'
 
@@ -37,11 +36,6 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProfileEditRoute = ProfileEditRouteImport.update({
-  id: '/profile/edit',
-  path: '/profile/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const MangaSlugIndexRoute = MangaSlugIndexRouteImport.update({
   id: '/manga/$slug/',
   path: '/manga/$slug/',
@@ -59,7 +53,6 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/profile/edit': typeof ProfileEditRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -68,7 +61,6 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/profile/edit': typeof ProfileEditRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -78,7 +70,6 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/profile/edit': typeof ProfileEditRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -89,7 +80,6 @@ export interface FileRouteTypes {
     | '/library'
     | '/sign-in'
     | '/sign-up'
-    | '/profile/edit'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesByTo: FileRoutesByTo
@@ -98,7 +88,6 @@ export interface FileRouteTypes {
     | '/library'
     | '/sign-in'
     | '/sign-up'
-    | '/profile/edit'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
   id:
@@ -107,7 +96,6 @@ export interface FileRouteTypes {
     | '/library'
     | '/sign-in'
     | '/sign-up'
-    | '/profile/edit'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesById: FileRoutesById
@@ -117,7 +105,6 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
-  ProfileEditRoute: typeof ProfileEditRoute
   MangaSlugIndexRoute: typeof MangaSlugIndexRoute
   MangaSlugChapterChapterIdRoute: typeof MangaSlugChapterChapterIdRoute
 }
@@ -152,13 +139,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profile/edit': {
-      id: '/profile/edit'
-      path: '/profile/edit'
-      fullPath: '/profile/edit'
-      preLoaderRoute: typeof ProfileEditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/manga/$slug/': {
       id: '/manga/$slug/'
       path: '/manga/$slug'
@@ -181,7 +161,6 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
-  ProfileEditRoute: ProfileEditRoute,
   MangaSlugIndexRoute: MangaSlugIndexRoute,
   MangaSlugChapterChapterIdRoute: MangaSlugChapterChapterIdRoute,
 }

@@ -2,15 +2,15 @@
   "name": "not-your-manga",
   "private": true,
   "workspaces": [
-    "frontend",
-    "backend"
+    "fullstack"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=frontend",
-    "build": "npm run build --workspace=frontend",
-    "build:dev": "npm run build:dev --workspace=frontend",
-    "preview": "npm run preview --workspace=frontend",
-    "lint": "npm run lint --workspace=frontend",
-    "format": "npm run format --workspace=frontend"
+    "dev": "npm run dev --workspace=fullstack",
+    "build": "npm run build --workspace=fullstack",
+    "build:dev": "npm run build:dev --workspace=fullstack",
+    "preview": "npm run preview --workspace=fullstack",
+    "lint": "npm run lint --workspace=fullstack",
+    "format": "npm run format --workspace=fullstack",
+    "typecheck": "npm run typecheck --workspace=fullstack"
   }
 }

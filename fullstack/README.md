@@ -1,8 +1,8 @@
-# Kanso — Frontend
+# NotYourManga — Fullstack
 
-A minimalist manga reading web app with a calm, distraction-free interface. Browse series, read chapters, manage a personal library, and sign in.
+A minimalist manga reading app with a calm, distraction-free interface. Browse series, read chapters, manage a personal library, and sign in.
 
-This package lives in the monorepo at `frontend/`. The API will live in `backend/` (not implemented yet).
+This package is the TanStack Start app (UI + server) at `fullstack/`.
 
 ## Tech stack
 
@@ -30,7 +30,7 @@ npm run dev
 **Or from this folder:**
 
 ```bash
-cd frontend
+cd fullstack
 npm install
 npm run dev
 ```
@@ -66,7 +66,7 @@ Routes live in `src/routes/` (file-based routing). `routeTree.gen.ts` is auto-ge
 | `/library` | `src/routes/library.tsx` |
 | `/sign-in` | `src/routes/sign-in.tsx` |
 | `/sign-up` | `src/routes/sign-up.tsx` |
-| `/profile/edit` | `src/routes/profile.edit.tsx` |
+| `/library?tab=edit-profile` | Edit Profile tab inside `src/routes/library.tsx` |
 | `/manga/:slug` | `src/routes/manga.$slug.index.tsx` |
 | `/manga/:slug/chapter/:chapterId` | `src/routes/manga.$slug.chapter.$chapterId.tsx` |
 
@@ -75,7 +75,7 @@ The app shell (HTML layout, global providers) is in `src/routes/__root.tsx`.
 ## Project structure
 
 ```
-frontend/
+fullstack/
 ├── src/
 │   ├── routes/          # Pages (TanStack Router file routes)
 │   ├── components/      # React components (incl. shadcn/ui)
@@ -94,7 +94,7 @@ Path alias: `@/` maps to `src/` (see `tsconfig.json`).
 ## Current behavior (demo data)
 
 - **Manga content** is static mock data in `src/lib/manga-data.ts` with local images under `src/assets/`.
-- **Authentication** is client-side only (`localStorage` via `src/lib/auth.ts`). There is no real backend or database yet.
+- **Authentication** is client-side only (`localStorage` via `src/lib/auth.ts`). Server/API features can be added in this same TanStack Start app.
 
 ## Production build
 
@@ -103,7 +103,7 @@ npm run build
 npm run preview
 ```
 
-The build outputs to `frontend/.output/`. By default, Nitro targets **Cloudflare Workers**. For **Vercel**, set the Vercel project **Root Directory** to `frontend` and deploy with the Vercel CLI or Git integration. Adjust `vite.config.ts` if you need a different host (see [TanStack Start deployment docs](https://tanstack.com/start/latest/docs/framework/react/guide/hosting)).
+The build outputs to `fullstack/.output/`. By default, Nitro targets **Cloudflare Workers**. For **Vercel**, set the Vercel project **Root Directory** to `fullstack` and deploy with the Vercel CLI or Git integration. Adjust `vite.config.ts` if you need a different host (see [TanStack Start deployment docs](https://tanstack.com/start/latest/docs/framework/react/guide/hosting)).
 
 ## Linting & formatting
 
@@ -113,3 +113,22 @@ ESLint and Prettier are configured via `eslint.config.js`. Run `npm run lint` be
 
 - This project uses **npm** (`package-lock.json`). Bun is not required.
 - Path aliases (`@/…`) are resolved via Vite’s native `resolve.tsconfigPaths` (see `vite.config.ts`).
+
+## Supabase
+
+Clients live under `src/lib/supabase/`:
+
+| File | Use |
+| --- | --- |
+| `client.ts` | Browser client (publishable key) |
+| `server.ts` | Cookie-based SSR client (publishable key) |
+| `admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`) |
+| `test-connection.ts` | `testSupabaseConnection` server function |
+
+Copy `fullstack/.env.example` to `fullstack/.env.local` and fill in:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY` (server-only — never use a `VITE_` prefix)
+
+Call `testSupabaseConnection()` from a server context to verify connectivity.

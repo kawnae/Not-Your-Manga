@@ -6,8 +6,8 @@ export type AuthUser = {
   initial: string;
 };
 
-const KEY = "kanso-auth";
-const EVENT = "kanso-auth-change";
+const KEY = "notyourmanga-auth";
+const EVENT = "notyourmanga-auth-change";
 
 function read(): AuthUser | null {
   if (typeof localStorage === "undefined") return null;

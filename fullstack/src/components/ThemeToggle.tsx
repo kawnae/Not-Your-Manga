@@ -8,7 +8,7 @@ export function ThemeToggle() {
   useEffect(() => {
     setMounted(true);
     const stored = (typeof localStorage !== "undefined" &&
-      localStorage.getItem("kanso-theme")) as "light" | "dark" | null;
+      localStorage.getItem("notyourmanga-theme")) as "light" | "dark" | null;
     const initial: "light" | "dark" =
       stored ??
       (window.matchMedia?.("(prefers-color-scheme: dark)").matches
@@ -23,7 +23,7 @@ export function ThemeToggle() {
     setTheme(next);
     document.documentElement.classList.toggle("dark", next === "dark");
     try {
-      localStorage.setItem("kanso-theme", next);
+      localStorage.setItem("notyourmanga-theme", next);
     } catch {
       // ignore
     }

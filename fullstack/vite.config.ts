@@ -2,9 +2,14 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig, loadEnv, type PluginOption } from "vite";
+import {
+  defineConfig,
+  loadEnv,
+  type PluginOption,
+  type UserConfig,
+} from "vite";
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode }): UserConfig => {
   const loadedEnv = loadEnv(mode, process.cwd(), "VITE_");
   const envDefine: Record<string, string> = {};
 
@@ -34,18 +39,8 @@ export default defineConfig(({ command, mode }) => {
 
   plugins.push(viteReact());
 
-  return {
+  const config: UserConfig = {
     define: envDefine,
-    ...(isDevBuild
-      ? {
-          environments: {
-            client: {
-              define: { "process.env.NODE_ENV": JSON.stringify("development") },
-            },
-          },
-          esbuild: { keepNames: true },
-        }
-      : {}),
     css: { transformer: "lightningcss" },
     resolve: {
       tsconfigPaths: true,
@@ -65,6 +60,7 @@ export default defineConfig(({ command, mode }) => {
         "react-dom/client",
         "react/jsx-runtime",
         "react/jsx-dev-runtime",
+        "react-icons/fa",
       ],
       ignoreOutdatedRequests: true,
     },
@@ -74,4 +70,14 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins,
   };
+
+  if (isDevBuild) {
+    config.environments = {
+      client: {
+        define: { "process.env.NODE_ENV": JSON.stringify("development") },
+      },
+    };
+  }
+
+  return config;
 });

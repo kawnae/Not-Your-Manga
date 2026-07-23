@@ -18,19 +18,79 @@ import {
 } from "lucide-react";
 import { signOut, type AuthUser } from "@/lib/auth";
 
-const menuItems: { label: string; icon: typeof Heart; to: string }[] = [
-  { label: "Edit Profile", icon: UserRoundPen, to: "/profile/edit" },
-  { label: "Following Titles", icon: Heart, to: "/library" },
-  { label: "Reading", icon: BookOpen, to: "/library" },
-  { label: "Completed", icon: CheckCircle2, to: "/library" },
-  { label: "Read History", icon: History, to: "/library" },
-  { label: "Collections", icon: FolderOpen, to: "/library" },
-  { label: "Feed", icon: Rss, to: "/library" },
-  { label: "Notifications", icon: Bell, to: "/library" },
-  { label: "Comments", icon: MessageSquare, to: "/library" },
-  { label: "Uploaded Chapters", icon: Upload, to: "/library" },
-  { label: "Import / Export", icon: ArrowLeftRight, to: "/library" },
-  { label: "Settings", icon: Settings, to: "/library" },
+const menuItems: {
+  label: string;
+  icon: typeof Heart;
+  to: "/library";
+  search: { tab: string | undefined };
+}[] = [
+  {
+    label: "Edit Profile",
+    icon: UserRoundPen,
+    to: "/library",
+    search: { tab: "edit-profile" },
+  },
+  {
+    label: "Following Titles",
+    icon: Heart,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Reading",
+    icon: BookOpen,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Completed",
+    icon: CheckCircle2,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Read History",
+    icon: History,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Collections",
+    icon: FolderOpen,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  { label: "Feed", icon: Rss, to: "/library", search: { tab: undefined } },
+  {
+    label: "Notifications",
+    icon: Bell,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Comments",
+    icon: MessageSquare,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Uploaded Chapters",
+    icon: Upload,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Import / Export",
+    icon: ArrowLeftRight,
+    to: "/library",
+    search: { tab: undefined },
+  },
+  {
+    label: "Settings",
+    icon: Settings,
+    to: "/library",
+    search: { tab: undefined },
+  },
 ];
 
 export function UserMenu({ user }: { user: AuthUser }) {
@@ -89,6 +149,7 @@ export function UserMenu({ user }: { user: AuthUser }) {
                 <li key={item.label}>
                   <Link
                     to={item.to}
+                    search={item.search}
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 rounded-md px-3 py-2 font-meta text-sm text-muted-foreground transition hover:bg-surface hover:text-foreground"
                   >

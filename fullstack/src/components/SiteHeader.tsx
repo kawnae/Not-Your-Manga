@@ -14,10 +14,10 @@ export function SiteHeader() {
         <div className="flex items-center gap-4 shrink-0">
           <Link to="/" className="flex items-center gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-display text-sm font-semibold">
-              K
+              N
             </span>
             <span className="font-display text-lg font-semibold tracking-tight hidden sm:inline">
-              Kanso
+              NotYourManga
             </span>
           </Link>
         </div>

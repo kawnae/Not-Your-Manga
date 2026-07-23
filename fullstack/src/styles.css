@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Kanso design system.
+ * NotYourManga design system.
  * Brand: #1F6F5F (primary), #2FA084 (accent), #6FCF97 (accent-soft), #EEEEEE (surface tint)
  * All colors in oklch. Dark mode tuned for accessibility (contrast >= 4.5:1).
  */
@@ -117,18 +117,48 @@
 @layer base {
   * {
     border-color: var(--color-border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 
   html {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* Firefox */
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) var(--background);
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+  }
+
+  /* Chromium / Safari / Edge */
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--background);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 999px;
+    border: 2px solid var(--background);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: var(--background);
   }
 
   h1,

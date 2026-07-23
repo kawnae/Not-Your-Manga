@@ -21,7 +21,7 @@ export const Route = createFileRoute("/manga/$slug/chapter/$chapterId")({
     if (!loaderData) {
       return {
         meta: [
-          { title: "Chapter not found — Kanso" },
+          { title: "Chapter not found — NotYourManga" },
           { name: "robots", content: "noindex" },
         ],
       };
@@ -29,10 +29,10 @@ export const Route = createFileRoute("/manga/$slug/chapter/$chapterId")({
     const { manga, chapterNumber } = loaderData;
     return {
       meta: [
-        { title: `${manga.title} · Chapter ${chapterNumber} — Kanso` },
+        { title: `${manga.title} · Chapter ${chapterNumber} — NotYourManga` },
         {
           name: "description",
-          content: `Read ${manga.title} chapter ${chapterNumber} on Kanso — a calm, distraction-free manga reader.`,
+          content: `Read ${manga.title} chapter ${chapterNumber} on NotYourManga — a calm, distraction-free manga reader.`,
         },
         {
           property: "og:title",
