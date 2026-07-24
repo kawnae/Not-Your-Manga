@@ -10,9 +10,13 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
+import { assertGuestRoute } from "@/lib/auth/guest-route";
 import cover from "@/assets/covers/cover4.jpg";
 
 export const Route = createFileRoute("/sign-up")({
+  beforeLoad: async () => {
+    await assertGuestRoute();
+  },
   component: SignUpPage,
   head: () => ({
     meta: [

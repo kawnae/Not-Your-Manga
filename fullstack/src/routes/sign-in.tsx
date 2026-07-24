@@ -10,6 +10,7 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { signIn } from "@/lib/auth.functions";
+import { assertGuestRoute } from "@/lib/auth/guest-route";
 import { safeInternalPath } from "@/lib/auth/redirect";
 import cover from "@/assets/covers/cover3.jpg";
 
@@ -18,6 +19,9 @@ export const Route = createFileRoute("/sign-in")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
   }),
+  beforeLoad: async () => {
+    await assertGuestRoute();
+  },
   component: SignInPage,
   head: () => ({
     meta: [
