@@ -25,3 +25,6 @@ dist/
 
 # TypeScript
 *.tsbuildinfo
+
+# Supabase CLI local cache
+supabase/.temp/
