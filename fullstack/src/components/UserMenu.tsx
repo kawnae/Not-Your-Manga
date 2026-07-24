@@ -117,7 +117,7 @@ export function UserMenu({ user }: { user: AuthUser }) {
     try {
       await signOut();
       setOpen(false);
-      await queryClient.invalidateQueries();
+      queryClient.clear();
       await router.invalidate();
       await navigate({ to: "/" });
     } finally {

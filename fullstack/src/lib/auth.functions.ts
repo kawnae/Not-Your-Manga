@@ -10,6 +10,11 @@ import {
 import { resolveEmailByUsername } from "@/lib/auth/resolve-username.server";
 import { safeInternalPath } from "@/lib/auth/redirect";
 import {
+  AuthUnauthorizedError,
+  isBenignSignOutError,
+  verifiedUserFromGetUserResult,
+} from "@/lib/auth/session";
+import {
   mapAuthUser,
   publicAuthError,
   type AuthUser,
@@ -79,15 +84,18 @@ const usernameAvailabilitySchema = z.object({
 
 async function readVerifiedUser() {
   const supabase = createClient();
+  // Validate identity with getUser() (Auth server), never getSession().user alone.
   const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  return data.user;
+  return verifiedUserFromGetUserResult({
+    user: data.user,
+    error,
+  });
 }
 
 async function requireVerifiedUser() {
   const user = await readVerifiedUser();
   if (!user) {
-    throw new Error("You must be signed in to continue.");
+    throw new AuthUnauthorizedError();
   }
   return user;
 }
@@ -127,9 +135,14 @@ export const getCurrentUser = createServerFn({ method: "GET" }).handler(
 );
 
 export const requireUser = createServerFn({ method: "GET" }).handler(
-  async (): Promise<AuthUser> => {
-    const user = await requireVerifiedUser();
-    return buildAuthUser(user);
+  async (): Promise<
+    { ok: true; user: AuthUser } | { ok: false; error: string }
+  > => {
+    const user = await readVerifiedUser();
+    if (!user) {
+      return { ok: false, error: "You must be signed in to continue." };
+    }
+    return { ok: true, user: await buildAuthUser(user) };
   },
 );
 
@@ -287,7 +300,8 @@ export const signOut = createServerFn({ method: "POST" }).handler(
     const supabase = createClient();
     const { error } = await supabase.auth.signOut();
 
-    if (error) {
+    // Cookie clearances from setAll still apply; treat missing sessions as success.
+    if (error && !isBenignSignOutError(error)) {
       return { ok: false, error: publicAuthError(error) };
     }
 
@@ -303,7 +317,16 @@ export const updateCurrentUserProfile = createServerFn({ method: "POST" })
     }): Promise<
       { ok: true; user: AuthUser } | { ok: false; error: string }
     > => {
-      const authUser = await requireVerifiedUser();
+      let authUser;
+      try {
+        authUser = await requireVerifiedUser();
+      } catch (error) {
+        if (error instanceof AuthUnauthorizedError) {
+          return { ok: false, error: error.message };
+        }
+        throw error;
+      }
+
       const supabase = createClient();
 
       const { data: updated, error } = await supabase
@@ -356,9 +379,18 @@ export const exchangeAuthCode = createServerFn({ method: "POST" })
     }): Promise<
       { ok: true; user: AuthUser } | { ok: false; error: string }
     > => {
+      const code = data.code.trim();
+      if (!code) {
+        return {
+          ok: false,
+          error: "Could not complete sign-in. The link may have expired.",
+        };
+      }
+
       const supabase = createClient();
+      // Exchange once; do not log the authorization code or tokens.
       const { data: sessionData, error } =
-        await supabase.auth.exchangeCodeForSession(data.code);
+        await supabase.auth.exchangeCodeForSession(code);
 
       if (error || !sessionData.user) {
         return {
