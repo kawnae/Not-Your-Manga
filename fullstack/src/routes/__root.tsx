@@ -12,6 +12,8 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { SiteFooter } from "../components/SiteFooter";
+import { getCurrentUser } from "@/lib/auth.functions";
+import type { AuthUser } from "@/lib/auth";
 
 function NotFoundComponent() {
   return (
@@ -74,50 +76,54 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
-  {
-    head: () => ({
-      meta: [
-        { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: "NotYourManga — Calm manga reading" },
-        {
-          name: "description",
-          content:
-            "NotYourManga is a minimalist manga reading platform. Browse, bookmark, and read your library in a calm, distraction-free interface.",
-        },
-        { name: "author", content: "NotYourManga" },
-        { property: "og:site_name", content: "NotYourManga" },
-        { property: "og:title", content: "NotYourManga — Calm manga reading" },
-        {
-          property: "og:description",
-          content:
-            "A minimalist manga reading platform designed for daily use.",
-        },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-      links: [
-        { rel: "stylesheet", href: appCss },
-        { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
-          crossOrigin: "anonymous",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap",
-        },
-      ],
-    }),
-    shellComponent: RootShell,
-    component: RootComponent,
-    notFoundComponent: NotFoundComponent,
-    errorComponent: ErrorComponent,
+export const Route = createRootRouteWithContext<{
+  queryClient: QueryClient;
+  user: AuthUser | null;
+}>()({
+  beforeLoad: async () => {
+    const user = await getCurrentUser();
+    return { user };
   },
-);
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "device-width, initial-scale=1" },
+      { title: "NotYourManga — Calm manga reading" },
+      {
+        name: "description",
+        content:
+          "NotYourManga is a minimalist manga reading platform. Browse, bookmark, and read your library in a calm, distraction-free interface.",
+      },
+      { name: "author", content: "NotYourManga" },
+      { property: "og:site_name", content: "NotYourManga" },
+      { property: "og:title", content: "NotYourManga — Calm manga reading" },
+      {
+        property: "og:description",
+        content: "A minimalist manga reading platform designed for daily use.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap",
+      },
+    ],
+  }),
+  shellComponent: RootShell,
+  component: RootComponent,
+  notFoundComponent: NotFoundComponent,
+  errorComponent: ErrorComponent,
+});
 
 function RootShell({ children }: { children: ReactNode }) {
   return (

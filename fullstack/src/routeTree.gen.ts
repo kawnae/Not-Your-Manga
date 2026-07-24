@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as LibraryRouteImport } from './routes/library'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
 import { Route as MangaSlugChapterChapterIdRouteImport } from './routes/manga.$slug.chapter.$chapterId'
 
@@ -21,9 +24,8 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LibraryRoute = LibraryRouteImport.update({
-  id: '/library',
-  path: '/library',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -36,6 +38,22 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedOnboardingProfileRoute =
+  AuthenticatedOnboardingProfileRouteImport.update({
+    id: '/onboarding/profile',
+    path: '/onboarding/profile',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const MangaSlugIndexRoute = MangaSlugIndexRouteImport.update({
   id: '/manga/$slug/',
   path: '/manga/$slug/',
@@ -50,26 +68,33 @@ const MangaSlugChapterChapterIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/library': typeof LibraryRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/library': typeof AuthenticatedLibraryRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/library': typeof LibraryRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/library': typeof AuthenticatedLibraryRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/library': typeof LibraryRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/_authenticated/library': typeof AuthenticatedLibraryRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/_authenticated/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -77,34 +102,42 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/library'
     | '/sign-in'
     | '/sign-up'
+    | '/library'
+    | '/auth/callback'
+    | '/onboarding/profile'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/library'
     | '/sign-in'
     | '/sign-up'
+    | '/library'
+    | '/auth/callback'
+    | '/onboarding/profile'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
   id:
     | '__root__'
     | '/'
-    | '/library'
+    | '/_authenticated'
     | '/sign-in'
     | '/sign-up'
+    | '/_authenticated/library'
+    | '/auth/callback'
+    | '/_authenticated/onboarding/profile'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  LibraryRoute: typeof LibraryRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   MangaSlugIndexRoute: typeof MangaSlugIndexRoute
   MangaSlugChapterChapterIdRoute: typeof MangaSlugChapterChapterIdRoute
 }
@@ -118,11 +151,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/library': {
-      id: '/library'
-      path: '/library'
-      fullPath: '/library'
-      preLoaderRoute: typeof LibraryRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -138,6 +171,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/library': {
+      id: '/_authenticated/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof AuthenticatedLibraryRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/onboarding/profile': {
+      id: '/_authenticated/onboarding/profile'
+      path: '/onboarding/profile'
+      fullPath: '/onboarding/profile'
+      preLoaderRoute: typeof AuthenticatedOnboardingProfileRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/manga/$slug/': {
       id: '/manga/$slug/'
@@ -156,11 +210,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteChildren {
+  AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
+  AuthenticatedOnboardingProfileRoute: typeof AuthenticatedOnboardingProfileRoute
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
+  AuthenticatedOnboardingProfileRoute: AuthenticatedOnboardingProfileRoute,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  LibraryRoute: LibraryRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   MangaSlugIndexRoute: MangaSlugIndexRoute,
   MangaSlugChapterChapterIdRoute: MangaSlugChapterChapterIdRoute,
 }

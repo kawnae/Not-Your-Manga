@@ -1,12 +1,22 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
-import { FaApple, FaGoogle } from "react-icons/fa";
 import { SiteHeader } from "@/components/SiteHeader";
-import { signIn } from "@/lib/auth";
+import { signIn } from "@/lib/auth.functions";
+import { safeInternalPath } from "@/lib/auth/redirect";
 import cover from "@/assets/covers/cover3.jpg";
 
 export const Route = createFileRoute("/sign-in")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    error: typeof search.error === "string" ? search.error : undefined,
+  }),
   component: SignInPage,
   head: () => ({
     meta: [
@@ -29,14 +39,48 @@ export const Route = createFileRoute("/sign-in")({
 
 function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { redirect: redirectParam, error: authError } = Route.useSearch();
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email) return;
-    signIn({ email });
-    navigate({ to: "/" });
+    if (!identifier || !password || pending) return;
+
+    setPending(true);
+    setError(null);
+
+    try {
+      const result = await signIn({
+        data: { identifier, password },
+      });
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      await queryClient.invalidateQueries();
+      await router.invalidate();
+
+      const next = safeInternalPath(redirectParam, "/");
+      if (!result.user.profileComplete) {
+        await navigate({ to: "/onboarding/profile" });
+      } else if (next === "/") {
+        await navigate({ to: "/" });
+      } else {
+        await navigate({ href: next });
+      }
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -44,7 +88,6 @@ function SignInPage() {
       <SiteHeader />
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
-        {/* Left: form */}
         <section className="mx-auto w-full max-w-md lg:mx-0 lg:pt-8">
           <Link
             to="/"
@@ -67,10 +110,10 @@ function SignInPage() {
           <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
             <div className="space-y-1.5">
               <label
-                htmlFor="email"
+                htmlFor="identifier"
                 className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
               >
-                Email
+                Username or email
               </label>
               <div className="relative">
                 <Mail
@@ -78,12 +121,13 @@ function SignInPage() {
                   strokeWidth={1.5}
                 />
                 <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  id="identifier"
+                  type="text"
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="reader_01 or you@example.com"
+                  required
                   className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
               </div>
@@ -113,7 +157,10 @@ function SignInPage() {
                   id="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
+                  required
                   className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
                 <button
@@ -131,6 +178,13 @@ function SignInPage() {
               </div>
             </div>
 
+            {(error || authError === "auth") && (
+              <p className="text-sm text-destructive" role="alert">
+                {error ??
+                  "Sign-in was cancelled or could not be completed. Please try again."}
+              </p>
+            )}
+
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"
@@ -141,38 +195,12 @@ function SignInPage() {
 
             <button
               type="submit"
-              className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90"
+              disabled={pending}
+              className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
             >
-              Sign in
+              {pending ? "Signing in…" : "Sign in"}
             </button>
 
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-background px-3 font-meta text-xs uppercase tracking-wider text-muted-foreground">
-                  or continue with
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface"
-              >
-                <FaGoogle className="h-4 w-4" aria-hidden />
-                Google
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface"
-              >
-                <FaApple className="h-4 w-4" aria-hidden />
-                Apple
-              </button>
-            </div>
           </form>
 
           <p className="mt-8 text-center text-sm text-muted-foreground">
@@ -186,7 +214,6 @@ function SignInPage() {
           </p>
         </section>
 
-        {/* Right: quiet editorial panel */}
         <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
           <img
             src={cover}

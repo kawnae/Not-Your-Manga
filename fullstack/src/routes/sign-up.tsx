@@ -1,9 +1,14 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, User } from "lucide-react";
-import { FaApple, FaGoogle } from "react-icons/fa";
+import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { signIn } from "@/lib/auth";
+import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import cover from "@/assets/covers/cover4.jpg";
 
 export const Route = createFileRoute("/sign-up")({
@@ -30,15 +35,75 @@ export const Route = createFileRoute("/sign-up")({
 
 function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
+  const [usernameHint, setUsernameHint] = useState<string | null>(null);
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
-  function handleSubmit(e: React.FormEvent) {
+  async function onUsernameBlur() {
+    if (!username.trim()) {
+      setUsernameHint(null);
+      return;
+    }
+    const result = await checkUsernameAvailability({
+      data: { username },
+    });
+    setUsernameHint(
+      result.available
+        ? "Username is available."
+        : (result.reason ?? "That username is taken."),
+    );
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!email) return;
-    signIn({ name, email });
-    navigate({ to: "/" });
+    if (
+      !email ||
+      !password ||
+      !username.trim() ||
+      !displayName.trim() ||
+      pending
+    )
+      return;
+
+    setPending(true);
+    setError(null);
+
+    try {
+      const result = await signUp({
+        data: {
+          username,
+          displayName,
+          email,
+          password,
+        },
+      });
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      if (result.needsEmailConfirmation) {
+        setNeedsEmailConfirmation(true);
+        return;
+      }
+
+      await queryClient.invalidateQueries();
+      await router.invalidate();
+      await navigate({ to: "/library", search: { tab: undefined } });
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -46,7 +111,6 @@ function SignUpPage() {
       <SiteHeader />
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
-        {/* Left: form */}
         <section className="mx-auto w-full max-w-md lg:mx-0 lg:pt-8">
           <Link
             to="/"
@@ -66,164 +130,207 @@ function SignUpPage() {
             </p>
           </div>
 
-          <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="name"
-                className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Display name
-              </label>
-              <div className="relative">
-                <User
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <input
-                  id="name"
-                  type="text"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Reader"
-                  className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="email"
-                className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Email
-              </label>
-              <div className="relative">
-                <Mail
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="password"
-                className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <Lock
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="••••••••"
-                  className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground transition hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" strokeWidth={1.5} />
-                  ) : (
-                    <Eye className="h-4 w-4" strokeWidth={1.5} />
-                  )}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                At least 8 characters. We recommend a passphrase.
+          {needsEmailConfirmation ? (
+            <div className="mt-8 rounded-xl border border-border bg-surface p-5">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                Check your email
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                We sent a confirmation link to{" "}
+                <span className="text-foreground">{email}</span>. Open it to
+                finish creating your account, then sign in.
               </p>
+              <Link
+                to="/sign-in"
+                search={{ redirect: undefined, error: undefined }}
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+              >
+                Back to sign in
+              </Link>
             </div>
-
-            <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent/25"
-              />
-              <span>
-                I agree to the{" "}
-                <button
-                  type="button"
-                  className="text-foreground underline-offset-4 hover:underline"
+          ) : (
+            <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="username"
+                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
                 >
-                  Terms of Service
-                </button>{" "}
-                and{" "}
-                <button
-                  type="button"
-                  className="text-foreground underline-offset-4 hover:underline"
-                >
-                  Privacy Policy
-                </button>
-                .
-              </span>
-            </label>
-
-            <button
-              type="submit"
-              className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90"
-            >
-              Create account
-            </button>
-
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
+                  Username
+                </label>
+                <div className="relative">
+                  <AtSign
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
+                  <input
+                    id="username"
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    onBlur={() => {
+                      void onUsernameBlur();
+                    }}
+                    placeholder="reader_01"
+                    required
+                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {usernameHint ??
+                    "3–24 characters · lowercase a–z, 0–9, underscore"}
+                </p>
               </div>
-              <div className="relative flex justify-center">
-                <span className="bg-background px-3 font-meta text-xs uppercase tracking-wider text-muted-foreground">
-                  or continue with
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="displayName"
+                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Display name
+                </label>
+                <div className="relative">
+                  <User
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
+                  <input
+                    id="displayName"
+                    type="text"
+                    autoComplete="nickname"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Reader"
+                    required
+                    maxLength={50}
+                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="email"
+                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="password"
+                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    minLength={8}
+                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground transition hover:text-foreground"
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.5} />
+                    )}
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  At least 8 characters. We recommend a passphrase.
+                </p>
+              </div>
+
+              {error ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              ) : null}
+
+              <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent/25"
+                />
+                <span>
+                  I agree to the{" "}
+                  <button
+                    type="button"
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    Terms of Service
+                  </button>{" "}
+                  and{" "}
+                  <button
+                    type="button"
+                    className="text-foreground underline-offset-4 hover:underline"
+                  >
+                    Privacy Policy
+                  </button>
+                  .
                 </span>
-              </div>
-            </div>
+              </label>
 
-            <div className="grid grid-cols-2 gap-3">
               <button
-                type="button"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface"
+                type="submit"
+                disabled={pending}
+                className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
               >
-                <FaGoogle className="h-4 w-4" aria-hidden />
-                Google
+                {pending ? "Creating account…" : "Create account"}
               </button>
-              <button
-                type="button"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface"
-              >
-                <FaApple className="h-4 w-4" aria-hidden />
-                Apple
-              </button>
-            </div>
-          </form>
 
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link
-              to="/sign-in"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
+            </form>
+          )}
+
+          {!needsEmailConfirmation ? (
+            <p className="mt-8 text-center text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link
+                to="/sign-in"
+                search={{ redirect: undefined, error: undefined }}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Sign in
+              </Link>
+            </p>
+          ) : null}
         </section>
 
-        {/* Right: quiet editorial panel */}
         <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
           <img
             src={cover}

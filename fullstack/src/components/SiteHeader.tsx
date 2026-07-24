@@ -6,7 +6,7 @@ import { UserMenu } from "./UserMenu";
 import { useAuth } from "@/lib/auth";
 
 export function SiteHeader() {
-  const { user, mounted } = useAuth();
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
@@ -39,11 +39,12 @@ export function SiteHeader() {
         <div className="flex items-center gap-2 shrink-0">
           <NotificationsMenu />
           <ThemeToggle />
-          {mounted && user ? (
+          {user ? (
             <UserMenu user={user} />
           ) : (
             <Link
               to="/sign-in"
+              search={{ redirect: undefined, error: undefined }}
               className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-foreground transition hover:bg-surface"
             >
               <User className="h-4 w-4" strokeWidth={1.5} />

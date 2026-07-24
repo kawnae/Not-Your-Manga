@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   SlidersHorizontal,
@@ -23,9 +29,13 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { mangaList, genresIndex } from "@/lib/manga-data";
-import { signIn, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
+import {
+  checkUsernameAvailability,
+  updateCurrentUserProfile,
+} from "@/lib/auth.functions";
 
-export const Route = createFileRoute("/library")({
+export const Route = createFileRoute("/_authenticated/library")({
   validateSearch: (search: Record<string, unknown>) => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
   }),
@@ -707,25 +717,74 @@ function Field({
 
 function LibraryProfileEditor() {
   const { user } = useAuth();
-  const [name, setName] = useState("");
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [bio, setBio] = useState("Reader since 2022 · Tokyo");
-  const [location, setLocation] = useState("Tokyo");
+  const [usernameHint, setUsernameHint] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     if (!user) return;
-    setName(user.name);
+    setUsername(user.username ?? "");
+    setDisplayName(user.displayName ?? "");
     setEmail(user.email);
   }, [user]);
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!email) return;
-    signIn({ name, email });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  async function onUsernameBlur() {
+    if (!username.trim() || username === user?.username) {
+      setUsernameHint(null);
+      return;
+    }
+    const result = await checkUsernameAvailability({
+      data: { username },
+    });
+    setUsernameHint(
+      result.available
+        ? "Username is available."
+        : (result.reason ?? "That username is taken."),
+    );
   }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!username.trim() || !displayName.trim() || pending) return;
+
+    setPending(true);
+    setError(null);
+    setSaved(false);
+
+    try {
+      const result = await updateCurrentUserProfile({
+        data: {
+          username,
+          displayName,
+        },
+      });
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setUsername(result.user.username ?? "");
+      setDisplayName(result.user.displayName ?? "");
+      setEmail(result.user.email);
+      setSaved(true);
+      await queryClient.invalidateQueries();
+      await router.invalidate();
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setError("Could not save your profile. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const label = displayName || username || "Reader";
 
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
@@ -738,14 +797,12 @@ function LibraryProfileEditor() {
               "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
           }}
         >
-          {(name[0] || "?").toUpperCase()}
+          {([...label][0] || "?").toUpperCase()}
         </div>
         <div className="min-w-0">
-          <p className="font-display text-lg font-semibold">
-            {name || "Your name"}
-          </p>
+          <p className="font-display text-lg font-semibold">{label}</p>
           <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
-            {email || "you@example.com"}
+            {username ? `@${username}` : email || "you@example.com"}
           </p>
           <button
             type="button"
@@ -757,66 +814,65 @@ function LibraryProfileEditor() {
       </div>
 
       <form className="mt-8 grid gap-5 sm:grid-cols-2" onSubmit={onSubmit}>
+        <Field label="Username">
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            onBlur={() => {
+              void onUsernameBlur();
+            }}
+            className="input-base"
+            placeholder="reader_01"
+            autoComplete="username"
+            required
+          />
+          {usernameHint ? (
+            <p className="mt-1 font-meta text-[11px] text-muted-foreground">
+              {usernameHint}
+            </p>
+          ) : null}
+        </Field>
         <Field label="Display name">
           <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
             className="input-base"
             placeholder="Your name"
-            maxLength={32}
+            maxLength={50}
+            required
           />
-        </Field>
-        <Field label="Email">
-          <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            type="email"
-            className="input-base"
-            placeholder="you@example.com"
-          />
-        </Field>
-        <Field label="Location">
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            className="input-base"
-            placeholder="City, Country"
-          />
-        </Field>
-        <Field label="Preferred language">
-          <select className="input-base">
-            <option>English</option>
-            <option>Japanese</option>
-            <option>Korean</option>
-            <option>Chinese</option>
-          </select>
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Bio">
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={3}
-              className="input-base resize-none py-2"
-              placeholder="A little about your reading taste..."
-              maxLength={160}
+          <Field label="Email">
+            <input
+              value={email}
+              type="email"
+              className="input-base"
+              placeholder="you@example.com"
+              disabled
+              readOnly
             />
           </Field>
-          <p className="mt-1 text-right font-meta text-[11px] text-muted-foreground">
-            {bio.length}/160
+          <p className="mt-1 font-meta text-[11px] text-muted-foreground">
+            Email stays private in your account settings.
           </p>
         </div>
 
         <div className="sm:col-span-2 flex items-center justify-between gap-3 pt-2">
           <p className="font-meta text-xs text-muted-foreground">
-            {saved ? "Saved." : "Changes save to this browser."}
+            {error
+              ? error
+              : saved
+                ? "Saved."
+                : "Updates apply to your signed-in account."}
           </p>
           <button
             type="submit"
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+            disabled={pending}
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             <Save className="h-4 w-4" strokeWidth={1.5} />
-            Save changes
+            {pending ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
@@ -837,6 +893,10 @@ function LibraryProfileEditor() {
           outline: none;
           border-color: oklch(0.63 0.11 170);
           box-shadow: 0 0 0 2px oklch(0.63 0.11 170 / 0.25);
+        }
+        .input-base:disabled {
+          opacity: 0.7;
+          cursor: not-allowed;
         }
       `}</style>
     </section>

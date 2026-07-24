@@ -1,0 +1,368 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import {
+  GENERIC_LOGIN_ERROR,
+  GENERIC_SIGNUP_ERROR,
+  RATE_LIMIT_ERROR,
+  assertAuthRateLimit,
+} from "@/lib/auth/rate-limit.server";
+import { resolveEmailByUsername } from "@/lib/auth/resolve-username.server";
+import { safeInternalPath } from "@/lib/auth/redirect";
+import {
+  mapAuthUser,
+  publicAuthError,
+  type AuthUser,
+  type ProfileRow,
+} from "@/lib/auth/types";
+import {
+  isValidDisplayName,
+  looksLikeEmail,
+  normalizeDisplayName,
+  normalizeUsername,
+  parseUsername,
+} from "@/lib/auth/username";
+import { getAppUrl } from "@/lib/supabase/env.server";
+import { createClient } from "@/lib/supabase/server.server";
+
+const usernameField = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    const parsed = parseUsername(value);
+    if (!parsed) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Username must be 3–24 characters: a–z, 0–9, underscore (not at the ends).",
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
+const displayNameField = z
+  .string()
+  .trim()
+  .min(1, "Display name is required.")
+  .max(50, "Display name must be at most 50 characters.")
+  .refine(isValidDisplayName, "Display name must be 1–50 characters.");
+
+const signInSchema = z.object({
+  identifier: z.string().trim().min(1, "Username or email is required."),
+  password: z.string().min(1, "Password is required."),
+});
+
+const signUpSchema = z.object({
+  email: z.string().email("Enter a valid email address."),
+  username: usernameField,
+  displayName: displayNameField,
+  password: z.string().min(8, "Password must be at least 8 characters."),
+});
+
+const profileSchema = z.object({
+  username: usernameField,
+  displayName: displayNameField,
+});
+
+const exchangeSchema = z.object({
+  code: z.string().min(1),
+});
+
+const usernameAvailabilitySchema = z.object({
+  username: z.string().trim().min(1),
+});
+
+async function readVerifiedUser() {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return null;
+  return data.user;
+}
+
+async function requireVerifiedUser() {
+  const user = await readVerifiedUser();
+  if (!user) {
+    throw new Error("You must be signed in to continue.");
+  }
+  return user;
+}
+
+async function loadProfile(userId: string): Promise<ProfileRow | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("username, display_name")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data as ProfileRow;
+}
+
+async function buildAuthUser(user: {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, unknown>;
+}): Promise<AuthUser> {
+  const profile = await loadProfile(user.id);
+  return mapAuthUser({
+    id: user.id,
+    email: user.email,
+    profile,
+    userMetadata: user.user_metadata,
+  });
+}
+
+export const getCurrentUser = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AuthUser | null> => {
+    const user = await readVerifiedUser();
+    if (!user) return null;
+    return buildAuthUser(user);
+  },
+);
+
+export const requireUser = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AuthUser> => {
+    const user = await requireVerifiedUser();
+    return buildAuthUser(user);
+  },
+);
+
+export const checkUsernameAvailability = createServerFn({ method: "POST" })
+  .validator(usernameAvailabilitySchema)
+  .handler(
+    async ({ data }): Promise<{ available: boolean; reason?: string }> => {
+      const parsed = parseUsername(data.username);
+      if (!parsed) {
+        return {
+          available: false,
+          reason: "That username is not allowed.",
+        };
+      }
+
+      const supabase = createClient();
+      const { data: existing, error } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("username", parsed)
+        .maybeSingle();
+
+      if (error) {
+        return { available: false, reason: "Could not check username." };
+      }
+
+      return { available: !existing };
+    },
+  );
+
+export const signIn = createServerFn({ method: "POST" })
+  .validator(signInSchema)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; user: AuthUser } | { ok: false; error: string }
+    > => {
+      const identifier = data.identifier.trim();
+      const rateSubject = normalizeUsername(identifier);
+
+      try {
+        assertAuthRateLimit("sign-in", rateSubject);
+      } catch {
+        return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      let email: string | null = null;
+
+      if (looksLikeEmail(identifier)) {
+        email = identifier.toLowerCase();
+      } else {
+        try {
+          assertAuthRateLimit("username-resolve", rateSubject);
+          email = await resolveEmailByUsername(identifier);
+        } catch (error) {
+          if (error instanceof Error && error.message === "RATE_LIMITED") {
+            return { ok: false, error: RATE_LIMIT_ERROR };
+          }
+          return { ok: false, error: GENERIC_LOGIN_ERROR };
+        }
+      }
+
+      if (!email) {
+        return { ok: false, error: GENERIC_LOGIN_ERROR };
+      }
+
+      const supabase = createClient();
+      const { data: sessionData, error } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password: data.password,
+        });
+
+      if (error || !sessionData.user) {
+        return { ok: false, error: GENERIC_LOGIN_ERROR };
+      }
+
+      return { ok: true, user: await buildAuthUser(sessionData.user) };
+    },
+  );
+
+export const signUp = createServerFn({ method: "POST" })
+  .validator(signUpSchema)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      | {
+          ok: true;
+          user: AuthUser | null;
+          needsEmailConfirmation: boolean;
+        }
+      | { ok: false; error: string }
+    > => {
+      try {
+        assertAuthRateLimit("sign-up", data.email.toLowerCase());
+      } catch {
+        return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      const supabase = createClient();
+      const appUrl = getAppUrl();
+      const next = safeInternalPath("/library", "/library");
+      const username = data.username;
+      const displayName = normalizeDisplayName(data.displayName);
+
+      const { data: signUpData, error } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: {
+          data: {
+            username,
+            display_name: displayName,
+          },
+          emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`,
+        },
+      });
+
+      if (error) {
+        const mapped = publicAuthError(error);
+        if (
+          mapped.includes("different username") ||
+          error.message?.toLowerCase().includes("username")
+        ) {
+          return { ok: false, error: GENERIC_SIGNUP_ERROR };
+        }
+        return { ok: false, error: mapped };
+      }
+
+      // Identities empty can mean duplicate email with confirmations on
+      if (
+        signUpData.user &&
+        Array.isArray(signUpData.user.identities) &&
+        signUpData.user.identities.length === 0
+      ) {
+        return { ok: false, error: GENERIC_SIGNUP_ERROR };
+      }
+
+      const user = signUpData.user
+        ? await buildAuthUser(signUpData.user)
+        : null;
+      const needsEmailConfirmation = !signUpData.session;
+
+      return {
+        ok: true,
+        user,
+        needsEmailConfirmation,
+      };
+    },
+  );
+
+export const signOut = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      return { ok: false, error: publicAuthError(error) };
+    }
+
+    return { ok: true };
+  },
+);
+
+export const updateCurrentUserProfile = createServerFn({ method: "POST" })
+  .validator(profileSchema)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; user: AuthUser } | { ok: false; error: string }
+    > => {
+      const authUser = await requireVerifiedUser();
+      const supabase = createClient();
+
+      const { data: updated, error } = await supabase
+        .from("profiles")
+        .update({
+          username: data.username,
+          display_name: normalizeDisplayName(data.displayName),
+        })
+        .eq("id", authUser.id)
+        .select("username, display_name")
+        .maybeSingle();
+
+      if (error) {
+        if (error.code === "23505") {
+          return {
+            ok: false,
+            error: "That username is already taken.",
+          };
+        }
+        return {
+          ok: false,
+          error: "Could not update your profile. Please try again.",
+        };
+      }
+
+      if (!updated) {
+        return {
+          ok: false,
+          error: "Could not update your profile. Please try again.",
+        };
+      }
+
+      return {
+        ok: true,
+        user: mapAuthUser({
+          id: authUser.id,
+          email: authUser.email,
+          profile: updated as ProfileRow,
+          userMetadata: authUser.user_metadata,
+        }),
+      };
+    },
+  );
+
+export const exchangeAuthCode = createServerFn({ method: "POST" })
+  .validator(exchangeSchema)
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; user: AuthUser } | { ok: false; error: string }
+    > => {
+      const supabase = createClient();
+      const { data: sessionData, error } =
+        await supabase.auth.exchangeCodeForSession(data.code);
+
+      if (error || !sessionData.user) {
+        return {
+          ok: false,
+          error: "Could not complete sign-in. The link may have expired.",
+        };
+      }
+
+      return { ok: true, user: await buildAuthUser(sessionData.user) };
+    },
+  );
