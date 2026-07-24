@@ -1,15 +1,23 @@
 import { createServerClient } from "@supabase/ssr";
 import {
   getCookies,
+  getResponseHeader,
   setCookie,
   setResponseHeader,
 } from "@tanstack/react-start/server";
 
+import {
+  applyResponseHeaderMap,
+  AUTH_VARY_TOKENS,
+  mergeVaryHeader,
+} from "./cache-headers";
+import { writeCookiesToResponse } from "./cookie-adapter";
 import { getPublicSupabaseEnv } from "./env";
 
 /**
  * Per-request authenticated SSR Supabase client with cookie sessions.
  * Server-only — create a new client for every request; never share globally.
+ * Uses the publishable key only (never the admin/secret key).
  */
 export function createClient() {
   const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } =
@@ -24,13 +32,24 @@ export function createClient() {
         }));
       },
       setAll(cookiesToSet, headers) {
-        cookiesToSet.forEach(({ name, value, options }) => {
+        writeCookiesToResponse(cookiesToSet, (name, value, options) => {
           setCookie(name, value, options);
         });
 
-        Object.entries(headers).forEach(([name, value]) => {
-          setResponseHeader(name, value);
-        });
+        // Forward every Supabase cache header; merge Vary instead of replacing.
+        applyResponseHeaderMap(
+          headers,
+          (name, value) => setResponseHeader(name, value),
+          (name) => getResponseHeader(name),
+        );
+
+        setResponseHeader(
+          "Vary",
+          mergeVaryHeader(
+            getResponseHeader("vary") ?? getResponseHeader("Vary"),
+            AUTH_VARY_TOKENS,
+          ),
+        );
       },
     },
   });
