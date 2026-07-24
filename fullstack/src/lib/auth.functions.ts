@@ -2,6 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import {
+  optionalUser,
+  requireUser as requireVerifiedUser,
+} from "@/lib/auth/authorize.server";
+import { isAuthzError } from "@/lib/auth/errors";
+import {
   GENERIC_LOGIN_ERROR,
   GENERIC_SIGNUP_ERROR,
   RATE_LIMIT_ERROR,
@@ -9,11 +14,7 @@ import {
 } from "@/lib/auth/rate-limit.server";
 import { resolveEmailByUsername } from "@/lib/auth/resolve-username.server";
 import { safeInternalPath } from "@/lib/auth/redirect";
-import {
-  AuthUnauthorizedError,
-  isBenignSignOutError,
-  verifiedUserFromGetUserResult,
-} from "@/lib/auth/session";
+import { isBenignSignOutError } from "@/lib/auth/session";
 import {
   mapAuthUser,
   publicAuthError,
@@ -82,24 +83,6 @@ const usernameAvailabilitySchema = z.object({
   username: z.string().trim().min(1),
 });
 
-async function readVerifiedUser() {
-  const supabase = createClient();
-  // Validate identity with getUser() (Auth server), never getSession().user alone.
-  const { data, error } = await supabase.auth.getUser();
-  return verifiedUserFromGetUserResult({
-    user: data.user,
-    error,
-  });
-}
-
-async function requireVerifiedUser() {
-  const user = await readVerifiedUser();
-  if (!user) {
-    throw new AuthUnauthorizedError();
-  }
-  return user;
-}
-
 async function loadProfile(userId: string): Promise<ProfileRow | null> {
   const supabase = createClient();
   const { data, error } = await supabase
@@ -128,7 +111,7 @@ async function buildAuthUser(user: {
 
 export const getCurrentUser = createServerFn({ method: "GET" }).handler(
   async (): Promise<AuthUser | null> => {
-    const user = await readVerifiedUser();
+    const user = await optionalUser();
     if (!user) return null;
     return buildAuthUser(user);
   },
@@ -138,11 +121,15 @@ export const requireUser = createServerFn({ method: "GET" }).handler(
   async (): Promise<
     { ok: true; user: AuthUser } | { ok: false; error: string }
   > => {
-    const user = await readVerifiedUser();
-    if (!user) {
+    try {
+      const user = await requireVerifiedUser();
+      return { ok: true, user: await buildAuthUser(user) };
+    } catch (error) {
+      if (isAuthzError(error)) {
+        return { ok: false, error: error.message };
+      }
       return { ok: false, error: "You must be signed in to continue." };
     }
-    return { ok: true, user: await buildAuthUser(user) };
   },
 );
 
@@ -321,7 +308,7 @@ export const updateCurrentUserProfile = createServerFn({ method: "POST" })
       try {
         authUser = await requireVerifiedUser();
       } catch (error) {
-        if (error instanceof AuthUnauthorizedError) {
+        if (isAuthzError(error)) {
           return { ok: false, error: error.message };
         }
         throw error;
