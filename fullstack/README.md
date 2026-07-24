@@ -94,7 +94,7 @@ Path alias: `@/` maps to `src/` (see `tsconfig.json`).
 ## Current behavior (demo data)
 
 - **Manga content** is static mock data in `src/lib/manga-data.ts` with local images under `src/assets/`.
-- **Authentication** is client-side only (`localStorage` via `src/lib/auth.ts`). Server/API features can be added in this same TanStack Start app.
+- **Authentication** uses Supabase email/password with SSR cookie sessions (`src/lib/auth.functions.ts`). `/library` is protected via `_authenticated` layout + `getUser()` server checks.
 
 ## Production build
 
@@ -116,19 +116,35 @@ ESLint and Prettier are configured via `eslint.config.js`. Run `npm run lint` be
 
 ## Supabase
 
-Clients live under `src/lib/supabase/`:
+Clients and auth helpers:
 
 | File | Use |
 | --- | --- |
-| `client.ts` | Browser client (publishable key) |
-| `server.ts` | Cookie-based SSR client (publishable key) |
-| `admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`) |
-| `test-connection.ts` | `testSupabaseConnection` server function |
+| `src/lib/supabase/client.ts` | Browser client (publishable key) |
+| `src/lib/supabase/server.server.ts` | Per-request cookie SSR client (server-only) |
+| `src/lib/supabase/admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`; username→email only) |
+| `src/lib/supabase/env.ts` | Public env validation |
+| `src/lib/supabase/env.server.ts` | Server-only `APP_URL` / secret helpers |
+| `src/lib/auth.functions.ts` | Sign-in, sign-up, Google OAuth start, session, profile server functions |
+| `src/routes/auth.callback.tsx` | Shared PKCE / email-confirmation / OAuth callback |
 
 Copy `fullstack/.env.example` to `fullstack/.env.local` and fill in:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SECRET_KEY` (server-only — never use a `VITE_` prefix)
+- `APP_URL` (app origin for auth redirects, e.g. `http://localhost:8080`)
+- `SUPABASE_SECRET_KEY` (server-only — required for username login; never use a `VITE_` prefix)
 
-Call `testSupabaseConnection()` from a server context to verify connectivity.
+Never put secret keys in `VITE_*` variables. Auth uses Supabase email/password and Google OAuth with SSR cookies; profiles live in `public.profiles` (`username`, `display_name`). Apply SQL migrations under `/supabase/migrations`.
+
+### Google OAuth (dashboard)
+
+Google client secrets stay in the Supabase dashboard / Google Cloud Console — **not** in this repo or in `VITE_*` env vars.
+
+1. In **Supabase Dashboard → Authentication → Providers → Google**, enable Google and paste the Google OAuth **Client ID** and **Client secret**.
+2. Copy the **Callback URL** Supabase shows for the Google provider.
+3. In **Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client**, add that Supabase callback URL under **Authorized redirect URIs**.
+4. In **Supabase → Authentication → URL configuration**, add your app callback to the redirect allow-list:
+   - `{APP_URL}/auth/callback`  
+   Example local: `http://localhost:8080/auth/callback`
+5. Keep `APP_URL` as a **server** env var (see `.env.example`). Do not expose Google client secrets to the browser.
