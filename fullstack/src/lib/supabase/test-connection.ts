@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { createClient } from "./server";
 import { getPublicSupabaseEnv } from "./env";
+import { createClient } from "./server.server";
 
 const testResultSchema = z.object({
   ok: z.boolean(),
@@ -41,14 +41,13 @@ export const testSupabaseConnection = createServerFn({ method: "GET" }).handler(
         });
       }
 
-      // Also exercise the cookie-aware SSR client construction.
       const supabase = createClient();
-      const { error } = await supabase.auth.getSession();
+      const { error } = await supabase.auth.getUser();
 
-      if (error) {
+      if (error && error.name !== "AuthSessionMissingError") {
         return testResultSchema.parse({
           ok: false,
-          message: error.message,
+          message: "Could not reach Supabase Auth.",
           urlHost,
         });
       }
@@ -61,7 +60,7 @@ export const testSupabaseConnection = createServerFn({ method: "GET" }).handler(
     } catch (error) {
       return testResultSchema.parse({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: error instanceof Error ? error.message : "Connection failed.",
       });
     }
   },

@@ -8,8 +8,8 @@ import {
 import { getPublicSupabaseEnv } from "./env";
 
 /**
- * Authenticated SSR Supabase client with cookie-based session handling.
- * Use from loaders, server functions, and other server-only code.
+ * Per-request authenticated SSR Supabase client with cookie sessions.
+ * Server-only — create a new client for every request; never share globally.
  */
 export function createClient() {
   const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } =

@@ -1,17 +1,26 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
-import { getPublicSupabaseEnv, getSecretSupabaseEnv } from "./env";
+import { getPublicSupabaseEnv } from "./env";
+import { getSecretSupabaseEnv } from "./env.server";
 
 /**
  * Admin Supabase client using the secret key (bypasses RLS).
- * Server-only — never import this into browser code.
- * Use only for privileged operations.
+ * Server-only — never import into browser modules.
+ *
+ * Auth Task 2.1: used only by the username→email resolver.
+ * Must never verify passwords, create sessions, or return Auth users to clients.
  */
 export function createAdminClient() {
-  const { VITE_SUPABASE_URL } = getPublicSupabaseEnv();
-  const { SUPABASE_SECRET_KEY } = getSecretSupabaseEnv();
+  const secret = getSecretSupabaseEnv();
+  if (!secret) {
+    throw new Error(
+      "SUPABASE_SECRET_KEY is not configured. Set it in the server environment only.",
+    );
+  }
 
-  return createSupabaseClient(VITE_SUPABASE_URL, SUPABASE_SECRET_KEY, {
+  const { VITE_SUPABASE_URL } = getPublicSupabaseEnv();
+
+  return createSupabaseClient(VITE_SUPABASE_URL, secret.SUPABASE_SECRET_KEY, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

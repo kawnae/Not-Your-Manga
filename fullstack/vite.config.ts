@@ -26,8 +26,14 @@ export default defineConfig(({ command, mode }): UserConfig => {
       importProtection: {
         behavior: "error",
         client: {
-          files: ["**/server/**"],
-          specifiers: ["server-only"],
+          files: ["**/server/**", "**/*.server.ts", "**/*.server.tsx"],
+          specifiers: [
+            "server-only",
+            "@tanstack/react-start/server",
+            "@/lib/supabase/admin.server",
+            "@/lib/supabase/env.server",
+            "@/lib/supabase/server.server",
+          ],
         },
       },
     }),
