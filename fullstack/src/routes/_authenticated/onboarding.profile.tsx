@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/onboarding/profile")({
+  ssr: true,
   head: () => ({
     meta: [
       { title: "Complete your profile — NotYourManga" },

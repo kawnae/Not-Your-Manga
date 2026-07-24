@@ -36,6 +36,7 @@ import {
 } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
+  ssr: true,
   validateSearch: (search: Record<string, unknown>) => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
   }),

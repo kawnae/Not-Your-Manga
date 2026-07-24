@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth.functions";
 import { safeInternalPath } from "@/lib/auth/redirect";
 
 export const Route = createFileRoute("/_authenticated")({
+  ssr: true,
   beforeLoad: async ({ location }) => {
     const user = await getCurrentUser();
 

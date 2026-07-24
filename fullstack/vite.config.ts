@@ -40,7 +40,85 @@ export default defineConfig(({ command, mode }): UserConfig => {
   ];
 
   if (command === "build") {
-    plugins.push(nitro({ defaultPreset: "cloudflare-module" }));
+    plugins.push(
+      nitro({
+        defaultPreset: "cloudflare-module",
+        // Do not edge-cache identity-dependent HTML or server functions.
+        // Hashed /assets/* remain cacheable by default.
+        routeRules: {
+          "/library": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/library/**": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/onboarding/**": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/auth/callback": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/sign-in": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/sign-up": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/_serverFn/**": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+        },
+      }),
+    );
   }
 
   plugins.push(viteReact());
