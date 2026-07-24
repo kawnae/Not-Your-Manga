@@ -1,35 +1,38 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-import { getCurrentUser } from "@/lib/auth.functions";
-import { safeInternalPath } from "@/lib/auth/redirect";
+import { applyRouteDecision } from "@/lib/auth/guest-route";
+import {
+  decideAuthenticatedRouteAccess,
+  decideOnboardingAccess,
+  SIGNED_OUT_ROUTE_ACCESS,
+} from "@/lib/auth/route-access";
+
+function redirectSearchParam(searchStr: string): string | undefined {
+  const raw = searchStr.startsWith("?") ? searchStr.slice(1) : searchStr;
+  if (!raw) return undefined;
+  return new URLSearchParams(raw).get("redirect") ?? undefined;
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: true,
-  beforeLoad: async ({ location }) => {
-    const user = await getCurrentUser();
-
-    if (!user) {
-      const redirectTo = safeInternalPath(
-        `${location.pathname}${location.searchStr}`,
-        "/library",
-      );
-
-      throw redirect({
-        to: "/sign-in",
-        search: { redirect: redirectTo, error: undefined },
-      });
-    }
-
+  beforeLoad: async ({ context, location }) => {
+    const routeAccess = context.routeAccess ?? SIGNED_OUT_ROUTE_ACCESS;
     const onOnboarding = location.pathname.startsWith("/onboarding");
-    if (!user.profileComplete && !onOnboarding) {
-      throw redirect({ to: "/onboarding/profile" });
-    }
+    const returnPath = `${location.pathname}${location.searchStr}`;
 
-    if (user.profileComplete && onOnboarding) {
-      throw redirect({ to: "/library", search: { tab: undefined } });
-    }
+    const decision = onOnboarding
+      ? decideOnboardingAccess({
+          state: routeAccess.state,
+          pendingDestination: redirectSearchParam(location.searchStr),
+        })
+      : decideAuthenticatedRouteAccess({
+          state: routeAccess.state,
+          returnPath,
+        });
 
-    return { user };
+    applyRouteDecision(decision);
+
+    return { user: routeAccess.user, routeAccess };
   },
   component: AuthenticatedLayout,
 });

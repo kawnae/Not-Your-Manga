@@ -1,51 +1,55 @@
 import {
   Outlet,
   createFileRoute,
-  redirect,
   useRouterState,
 } from "@tanstack/react-router";
 
 import { AdminShell } from "@/components/admin/AdminShell";
 import {
-  getAdminPortalAccess,
   getAdminPortalBootstrap,
   type AdminPortalAccess,
 } from "@/lib/admin/access.functions";
-import { decideAdminRouteAccess } from "@/lib/admin/access.logic";
+import { applyRouteDecision } from "@/lib/auth/guest-route";
+import {
+  decideAdminEntryAccess,
+  decideAdminRouteAccess,
+  SIGNED_OUT_ROUTE_ACCESS,
+  toAdminPortalAccess,
+} from "@/lib/auth/route-access";
 
 export const Route = createFileRoute("/admin")({
   ssr: true,
-  beforeLoad: async ({ location }) => {
-    const access = await getAdminPortalAccess();
-    const decision = decideAdminRouteAccess({
-      pathname: location.pathname,
-      access,
-    });
-
-    if (decision.action === "redirect") {
-      throw redirect({
-        to: decision.to,
-        search:
-          decision.to === "/admin/sign-in"
-            ? (decision.search ?? { denied: undefined, error: undefined })
-            : undefined,
-      });
-    }
-
+  beforeLoad: async ({ context, location }) => {
+    const routeAccess = context.routeAccess ?? SIGNED_OUT_ROUTE_ACCESS;
     const isSignIn = location.pathname === "/admin/sign-in";
-    if (!isSignIn && access.status === "admin") {
+
+    const decision = isSignIn
+      ? decideAdminEntryAccess({ state: routeAccess.state })
+      : decideAdminRouteAccess({
+          state: routeAccess.state,
+          pathname: location.pathname,
+          searchStr: location.searchStr,
+        });
+
+    // denied → stay on /admin/sign-in and render the safe denied UI
+    applyRouteDecision(decision);
+
+    const adminAccess = toAdminPortalAccess(routeAccess);
+
+    if (!isSignIn && routeAccess.state === "complete_admin") {
       // Independent server-function authorization (route guard alone is not enough).
       const bootstrap = await getAdminPortalBootstrap();
       if (!bootstrap.ok) {
-        throw redirect({
+        applyRouteDecision({
+          action: "redirect",
           to: "/admin/sign-in",
-          search: { denied: "1", error: undefined },
+          search: { denied: "1", error: undefined, redirect: undefined },
         });
       }
-      return { adminAccess: access, adminBootstrap: bootstrap };
+      return { adminAccess, adminBootstrap: bootstrap, routeAccess };
     }
 
-    return { adminAccess: access, adminBootstrap: null };
+    return { adminAccess, adminBootstrap: null, routeAccess };
   },
   component: AdminLayout,
 });

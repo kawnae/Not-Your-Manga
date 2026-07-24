@@ -1,7 +1,11 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { exchangeAuthCode } from "@/lib/auth.functions";
-import { safeInternalPath } from "@/lib/auth/redirect";
+import { applyRouteDecision } from "@/lib/auth/guest-route";
+import {
+  decideAuthCallbackDestination,
+  safeReturnPath,
+} from "@/lib/auth/route-access";
 
 export const Route = createFileRoute("/auth/callback")({
   ssr: true,
@@ -16,17 +20,19 @@ export const Route = createFileRoute("/auth/callback")({
         : undefined,
   }),
   beforeLoad: async ({ search }) => {
-    const next = safeInternalPath(search.next, "/library");
+    const next = safeReturnPath(search.next, "/library");
 
     // Provider cancel / missing / malformed code — fail closed, no raw errors.
     if (search.error || !search.code?.trim()) {
-      throw redirect({
+      applyRouteDecision({
+        action: "redirect",
         to: "/sign-in",
         search: {
           redirect: next === "/library" ? undefined : next,
           error: "auth",
         },
       });
+      return;
     }
 
     const result = await exchangeAuthCode({
@@ -34,19 +40,22 @@ export const Route = createFileRoute("/auth/callback")({
     });
 
     if (!result.ok) {
-      throw redirect({
+      applyRouteDecision({
+        action: "redirect",
         to: "/sign-in",
         search: {
           redirect: next === "/library" ? undefined : next,
           error: "auth",
         },
       });
+      return;
     }
 
-    if (!result.user.profileComplete) {
-      throw redirect({ to: "/onboarding/profile" });
-    }
-
-    throw redirect({ href: next });
+    applyRouteDecision(
+      decideAuthCallbackDestination({
+        profileComplete: result.user.profileComplete,
+        nextCandidate: next,
+      }),
+    );
   },
 });

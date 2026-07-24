@@ -12,6 +12,7 @@ import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { Button } from "@/components/ui/button";
 import type { AdminPortalAccess } from "@/lib/admin/access.logic";
 import { signIn, signOut } from "@/lib/auth.functions";
+import { safeReturnPath } from "@/lib/auth/route-access";
 import type { AuthUser } from "@/lib/auth";
 
 export const Route = createFileRoute("/admin/sign-in")({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/admin/sign-in")({
   validateSearch: (search: Record<string, unknown>) => ({
     error: typeof search.error === "string" ? search.error : undefined,
     denied: typeof search.denied === "string" ? search.denied : undefined,
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
   }),
   component: AdminSignInPage,
   head: () => ({
@@ -37,7 +39,11 @@ function AdminSignInPage() {
   const { adminAccess } = Route.useRouteContext() as {
     adminAccess: AdminPortalAccess;
   };
-  const { error: authError, denied } = Route.useSearch();
+  const {
+    error: authError,
+    denied,
+    redirect: redirectParam,
+  } = Route.useSearch();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -48,6 +54,7 @@ function AdminSignInPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const postAuthDestination = safeReturnPath(redirectParam, "/admin");
 
   const showDenied =
     adminAccess.status === "forbidden" ||
@@ -62,7 +69,11 @@ function AdminSignInPage() {
           await router.invalidate();
           await navigate({
             to: "/admin/sign-in",
-            search: { denied: undefined, error: undefined },
+            search: {
+              denied: undefined,
+              error: undefined,
+              redirect: undefined,
+            },
           });
         }}
       />
@@ -86,7 +97,16 @@ function AdminSignInPage() {
 
       await queryClient.invalidateQueries();
       await router.invalidate();
-      await navigate({ to: "/admin" });
+
+      if (!result.user.profileComplete) {
+        await navigate({
+          to: "/onboarding/profile",
+          search: { redirect: postAuthDestination },
+        });
+        return;
+      }
+
+      await navigate({ href: postAuthDestination });
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -196,7 +216,7 @@ function AdminSignInPage() {
           </div>
 
           <GoogleAuthButton
-            next="/admin"
+            next={postAuthDestination}
             onError={(message) => setError(message)}
           />
 

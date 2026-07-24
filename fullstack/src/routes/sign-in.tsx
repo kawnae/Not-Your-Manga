@@ -10,8 +10,11 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { signIn } from "@/lib/auth.functions";
-import { assertGuestRoute } from "@/lib/auth/guest-route";
-import { safeInternalPath } from "@/lib/auth/redirect";
+import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
+import {
+  safeReturnPath,
+  SIGNED_OUT_ROUTE_ACCESS,
+} from "@/lib/auth/route-access";
 import cover from "@/assets/covers/cover3.jpg";
 
 export const Route = createFileRoute("/sign-in")({
@@ -19,8 +22,10 @@ export const Route = createFileRoute("/sign-in")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
   }),
-  beforeLoad: async () => {
-    await assertGuestRoute();
+  beforeLoad: async ({ context }) => {
+    assertGuestRouteAccess(
+      (context.routeAccess ?? SIGNED_OUT_ROUTE_ACCESS).state,
+    );
   },
   component: SignInPage,
   head: () => ({
@@ -73,9 +78,14 @@ function SignInPage() {
       await queryClient.invalidateQueries();
       await router.invalidate();
 
-      const next = safeInternalPath(redirectParam, "/");
+      const next = safeReturnPath(redirectParam, "/");
       if (!result.user.profileComplete) {
-        await navigate({ to: "/onboarding/profile" });
+        await navigate({
+          to: "/onboarding/profile",
+          search: {
+            redirect: next === "/" || next === "/library" ? undefined : next,
+          },
+        });
       } else if (next === "/") {
         await navigate({ to: "/" });
       } else {
@@ -218,7 +228,7 @@ function SignInPage() {
             </div>
 
             <GoogleAuthButton
-              next={safeInternalPath(redirectParam, "/library")}
+              next={safeReturnPath(redirectParam, "/library")}
               onError={setError}
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
             />

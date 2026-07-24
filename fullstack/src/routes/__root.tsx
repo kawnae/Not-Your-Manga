@@ -12,8 +12,9 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { SiteFooter } from "../components/SiteFooter";
-import { getCurrentUser } from "@/lib/auth.functions";
 import type { AuthUser } from "@/lib/auth";
+import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
+import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
 
 function NotFoundComponent() {
   return (
@@ -79,10 +80,11 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
   user: AuthUser | null;
+  routeAccess: RouteAccessSnapshot;
 }>()({
   beforeLoad: async () => {
-    const user = await getCurrentUser();
-    return { user };
+    const routeAccess = await getRouteAccessContext();
+    return { routeAccess, user: routeAccess.user };
   },
   head: () => ({
     meta: [

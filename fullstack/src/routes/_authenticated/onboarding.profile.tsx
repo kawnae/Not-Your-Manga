@@ -11,9 +11,13 @@ import {
   checkUsernameAvailability,
   updateCurrentUserProfile,
 } from "@/lib/auth.functions";
+import { safeReturnPath } from "@/lib/auth/route-access";
 
 export const Route = createFileRoute("/_authenticated/onboarding/profile")({
   ssr: true,
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Complete your profile — NotYourManga" },
@@ -29,6 +33,7 @@ export const Route = createFileRoute("/_authenticated/onboarding/profile")({
 
 function OnboardingProfilePage() {
   const { user } = useAuth();
+  const { redirect: redirectParam } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -81,7 +86,12 @@ function OnboardingProfilePage() {
 
       await queryClient.invalidateQueries();
       await router.invalidate();
-      await navigate({ to: "/library", search: { tab: undefined } });
+      const next = safeReturnPath(redirectParam, "/library");
+      if (next === "/library") {
+        await navigate({ to: "/library", search: { tab: undefined } });
+      } else {
+        await navigate({ href: next });
+      }
     } catch {
       setError("Could not save your profile. Please try again.");
     } finally {

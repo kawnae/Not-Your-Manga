@@ -13,7 +13,7 @@ import {
   assertAuthRateLimit,
 } from "@/lib/auth/rate-limit.server";
 import { resolveEmailByUsername } from "@/lib/auth/resolve-username.server";
-import { safeInternalPath } from "@/lib/auth/redirect";
+import { safeReturnPath } from "@/lib/auth/route-access";
 import { isBenignSignOutError } from "@/lib/auth/session";
 import {
   mapAuthUser,
@@ -233,7 +233,7 @@ export const signUp = createServerFn({ method: "POST" })
 
       const supabase = createClient();
       const appUrl = getAppUrl();
-      const next = safeInternalPath("/library", "/library");
+      const next = safeReturnPath("/library", "/library");
       const username = data.username;
       const displayName = normalizeDisplayName(data.displayName);
 
@@ -402,7 +402,7 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
         return { ok: false, error: RATE_LIMIT_ERROR };
       }
 
-      const next = safeInternalPath(data.next, "/library");
+      const next = safeReturnPath(data.next, "/library");
       const appUrl = getAppUrl();
       const redirectTo = `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`;
 

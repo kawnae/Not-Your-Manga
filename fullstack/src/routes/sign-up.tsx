@@ -10,12 +10,15 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
-import { assertGuestRoute } from "@/lib/auth/guest-route";
+import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
+import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import cover from "@/assets/covers/cover4.jpg";
 
 export const Route = createFileRoute("/sign-up")({
-  beforeLoad: async () => {
-    await assertGuestRoute();
+  beforeLoad: async ({ context }) => {
+    assertGuestRouteAccess(
+      (context.routeAccess ?? SIGNED_OUT_ROUTE_ACCESS).state,
+    );
   },
   component: SignUpPage,
   head: () => ({

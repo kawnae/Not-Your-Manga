@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FaGoogle } from "react-icons/fa";
 import { startGoogleOAuth } from "@/lib/auth.functions";
-import { safeInternalPath } from "@/lib/auth/redirect";
+import { safeReturnPath } from "@/lib/auth/route-access";
 
 type GoogleAuthButtonProps = {
   next?: string;
@@ -25,7 +25,7 @@ export function GoogleAuthButton({
 
     try {
       const result = await startGoogleOAuth({
-        data: { next: safeInternalPath(next, "/library") },
+        data: { next: safeReturnPath(next, "/library") },
       });
 
       if (!result.ok) {
