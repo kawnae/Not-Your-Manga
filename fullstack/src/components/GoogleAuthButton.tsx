@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { FaGoogle } from "react-icons/fa";
+import { startGoogleOAuth } from "@/lib/auth.functions";
+import { safeInternalPath } from "@/lib/auth/redirect";
+
+type GoogleAuthButtonProps = {
+  next?: string;
+  onError?: (message: string) => void;
+  className?: string;
+};
+
+/**
+ * Starts Google OAuth via a server function, then redirects to the provider URL.
+ */
+export function GoogleAuthButton({
+  next = "/library",
+  onError,
+  className,
+}: GoogleAuthButtonProps) {
+  const [pending, setPending] = useState(false);
+
+  async function handleClick() {
+    if (pending) return;
+    setPending(true);
+
+    try {
+      const result = await startGoogleOAuth({
+        data: { next: safeInternalPath(next, "/library") },
+      });
+
+      if (!result.ok) {
+        onError?.(result.error);
+        setPending(false);
+        return;
+      }
+
+      window.location.assign(result.url);
+    } catch {
+      onError?.("Could not start Google sign-in. Please try again.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        void handleClick();
+      }}
+      className={
+        className ??
+        "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+      }
+    >
+      <FaGoogle className="h-4 w-4" aria-hidden />
+      {pending ? "Connecting…" : "Google"}
+    </button>
+  );
+}

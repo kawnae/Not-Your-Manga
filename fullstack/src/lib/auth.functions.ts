@@ -69,6 +69,10 @@ const exchangeSchema = z.object({
   code: z.string().min(1),
 });
 
+const oauthStartSchema = z.object({
+  next: z.string().optional(),
+});
+
 const usernameAvailabilitySchema = z.object({
   username: z.string().trim().min(1),
 });
@@ -364,5 +368,41 @@ export const exchangeAuthCode = createServerFn({ method: "POST" })
       }
 
       return { ok: true, user: await buildAuthUser(sessionData.user) };
+    },
+  );
+
+export const startGoogleOAuth = createServerFn({ method: "POST" })
+  .validator(oauthStartSchema)
+  .handler(
+    async ({
+      data,
+    }): Promise<{ ok: true; url: string } | { ok: false; error: string }> => {
+      try {
+        assertAuthRateLimit("oauth-google", "google");
+      } catch {
+        return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      const next = safeInternalPath(data.next, "/library");
+      const appUrl = getAppUrl();
+      const redirectTo = `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`;
+
+      const supabase = createClient();
+      const { data: oauthData, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (error || !oauthData.url) {
+        return {
+          ok: false,
+          error: "Could not start Google sign-in. Please try again.",
+        };
+      }
+
+      return { ok: true, url: oauthData.url };
     },
   );

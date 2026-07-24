@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import cover from "@/assets/covers/cover4.jpg";
 
@@ -314,6 +315,22 @@ function SignUpPage() {
                 {pending ? "Creating account…" : "Create account"}
               </button>
 
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-border" />
+                </div>
+                <div className="relative flex justify-center">
+                  <span className="bg-background px-3 font-meta text-xs uppercase tracking-wider text-muted-foreground">
+                    or continue with
+                  </span>
+                </div>
+              </div>
+
+              <GoogleAuthButton
+                next="/library"
+                onError={setError}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+              />
             </form>
           )}
 
