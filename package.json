@@ -11,6 +11,7 @@
     "preview": "npm run preview --workspace=fullstack",
     "lint": "npm run lint --workspace=fullstack",
     "format": "npm run format --workspace=fullstack",
-    "typecheck": "npm run typecheck --workspace=fullstack"
+    "typecheck": "npm run typecheck --workspace=fullstack",
+    "test": "npm run test --workspace=fullstack"
   }
 }

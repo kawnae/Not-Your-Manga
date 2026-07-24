@@ -1,0 +1,17 @@
+# Supabase local config (Task 7+)
+# Requires Docker + Supabase CLI: https://supabase.com/docs/guides/cli
+
+project_id = "not-your-manga"
+
+[api]
+enabled = true
+
+[db]
+port = 54322
+major_version = 15
+
+[db.migrations]
+enabled = true
+
+[studio]
+enabled = true

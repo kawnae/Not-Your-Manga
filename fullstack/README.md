@@ -60,17 +60,22 @@ npx tsc --noEmit
 
 Routes live in `src/routes/` (file-based routing). `routeTree.gen.ts` is auto-generated — do not edit it manually.
 
-| Route | File |
-| --- | --- |
-| `/` | `src/routes/index.tsx` |
-| `/library` | `src/routes/library.tsx` |
-| `/sign-in` | `src/routes/sign-in.tsx` |
-| `/sign-up` | `src/routes/sign-up.tsx` |
-| `/library?tab=edit-profile` | Edit Profile tab inside `src/routes/library.tsx` |
-| `/manga/:slug` | `src/routes/manga.$slug.index.tsx` |
-| `/manga/:slug/chapter/:chapterId` | `src/routes/manga.$slug.chapter.$chapterId.tsx` |
+| Route | Access category | File |
+| --- | --- | --- |
+| `/` | Public | `index.tsx` |
+| `/manga/:slug` | Public | `manga.$slug.index.tsx` |
+| `/manga/:slug/chapter/:chapterId` | Public | `manga.$slug.chapter.$chapterId.tsx` |
+| `/sign-in` | Guest-only | `sign-in.tsx` |
+| `/sign-up` | Guest-only | `sign-up.tsx` |
+| `/auth/callback` | Auth callback | `auth.callback.tsx` |
+| `/onboarding/profile` | Onboarding | `_authenticated/onboarding.profile.tsx` |
+| `/library` | Authenticated | `_authenticated/library.tsx` |
+| `/admin/sign-in` | Admin entry | `admin.sign-in.tsx` |
+| `/admin` (+ manga, chapters, uploads, comments, users) | Admin-only | `admin*.tsx` |
 
-The app shell (HTML layout, global providers) is in `src/routes/__root.tsx`.
+Authoritative policy: [docs/route-access-matrix.md](../docs/route-access-matrix.md). Pure helpers live in `src/lib/auth/route-access.ts`. New leaf routes must be added to `ROUTE_ACCESS_INVENTORY`.
+
+The app shell (HTML layout, global providers) is in `src/routes/__root.tsx`. Root `beforeLoad` loads `getRouteAccessContext()` once per navigation.
 
 ## Project structure
 
@@ -94,7 +99,10 @@ Path alias: `@/` maps to `src/` (see `tsconfig.json`).
 ## Current behavior (demo data)
 
 - **Manga content** is static mock data in `src/lib/manga-data.ts` with local images under `src/assets/`.
-- **Authentication** uses Supabase email/password with SSR cookie sessions (`src/lib/auth.functions.ts`). `/library` is protected via `_authenticated` layout + `getUser()` server checks.
+- **Authentication** uses Supabase email/password + Google OAuth with SSR cookie sessions.
+- **Route access** is centralized (`route-access.ts` + `getRouteAccessContext`). `/library` and `/admin/*` use `beforeLoad` decisions; private server ops still call `requireUser()` / `requireAdmin()`.
+- **Admin portal** UI is fixture-backed until later CRUD/R2 tasks.
+- **Database** catalogue/community tables exist as migrations under `../supabase/migrations/` (see [database schema docs](../docs/database-schema.md)) but are **not wired to the UI yet**.
 
 ## Production build
 

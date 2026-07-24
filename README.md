@@ -55,3 +55,6 @@ vercel
 ## Docs
 
 - [Fullstack](./fullstack/README.md) — app setup, routes, scripts
+- [Route access matrix](./docs/route-access-matrix.md) — user states, categories, redirects, server authz policy
+- [Database schema](./docs/database-schema.md) — catalogue/community tables, RLS, cascades vs R2
+- [Supabase](./supabase/README.md) — migrations and admin bootstrap

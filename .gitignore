@@ -28,3 +28,6 @@ dist/
 
 # Supabase CLI local cache
 supabase/.temp/
+
+# Supabase CLI local branch state
+supabase/.branches/

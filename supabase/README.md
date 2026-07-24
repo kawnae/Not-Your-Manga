@@ -1,15 +1,24 @@
 # Supabase
 
-SQL migrations for Not Your Manga.
+SQL migrations and database tests for Not Your Manga.
 
-Apply against your Supabase project (SQL editor or CLI):
+**Do not store secrets or real user UUIDs in this repo.** Schema documentation: [docs/database-schema.md](../docs/database-schema.md).
+
+## Apply migrations (manual)
 
 ```bash
-# Example with Supabase CLI linked to your project
-supabase db push
+# Review
+ls supabase/migrations
+
+# Local (requires Docker + Supabase CLI) — resets local DB
+npx supabase start
+npx supabase db reset
+
+# Linked remote project — only when you intentionally push
+npx supabase db push
 ```
 
-Or paste `migrations/*.sql` into the Supabase SQL editor.
+Or paste ordered `migrations/*.sql` into the Supabase SQL editor. Agents must not run `db push` against production without an explicit request.
 
 ## Profiles
 
@@ -39,3 +48,23 @@ where user_id = '00000000-0000-0000-0000-000000000000'::uuid
 ```
 
 Ordinary users have no `user_roles` row and are not administrators. Adding `role: "admin"` to Auth `user_metadata` does not grant access.
+
+## Catalogue schema (Task 7)
+
+Ordered migrations:
+
+1. `20260725130000_create_manga_catalogue.sql` — manga, genres, chapters, covers, pages, statistics skeleton
+2. `20260725130100_create_community_tables.sql` — ratings, bookmarks, progress, comments, reports
+3. `20260725130200_catalogue_community_rls.sql` — grants, RLS, aggregate triggers
+
+Deleting manga/chapters cascades **database** metadata only. Cloudflare R2 objects are **not** deleted by SQL cascades.
+
+Public/admin UIs still use fixtures — do not expect live catalogue data until later tasks.
+
+## Database tests
+
+```bash
+npx supabase test db
+```
+
+pgTAP files: `supabase/tests/database/`. Requires local Supabase. Static migration assertions also run via `npm test` in `fullstack/`.
