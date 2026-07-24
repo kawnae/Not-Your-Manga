@@ -6,22 +6,20 @@ import {
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Eye, EyeOff, Lock, Shield } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock, LogOut, Shield } from "lucide-react";
 
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
-import { getAdminPreviewAccess } from "@/lib/admin/preview.functions";
-import { signIn } from "@/lib/auth.functions";
+import { Button } from "@/components/ui/button";
+import type { AdminPortalAccess } from "@/lib/admin/access.logic";
+import { signIn, signOut } from "@/lib/auth.functions";
+import type { AuthUser } from "@/lib/auth";
 
 export const Route = createFileRoute("/admin/sign-in")({
   ssr: true,
   validateSearch: (search: Record<string, unknown>) => ({
     error: typeof search.error === "string" ? search.error : undefined,
+    denied: typeof search.denied === "string" ? search.denied : undefined,
   }),
-  beforeLoad: async () => {
-    // Parent /admin beforeLoad already gates preview + redirects.
-    const access = await getAdminPreviewAccess();
-    return { adminPreview: access };
-  },
   component: AdminSignInPage,
   head: () => ({
     meta: [
@@ -36,8 +34,10 @@ export const Route = createFileRoute("/admin/sign-in")({
 });
 
 function AdminSignInPage() {
-  const { adminPreview } = Route.useRouteContext();
-  const { error: authError } = Route.useSearch();
+  const { adminAccess } = Route.useRouteContext() as {
+    adminAccess: AdminPortalAccess;
+  };
+  const { error: authError, denied } = Route.useSearch();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -49,29 +49,23 @@ function AdminSignInPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  if (!adminPreview.previewEnabled) {
+  const showDenied =
+    adminAccess.status === "forbidden" ||
+    (denied === "1" && adminAccess.status !== "signed_out");
+
+  if (showDenied && adminAccess.status === "forbidden") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="w-full max-w-md rounded-lg border border-border bg-card p-8 text-center shadow-soft">
-          <span className="mx-auto grid h-10 w-10 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
-            N
-          </span>
-          <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
-            Admin access is not configured
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The admin portal preview gate is disabled. Trusted admin
-            authorization arrives in Task 5.
-          </p>
-          <Link
-            to="/"
-            className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm transition hover:bg-surface"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-            Back to website
-          </Link>
-        </div>
-      </div>
+      <AdminAccessDenied
+        user={adminAccess.user}
+        onSignedOut={async () => {
+          await queryClient.clear();
+          await router.invalidate();
+          await navigate({
+            to: "/admin/sign-in",
+            search: { denied: undefined, error: undefined },
+          });
+        }}
+      />
     );
   }
 
@@ -124,13 +118,6 @@ function AdminSignInPage() {
                 Admin portal
               </p>
             </div>
-          </div>
-
-          <div
-            role="status"
-            className="mt-5 rounded-md border border-border bg-surface px-3 py-2 font-meta text-xs text-muted-foreground"
-          >
-            Admin UI preview — trusted admin authorization is not connected yet.
           </div>
 
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -215,10 +202,65 @@ function AdminSignInPage() {
 
           <p className="mt-6 flex items-start gap-2 text-xs text-muted-foreground">
             <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            This portal is restricted to authorized staff. Signing in here does
-            not grant administrator privileges until trusted authorization is
-            connected.
+            This portal is restricted to authorized staff. Access requires a
+            trusted administrator role assigned in Supabase.
           </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminAccessDenied({
+  user,
+  onSignedOut,
+}: {
+  user: AuthUser;
+  onSignedOut: () => Promise<void>;
+}) {
+  const [pending, setPending] = useState(false);
+
+  async function handleSignOut() {
+    if (pending) return;
+    setPending(true);
+    try {
+      await signOut();
+      await onSignedOut();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md rounded-lg border border-border bg-card p-8 text-center shadow-soft">
+        <span className="mx-auto grid h-10 w-10 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
+          N
+        </span>
+        <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
+          This account does not have admin access.
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Signed in as{" "}
+          {user.username ? `@${user.username}` : user.displayName || "reader"}.
+          Administrator roles are assigned manually by Auth user UUID.
+        </p>
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to="/">Back to website</Link>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            disabled={pending}
+            onClick={() => {
+              void handleSignOut();
+            }}
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.5} />
+            {pending ? "Signing out…" : "Sign out"}
+          </Button>
         </div>
       </div>
     </div>

@@ -15,7 +15,6 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
-import { AdminPreviewBanner } from "@/components/admin/AdminPreviewBanner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -174,9 +173,8 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AdminPreviewBanner />
-      <div className="flex min-h-[calc(100vh-2.25rem)]">
-        <aside className="sticky top-0 hidden h-[calc(100vh-2.25rem)] w-[250px] shrink-0 flex-col border-r border-border bg-card lg:flex">
+      <div className="flex min-h-screen">
+        <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col border-r border-border bg-card lg:flex">
           <SidebarBrand />
           <Separator />
           <div className="flex-1 overflow-y-auto py-4">

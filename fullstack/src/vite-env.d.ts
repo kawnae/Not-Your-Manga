@@ -20,10 +20,5 @@ declare namespace NodeJS {
     APP_URL?: string;
     /** Server-only. Optional. Never expose to the browser. */
     SUPABASE_SECRET_KEY?: string;
-    /**
-     * Server-only temporary admin UI preview gate.
-     * Never prefix with VITE_. Default false. Not admin authorization.
-     */
-    ADMIN_UI_PREVIEW?: string;
   }
 }
