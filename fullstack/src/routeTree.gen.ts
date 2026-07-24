@@ -11,9 +11,17 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminChaptersRouteImport } from './routes/admin.chapters'
+import { Route as AdminCommentsRouteImport } from './routes/admin.comments'
+import { Route as AdminMangaRouteImport } from './routes/admin.manga'
+import { Route as AdminSignInRouteImport } from './routes/admin.sign-in'
+import { Route as AdminUploadsRouteImport } from './routes/admin.uploads'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
@@ -26,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -42,6 +55,41 @@ const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
   id: '/library',
   path: '/library',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminChaptersRoute = AdminChaptersRouteImport.update({
+  id: '/chapters',
+  path: '/chapters',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCommentsRoute = AdminCommentsRouteImport.update({
+  id: '/comments',
+  path: '/comments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMangaRoute = AdminMangaRouteImport.update({
+  id: '/manga',
+  path: '/manga',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSignInRoute = AdminSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUploadsRoute = AdminUploadsRouteImport.update({
+  id: '/uploads',
+  path: '/uploads',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
@@ -68,10 +116,18 @@ const MangaSlugChapterChapterIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
+  '/admin/chapters': typeof AdminChaptersRoute
+  '/admin/comments': typeof AdminCommentsRoute
+  '/admin/manga': typeof AdminMangaRoute
+  '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/uploads': typeof AdminUploadsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin/': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
@@ -81,7 +137,14 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
+  '/admin/chapters': typeof AdminChaptersRoute
+  '/admin/comments': typeof AdminCommentsRoute
+  '/admin/manga': typeof AdminMangaRoute
+  '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/uploads': typeof AdminUploadsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
@@ -90,10 +153,18 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/admin': typeof AdminRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
+  '/admin/chapters': typeof AdminChaptersRoute
+  '/admin/comments': typeof AdminCommentsRoute
+  '/admin/manga': typeof AdminMangaRoute
+  '/admin/sign-in': typeof AdminSignInRoute
+  '/admin/uploads': typeof AdminUploadsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin/': typeof AdminIndexRoute
   '/_authenticated/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
@@ -102,10 +173,18 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/sign-in'
     | '/sign-up'
     | '/library'
+    | '/admin/chapters'
+    | '/admin/comments'
+    | '/admin/manga'
+    | '/admin/sign-in'
+    | '/admin/uploads'
+    | '/admin/users'
     | '/auth/callback'
+    | '/admin/'
     | '/onboarding/profile'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
@@ -115,7 +194,14 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/library'
+    | '/admin/chapters'
+    | '/admin/comments'
+    | '/admin/manga'
+    | '/admin/sign-in'
+    | '/admin/uploads'
+    | '/admin/users'
     | '/auth/callback'
+    | '/admin'
     | '/onboarding/profile'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
@@ -123,10 +209,18 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/admin'
     | '/sign-in'
     | '/sign-up'
     | '/_authenticated/library'
+    | '/admin/chapters'
+    | '/admin/comments'
+    | '/admin/manga'
+    | '/admin/sign-in'
+    | '/admin/uploads'
+    | '/admin/users'
     | '/auth/callback'
+    | '/admin/'
     | '/_authenticated/onboarding/profile'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
@@ -135,6 +229,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AdminRoute: typeof AdminRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -158,6 +253,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -178,6 +280,55 @@ declare module '@tanstack/react-router' {
       fullPath: '/library'
       preLoaderRoute: typeof AuthenticatedLibraryRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/chapters': {
+      id: '/admin/chapters'
+      path: '/chapters'
+      fullPath: '/admin/chapters'
+      preLoaderRoute: typeof AdminChaptersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/comments': {
+      id: '/admin/comments'
+      path: '/comments'
+      fullPath: '/admin/comments'
+      preLoaderRoute: typeof AdminCommentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/manga': {
+      id: '/admin/manga'
+      path: '/manga'
+      fullPath: '/admin/manga'
+      preLoaderRoute: typeof AdminMangaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sign-in': {
+      id: '/admin/sign-in'
+      path: '/sign-in'
+      fullPath: '/admin/sign-in'
+      preLoaderRoute: typeof AdminSignInRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/uploads': {
+      id: '/admin/uploads'
+      path: '/uploads'
+      fullPath: '/admin/uploads'
+      preLoaderRoute: typeof AdminUploadsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/auth/callback': {
       id: '/auth/callback'
@@ -224,9 +375,32 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
 
+interface AdminRouteChildren {
+  AdminChaptersRoute: typeof AdminChaptersRoute
+  AdminCommentsRoute: typeof AdminCommentsRoute
+  AdminMangaRoute: typeof AdminMangaRoute
+  AdminSignInRoute: typeof AdminSignInRoute
+  AdminUploadsRoute: typeof AdminUploadsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminChaptersRoute: AdminChaptersRoute,
+  AdminCommentsRoute: AdminCommentsRoute,
+  AdminMangaRoute: AdminMangaRoute,
+  AdminSignInRoute: AdminSignInRoute,
+  AdminUploadsRoute: AdminUploadsRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   AuthCallbackRoute: AuthCallbackRoute,

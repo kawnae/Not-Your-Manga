@@ -33,6 +33,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
             "@/lib/supabase/admin.server",
             "@/lib/supabase/env.server",
             "@/lib/supabase/server.server",
+            "@/lib/admin/preview.server",
           ],
         },
       },
@@ -97,6 +98,26 @@ export default defineConfig(({ command, mode }): UserConfig => {
             },
           },
           "/sign-up": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/admin": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/admin/**": {
             cache: false,
             headers: {
               "cache-control":

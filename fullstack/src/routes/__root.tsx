@@ -141,15 +141,19 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const isReader = useRouterState({
-    select: (s) =>
-      s.matches.some((m) => m.routeId === "/manga/$slug/chapter/$chapterId"),
+  const { isReader, isAdmin } = useRouterState({
+    select: (s) => ({
+      isReader: s.matches.some(
+        (m) => m.routeId === "/manga/$slug/chapter/$chapterId",
+      ),
+      isAdmin: s.location.pathname.startsWith("/admin"),
+    }),
   });
 
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
-      {!isReader && <SiteFooter />}
+      {!isReader && !isAdmin && <SiteFooter />}
     </QueryClientProvider>
   );
 }
