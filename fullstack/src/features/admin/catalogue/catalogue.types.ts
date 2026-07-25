@@ -27,8 +27,8 @@ export type AdminMangaListItem = {
   createdAt: string;
   updatedAt: string;
   genres: AdminGenre[];
-  /** Always null until R2 signed reads exist. */
   hasActiveCover: boolean;
+  activeCoverId: string | null;
   publishedChapterCount: number;
   totalChapterCount: number;
   ratingAverage: number;

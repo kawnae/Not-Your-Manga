@@ -6,6 +6,7 @@ import { Files, MoreHorizontal, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminConfirmDeleteDialog } from "@/components/admin/AdminConfirmDeleteDialog";
+import { ChapterPageManagerDialog } from "@/components/admin/ChapterPageManagerDialog";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
 import { AdminErrorState } from "@/components/admin/AdminErrorState";
 import { AdminLoadingSkeleton } from "@/components/admin/AdminLoadingSkeleton";
@@ -50,7 +51,6 @@ import {
 import { listAdminManga } from "@/features/admin/catalogue/catalogue.functions";
 import type { AdminChapterListItem } from "@/features/admin/chapters/chapter.types";
 import type { PublicationStatus } from "@/features/manga/schema";
-import { ADMIN_CATALOGUE_NOTICE } from "@/lib/admin/fixtures";
 
 const routeApi = getRouteApi("/admin/chapters");
 
@@ -220,6 +220,8 @@ export function AdminChaptersPage() {
   const [deleteTarget, setDeleteTarget] = useState<AdminChapterListItem | null>(
     null,
   );
+  const [pageManagerTarget, setPageManagerTarget] =
+    useState<AdminChapterListItem | null>(null);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
 
@@ -367,10 +369,6 @@ export function AdminChaptersPage() {
           </Button>
         }
       />
-      <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_CATALOGUE_NOTICE}
-      </p>
-
       <div className="grid gap-3 md:grid-cols-3">
         <Select
           value={mangaId}
@@ -506,6 +504,7 @@ export function AdminChaptersPage() {
                       <RowActions
                         chapter={chapter}
                         onEdit={() => openEdit(chapter)}
+                        onManagePages={() => setPageManagerTarget(chapter)}
                         onDelete={() => setDeleteTarget(chapter)}
                         onChangeStatus={(status) =>
                           statusMutation.mutate({
@@ -546,6 +545,7 @@ export function AdminChaptersPage() {
                 <RowActions
                   chapter={chapter}
                   onEdit={() => openEdit(chapter)}
+                  onManagePages={() => setPageManagerTarget(chapter)}
                   onDelete={() => setDeleteTarget(chapter)}
                   onChangeStatus={(status) =>
                     statusMutation.mutate({
@@ -733,9 +733,20 @@ export function AdminChaptersPage() {
             </div>
 
             <div className="rounded-md border border-dashed border-border bg-surface p-3">
-              <p className="font-meta text-xs text-muted-foreground">
-                Page uploads will be available after R2 integration.
-              </p>
+              {editingChapter ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => setPageManagerTarget(editingChapter)}
+                >
+                  Manage pages
+                </Button>
+              ) : (
+                <p className="font-meta text-xs text-muted-foreground">
+                  Save the chapter first, then upload pages.
+                </p>
+              )}
             </div>
           </div>
 
@@ -807,6 +818,17 @@ export function AdminChaptersPage() {
           deleteMutation.mutate(deleteTarget);
         }}
       />
+
+      {pageManagerTarget ? (
+        <ChapterPageManagerDialog
+          open={Boolean(pageManagerTarget)}
+          onOpenChange={(open) => {
+            if (!open) setPageManagerTarget(null);
+          }}
+          chapterId={pageManagerTarget.id}
+          chapterLabel={`${pageManagerTarget.mangaTitle} · ${chapterLabel(pageManagerTarget)}`}
+        />
+      ) : null}
     </div>
   );
 }
@@ -814,12 +836,14 @@ export function AdminChaptersPage() {
 function RowActions({
   chapter,
   onEdit,
+  onManagePages,
   onDelete,
   onChangeStatus,
   pending,
 }: {
   chapter: AdminChapterListItem;
   onEdit: () => void;
+  onManagePages: () => void;
   onDelete: () => void;
   onChangeStatus: (status: PublicationStatus) => void;
   pending: boolean;
@@ -839,10 +863,7 @@ function RowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
-        <DropdownMenuItem
-          disabled
-          title="Page uploads will be available after R2 integration."
-        >
+        <DropdownMenuItem onClick={onManagePages}>
           Manage pages
         </DropdownMenuItem>
         <DropdownMenuSeparator />

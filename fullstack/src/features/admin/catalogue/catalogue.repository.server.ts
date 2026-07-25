@@ -113,6 +113,12 @@ function hasActiveCover(
   return (covers ?? []).some((cover) => cover.is_active);
 }
 
+function resolveActiveCoverId(
+  covers: { id: string; is_active: boolean }[] | null | undefined,
+): string | null {
+  return (covers ?? []).find((cover) => cover.is_active)?.id ?? null;
+}
+
 function formatChapterLabel(
   chapterNumber: number,
   title: string | null,
@@ -180,6 +186,7 @@ function mapMangaRowToListItem(
     updatedAt: row.updated_at,
     genres: mapGenres(row.genres),
     hasActiveCover: hasActiveCover(row.manga_covers),
+    activeCoverId: resolveActiveCoverId(row.manga_covers),
     publishedChapterCount: statistics?.published_chapter_count ?? 0,
     totalChapterCount: embedCount(row.chapters),
     ratingAverage: statistics?.rating_average ?? 0,

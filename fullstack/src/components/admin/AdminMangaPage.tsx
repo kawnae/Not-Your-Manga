@@ -66,7 +66,9 @@ import type {
   PublicationStatus,
   SeriesStatus,
 } from "@/features/manga/schema";
-import { ADMIN_CATALOGUE_NOTICE } from "@/lib/admin/fixtures";
+import { MangaCoverPanel } from "@/components/admin/MangaCoverPanel";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const PAGE_SIZE = 10;
 
@@ -268,6 +270,7 @@ export function AdminMangaPage() {
     null,
   );
   const [manageGenresOpen, setManageGenresOpen] = useState(false);
+  const [editorTab, setEditorTab] = useState<"details" | "cover">("details");
 
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
 
@@ -286,15 +289,20 @@ export function AdminMangaPage() {
     setForm(emptyForm);
     setBaseline(emptyForm);
     setErrors({});
+    setEditorTab("details");
     setEditorOpen(true);
   }
 
-  function openEdit(manga: AdminMangaListItem) {
+  function openEdit(
+    manga: AdminMangaListItem,
+    options?: { tab?: "details" | "cover" },
+  ) {
     const next = formFromManga(manga);
     setEditingManga(manga);
     setForm(next);
     setBaseline(next);
     setErrors({});
+    setEditorTab(options?.tab ?? "details");
     setEditorOpen(true);
   }
 
@@ -437,10 +445,6 @@ export function AdminMangaPage() {
           </>
         }
       />
-      <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_CATALOGUE_NOTICE}
-      </p>
-
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
         <div className="relative xl:col-span-2">
           <Search
@@ -608,7 +612,10 @@ export function AdminMangaPage() {
                 {data.items.map((manga) => (
                   <tr key={manga.id} className="bg-card">
                     <td className="px-4 py-3">
-                      <CoverPlaceholder hasActiveCover={manga.hasActiveCover} />
+                      <CoverThumbnail
+                        coverId={manga.activeCoverId}
+                        title={manga.title}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-foreground">
@@ -645,6 +652,7 @@ export function AdminMangaPage() {
                       <RowActions
                         manga={manga}
                         onEdit={() => openEdit(manga)}
+                        onManageCover={() => openEdit(manga, { tab: "cover" })}
                         onDelete={() => setDeleteTarget(manga)}
                         onChangeStatus={(status) =>
                           statusMutation.mutate({
@@ -668,8 +676,9 @@ export function AdminMangaPage() {
                 className="rounded-lg border border-border bg-card p-4"
               >
                 <div className="flex gap-3">
-                  <CoverPlaceholder
-                    hasActiveCover={manga.hasActiveCover}
+                  <CoverThumbnail
+                    coverId={manga.activeCoverId}
+                    title={manga.title}
                     size="lg"
                   />
                   <div className="min-w-0 flex-1">
@@ -690,6 +699,7 @@ export function AdminMangaPage() {
                   <RowActions
                     manga={manga}
                     onEdit={() => openEdit(manga)}
+                    onManageCover={() => openEdit(manga, { tab: "cover" })}
                     onDelete={() => setDeleteTarget(manga)}
                     onChangeStatus={(status) =>
                       statusMutation.mutate({
@@ -739,246 +749,285 @@ export function AdminMangaPage() {
           else setEditorOpen(true);
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent
+          overlayClassName="bg-black/50"
+          className="flex max-h-[100dvh] w-full max-w-[min(880px,100vw)] flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[90vh]"
+        >
+          <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-6 py-5 text-left">
             <DialogTitle className="font-display">
               {editingManga ? "Edit manga" : "Add manga"}
             </DialogTitle>
             <DialogDescription>
               {editingManga
-                ? "Update catalogue metadata for this title."
+                ? "Update catalogue metadata and cover art for this title."
                 : "Create a new title in the Supabase catalogue."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              id="title"
-              label="Primary title"
-              required
-              error={errors.title}
-              value={form.title}
-              onChange={(value) =>
-                setForm((prev) => ({
-                  ...prev,
-                  title: value,
-                  slug: editingManga ? prev.slug : slugify(value),
-                }))
-              }
-            />
-            <Field
-              id="slug"
-              label="URL slug"
-              required
-              error={errors.slug}
-              value={form.slug}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, slug: slugify(value) }))
-              }
-            />
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="alternativeTitles">Alternative titles</Label>
-              <Input
-                id="alternativeTitles"
-                className="min-h-11"
-                value={form.alternativeTitles}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    alternativeTitles: e.target.value,
-                  }))
-                }
-                placeholder="Original title, romanized title"
-              />
-              <p className="font-meta text-xs text-muted-foreground">
-                Optional. Comma-separated.
-              </p>
+          <Tabs
+            value={editorTab}
+            onValueChange={(value) =>
+              setEditorTab(value === "cover" ? "cover" : "details")
+            }
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div className="shrink-0 border-b border-border px-6 pt-3">
+              <TabsList className="mb-3 grid h-11 w-full grid-cols-2 sm:w-auto">
+                <TabsTrigger value="details" className="min-h-9 px-4">
+                  Details
+                </TabsTrigger>
+                <TabsTrigger value="cover" className="min-h-9 px-4">
+                  Cover
+                </TabsTrigger>
+              </TabsList>
             </div>
-            <Field
-              id="author"
-              label="Author"
-              required
-              error={errors.author}
-              value={form.author}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, author: value }))
-              }
-            />
-            <Field
-              id="artist"
-              label="Artist"
-              value={form.artist}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, artist: value }))
-              }
-            />
-            <Field
-              id="serialization"
-              label="Serialization"
-              value={form.serialization}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, serialization: value }))
-              }
-            />
-            <Field
-              id="releaseYear"
-              label="Release year"
-              error={errors.releaseYear}
-              value={form.releaseYear}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, releaseYear: value }))
-              }
-            />
-            <div className="space-y-2">
-              <Label htmlFor="mangaType">Type</Label>
-              <Select
-                value={form.mangaType}
-                onValueChange={(value) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    mangaType: value as MangaType,
-                  }))
-                }
-              >
-                <SelectTrigger id="mangaType" className="min-h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MANGA_TYPE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="seriesStatus">Series status</Label>
-              <Select
-                value={form.seriesStatus}
-                onValueChange={(value) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    seriesStatus: value as SeriesStatus,
-                  }))
-                }
-              >
-                <SelectTrigger id="seriesStatus" className="min-h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SERIES_STATUS_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="publicationStatus">Publication status</Label>
-              <Select
-                value={form.publicationStatus}
-                onValueChange={(value) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    publicationStatus: value as PublicationStatus,
-                  }))
-                }
-              >
-                <SelectTrigger id="publicationStatus" className="min-h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PUBLICATION_STATUS_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="synopsis">
-                  Synopsis <span className="text-destructive">*</span>
-                </Label>
-                <span className="font-meta text-xs text-muted-foreground">
-                  {form.synopsis.length}/10000
-                </span>
-              </div>
-              <Textarea
-                id="synopsis"
-                value={form.synopsis}
-                maxLength={10000}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, synopsis: e.target.value }))
-                }
-                className="min-h-28"
-                aria-invalid={Boolean(errors.synopsis)}
-              />
-              {errors.synopsis ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {errors.synopsis}
-                </p>
-              ) : null}
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Genres</Label>
-              {genresQuery.isPending ? (
-                <p className="font-meta text-xs text-muted-foreground">
-                  Loading genres…
-                </p>
-              ) : genres.length === 0 ? (
-                <p className="font-meta text-xs text-muted-foreground">
-                  No genres yet. Add one from “Manage genres”.
-                </p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 sm:grid-cols-3">
-                  {genres.map((genre) => {
-                    const checked = form.genreIds.includes(genre.id);
-                    return (
-                      <label
-                        key={genre.id}
-                        className="flex min-h-11 items-center gap-2 text-sm"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={(value) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              genreIds:
-                                value === true
-                                  ? [...prev.genreIds, genre.id]
-                                  : prev.genreIds.filter(
-                                      (id) => id !== genre.id,
-                                    ),
-                            }))
-                          }
-                        />
-                        {genre.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="cover">Cover image</Label>
-              <Input
-                id="cover"
-                type="file"
-                accept="image/*"
-                className="min-h-11"
-                disabled
-              />
-              <p className="font-meta text-xs text-muted-foreground">
-                Cover upload will be available after R2 integration.
-              </p>
-            </div>
-          </div>
 
-          <DialogFooter>
+            <ScrollArea className="min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]]:max-h-[min(60vh,560px)] max-sm:[&>[data-radix-scroll-area-viewport]]:max-h-[calc(100dvh-13rem)]">
+              <TabsContent
+                value="details"
+                className="mt-0 space-y-4 px-6 py-5 focus-visible:ring-0"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    id="title"
+                    label="Primary title"
+                    required
+                    error={errors.title}
+                    value={form.title}
+                    onChange={(value) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        title: value,
+                        slug: editingManga ? prev.slug : slugify(value),
+                      }))
+                    }
+                  />
+                  <Field
+                    id="slug"
+                    label="URL slug"
+                    required
+                    error={errors.slug}
+                    value={form.slug}
+                    onChange={(value) =>
+                      setForm((prev) => ({ ...prev, slug: slugify(value) }))
+                    }
+                  />
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="alternativeTitles">
+                      Alternative titles
+                    </Label>
+                    <Input
+                      id="alternativeTitles"
+                      className="min-h-11"
+                      value={form.alternativeTitles}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          alternativeTitles: e.target.value,
+                        }))
+                      }
+                      placeholder="Original title, romanized title"
+                    />
+                    <p className="font-meta text-xs text-muted-foreground">
+                      Optional. Comma-separated.
+                    </p>
+                  </div>
+                  <Field
+                    id="author"
+                    label="Author"
+                    required
+                    error={errors.author}
+                    value={form.author}
+                    onChange={(value) =>
+                      setForm((prev) => ({ ...prev, author: value }))
+                    }
+                  />
+                  <Field
+                    id="artist"
+                    label="Artist"
+                    value={form.artist}
+                    onChange={(value) =>
+                      setForm((prev) => ({ ...prev, artist: value }))
+                    }
+                  />
+                  <Field
+                    id="serialization"
+                    label="Serialization"
+                    value={form.serialization}
+                    onChange={(value) =>
+                      setForm((prev) => ({ ...prev, serialization: value }))
+                    }
+                  />
+                  <Field
+                    id="releaseYear"
+                    label="Release year"
+                    error={errors.releaseYear}
+                    value={form.releaseYear}
+                    onChange={(value) =>
+                      setForm((prev) => ({ ...prev, releaseYear: value }))
+                    }
+                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="mangaType">Type</Label>
+                    <Select
+                      value={form.mangaType}
+                      onValueChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          mangaType: value as MangaType,
+                        }))
+                      }
+                    >
+                      <SelectTrigger id="mangaType" className="min-h-11">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MANGA_TYPE_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="seriesStatus">Series status</Label>
+                    <Select
+                      value={form.seriesStatus}
+                      onValueChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          seriesStatus: value as SeriesStatus,
+                        }))
+                      }
+                    >
+                      <SelectTrigger id="seriesStatus" className="min-h-11">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SERIES_STATUS_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="publicationStatus">
+                      Publication status
+                    </Label>
+                    <Select
+                      value={form.publicationStatus}
+                      onValueChange={(value) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          publicationStatus: value as PublicationStatus,
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        id="publicationStatus"
+                        className="min-h-11"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PUBLICATION_STATUS_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="synopsis">
+                        Synopsis <span className="text-destructive">*</span>
+                      </Label>
+                      <span className="font-meta text-xs text-muted-foreground">
+                        {form.synopsis.length}/10000
+                      </span>
+                    </div>
+                    <Textarea
+                      id="synopsis"
+                      value={form.synopsis}
+                      maxLength={10000}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          synopsis: e.target.value,
+                        }))
+                      }
+                      className="min-h-28"
+                      aria-invalid={Boolean(errors.synopsis)}
+                    />
+                    {errors.synopsis ? (
+                      <p className="text-sm text-destructive" role="alert">
+                        {errors.synopsis}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label>Genres</Label>
+                    {genresQuery.isPending ? (
+                      <p className="font-meta text-xs text-muted-foreground">
+                        Loading genres…
+                      </p>
+                    ) : genres.length === 0 ? (
+                      <p className="font-meta text-xs text-muted-foreground">
+                        No genres yet. Add one from “Manage genres”.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 sm:grid-cols-3">
+                        {genres.map((genre) => {
+                          const checked = form.genreIds.includes(genre.id);
+                          return (
+                            <label
+                              key={genre.id}
+                              className="flex min-h-11 items-center gap-2 text-sm"
+                            >
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={(value) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    genreIds:
+                                      value === true
+                                        ? [...prev.genreIds, genre.id]
+                                        : prev.genreIds.filter(
+                                            (id) => id !== genre.id,
+                                          ),
+                                  }))
+                                }
+                              />
+                              {genre.name}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent
+                value="cover"
+                className="mt-0 px-6 py-5 focus-visible:ring-0"
+              >
+                <MangaCoverPanel
+                  mangaId={editingManga?.id ?? ""}
+                  mangaTitle={
+                    editingManga?.title || form.title || "Untitled manga"
+                  }
+                  enabled={Boolean(editingManga)}
+                />
+              </TabsContent>
+            </ScrollArea>
+          </Tabs>
+
+          <DialogFooter className="shrink-0 border-t border-border px-6 py-4">
             <Button
               type="button"
               variant="outline"
@@ -1057,23 +1106,32 @@ export function AdminMangaPage() {
   );
 }
 
-function CoverPlaceholder({
-  hasActiveCover,
+function CoverThumbnail({
+  coverId,
+  title,
   size = "sm",
 }: {
-  hasActiveCover: boolean;
+  coverId: string | null;
+  title: string;
   size?: "sm" | "lg";
 }) {
   const dimensions = size === "lg" ? "h-20 w-14" : "h-14 w-10";
+  if (!coverId) {
+    return (
+      <div
+        className={`grid ${dimensions} shrink-0 place-items-center rounded bg-surface text-muted-foreground`}
+        title="No cover uploaded"
+      >
+        <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+      </div>
+    );
+  }
   return (
-    <div
-      className={`grid ${dimensions} shrink-0 place-items-center rounded bg-surface text-muted-foreground`}
-      title={
-        hasActiveCover ? "Cover set (preview unavailable)" : "No cover uploaded"
-      }
-    >
-      <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-    </div>
+    <img
+      src={`/media/covers/${coverId}?preview=1`}
+      alt={`${title} cover`}
+      className={`${dimensions} shrink-0 rounded object-cover bg-surface`}
+    />
   );
 }
 
@@ -1125,12 +1183,14 @@ function Field({
 function RowActions({
   manga,
   onEdit,
+  onManageCover,
   onDelete,
   onChangeStatus,
   pending,
 }: {
   manga: AdminMangaListItem;
   onEdit: () => void;
+  onManageCover: () => void;
   onDelete: () => void;
   onChangeStatus: (status: PublicationStatus) => void;
   pending: boolean;
@@ -1155,6 +1215,9 @@ function RowActions({
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onClick={onManageCover}>
+          Manage cover
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/admin/chapters" search={{ mangaId: manga.id }}>
             Manage chapters

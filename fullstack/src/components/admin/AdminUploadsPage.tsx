@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { ImagePlus, Upload as UploadIcon, AlertTriangle } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import {
+  AlertTriangle,
+  ImagePlus,
+  Upload as UploadIcon,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -16,50 +23,140 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listAdminChapters } from "@/features/admin/chapters/chapter.functions";
 import {
-  ADMIN_FIXTURE_NOTICE,
-  adminUploadJobs,
-  initialAdminChapters,
-  initialAdminManga,
-} from "@/lib/admin/fixtures";
-import type { UploadPhase } from "@/lib/admin/types";
-import { signedUploadService } from "@/lib/admin/upload-service";
+  adminCatalogueQueryKeys,
+  adminChapterQueryKeys,
+} from "@/features/admin/catalogue/catalogue.query-keys";
+import { listAdminManga } from "@/features/admin/catalogue/catalogue.functions";
+import {
+  MAX_COVER_BYTES,
+  MAX_PAGE_BYTES,
+  MAX_PAGES_PER_BATCH,
+} from "@/features/media/media.constants";
+import {
+  cancelMediaUpload,
+  createChapterPageUploadIntent,
+  createCoverUploadIntent,
+  finalizeChapterPageUploadBatch,
+  finalizeCoverUpload,
+  getMediaOverviewMetrics,
+  listChapterPagesAdmin,
+} from "@/features/media/media.functions";
+import { mediaQueryKeys } from "@/features/media/media.query-keys";
+import type { UploadStatus } from "@/features/media/media.types";
+import {
+  formatFileSize,
+  naturalCompareFileName,
+  newClientId,
+  putFileToPresignedUrl,
+  resolveFileMime,
+  runConcurrentUploads,
+} from "@/features/media/media.upload";
 import { cn } from "@/lib/utils";
 
-type PageFile = {
+type PageQueueItem = {
   id: string;
+  file: File;
   fileName: string;
   sizeLabel: string;
-  width?: number;
-  height?: number;
   previewUrl: string;
 };
 
-const phases: UploadPhase[] = [
-  "preparing",
-  "requesting_signed_urls",
-  "uploading_to_r2",
-  "recording_metadata",
-  "complete",
-];
+type UploadPhase =
+  "idle" | "preparing" | "uploading" | "finalizing" | "complete" | "failed";
+
+const MANGA_PAGE_SIZE = 50;
+
+function uploadStatusTone(status: UploadStatus) {
+  if (status === "ready") return "success" as const;
+  if (status === "failed") return "danger" as const;
+  return "neutral" as const;
+}
+
+function formatRelativeTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatDistanceToNow(date, { addSuffix: true });
+}
 
 export function AdminUploadsPage() {
-  const [coverName, setCoverName] = useState<string | null>(null);
-  const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const [mangaId, setMangaId] = useState(initialAdminManga[0]?.id ?? "");
-  const [chapterId, setChapterId] = useState(
-    initialAdminChapters.find((c) => c.mangaId === initialAdminManga[0]?.id)
-      ?.id ?? "",
-  );
-  const [pages, setPages] = useState<PageFile[]>([]);
-  const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [phase, setPhase] = useState<UploadPhase>("idle");
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
-  const chaptersForManga = useMemo(
-    () => initialAdminChapters.filter((chapter) => chapter.mangaId === mangaId),
+  const [mangaId, setMangaId] = useState("");
+  const [chapterId, setChapterId] = useState("");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [pages, setPages] = useState<PageQueueItem[]>([]);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [coverPhase, setCoverPhase] = useState<UploadPhase>("idle");
+  const [coverProgress, setCoverProgress] = useState(0);
+  const [batchPhase, setBatchPhase] = useState<UploadPhase>("idle");
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [abortController, setAbortController] =
+    useState<AbortController | null>(null);
+  const [reservedIds, setReservedIds] = useState<
+    Array<{ kind: "cover" | "page"; id: string }>
+  >([]);
+
+  const mangaFilters = useMemo(
+    () => ({ page: 1, pageSize: MANGA_PAGE_SIZE, sort: "title" as const }),
+    [],
+  );
+
+  const mangaQuery = useQuery({
+    queryKey: adminCatalogueQueryKeys.mangaList(mangaFilters),
+    queryFn: async () => {
+      const result = await listAdminManga({ data: mangaFilters });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+
+  const mangaOptions = mangaQuery.data?.items ?? [];
+
+  const chapterFilters = useMemo(
+    () => ({
+      mangaId: mangaId || null,
+      page: 1,
+      pageSize: 100,
+      sort: "updated_at" as const,
+    }),
     [mangaId],
   );
+
+  const chaptersQuery = useQuery({
+    queryKey: adminChapterQueryKeys.list(chapterFilters),
+    queryFn: async () => {
+      const result = await listAdminChapters({ data: chapterFilters });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+    enabled: Boolean(mangaId),
+  });
+
+  const chaptersForManga = chaptersQuery.data?.items ?? [];
+
+  const existingPagesQuery = useQuery({
+    queryKey: mediaQueryKeys.pages(chapterId),
+    queryFn: async () => {
+      const result = await listChapterPagesAdmin({ data: { chapterId } });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+    enabled: Boolean(chapterId),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: mediaQueryKeys.overview,
+    queryFn: async () => {
+      const result = await getMediaOverviewMetrics();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
 
   const duplicates = useMemo(() => {
     const counts = new Map<string, number>();
@@ -71,35 +168,66 @@ export function AdminUploadsPage() {
       .map(([name]) => name);
   }, [pages]);
 
+  function invalidateMediaQueries() {
+    void queryClient.invalidateQueries({ queryKey: mediaQueryKeys.all });
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.manga(),
+    });
+    void queryClient.invalidateQueries({ queryKey: adminChapterQueryKeys.all });
+  }
+
+  function onMangaChange(value: string) {
+    setMangaId(value);
+    setChapterId("");
+  }
+
   function onCoverChange(fileList: FileList | null) {
     const file = fileList?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Cover must be an image file.");
+    const mime = resolveFileMime(file);
+    if (!mime) {
+      toast.error("Cover must be JPEG, PNG, or WebP.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("Cover must be under 8MB in this preview.");
+    if (file.size > MAX_COVER_BYTES) {
+      toast.error("Cover must be under 8 MB.");
       return;
     }
-    setCoverName(file.name);
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverFile(file);
     setCoverPreview(URL.createObjectURL(file));
+    setCoverPhase("idle");
   }
 
   function onPagesChange(fileList: FileList | null) {
     if (!fileList) return;
-    const next: PageFile[] = Array.from(fileList)
-      .filter((file) => file.type.startsWith("image/"))
-      .map((file, index) => ({
-        id: `${file.name}-${index}-${Date.now()}`,
+    const next: PageQueueItem[] = Array.from(fileList)
+      .filter((file) => resolveFileMime(file))
+      .map((file) => ({
+        id: newClientId(),
+        file,
         fileName: file.name,
-        sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        sizeLabel: formatFileSize(file.size),
         previewUrl: URL.createObjectURL(file),
       }))
-      .sort((a, b) =>
-        a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
-      );
+      .sort((a, b) => naturalCompareFileName(a.fileName, b.fileName));
+
+    if (next.length === 0) {
+      toast.error("Select JPEG, PNG, or WebP images.");
+      return;
+    }
+    if (next.length > MAX_PAGES_PER_BATCH) {
+      toast.error(`Select at most ${MAX_PAGES_PER_BATCH} pages per batch.`);
+      return;
+    }
+    for (const item of next) {
+      if (item.file.size > MAX_PAGE_BYTES) {
+        toast.error(`${item.fileName} exceeds 12 MB.`);
+        return;
+      }
+    }
     setPages(next);
+    setBatchPhase("idle");
   }
 
   function reorder(fromId: string, toId: string) {
@@ -115,45 +243,190 @@ export function AdminUploadsPage() {
     });
   }
 
-  async function beginUpload() {
-    setConfirmOpen(false);
-    setPhase("preparing");
-    try {
-      for (const next of phases) {
-        setPhase(next);
-        if (next === "requesting_signed_urls") {
-          await signedUploadService.createChapterPageUploadTargets({
-            mangaId,
-            chapterId,
-            files: pages.map((page, index) => ({
-              fileName: page.fileName,
-              contentType: "image/jpeg",
-              byteSize: 1024,
-              pageNumber: index + 1,
-            })),
-          });
-        }
-        await new Promise((resolve) => setTimeout(resolve, 350));
+  async function cancelReserved() {
+    for (const item of reservedIds) {
+      try {
+        await cancelMediaUpload({ data: { kind: item.kind, id: item.id } });
+      } catch {
+        /* best-effort */
       }
+    }
+    setReservedIds([]);
+  }
+
+  async function uploadCover() {
+    if (!coverFile || !mangaId) return;
+    const mime = resolveFileMime(coverFile);
+    if (!mime) {
+      toast.error("Unsupported cover format.");
+      return;
+    }
+
+    setCoverPhase("preparing");
+    setCoverProgress(10);
+    let coverId: string | null = null;
+
+    try {
+      const intentResult = await createCoverUploadIntent({
+        data: {
+          mangaId,
+          fileName: coverFile.name,
+          contentType: mime,
+          byteSize: coverFile.size,
+          activateOnReady: true,
+        },
+      });
+      if (!intentResult.ok) throw new Error(intentResult.error.message);
+
+      coverId = intentResult.data.coverId;
+      setReservedIds([{ kind: "cover", id: coverId }]);
+      setCoverPhase("uploading");
+      setCoverProgress(40);
+
+      await putFileToPresignedUrl(coverFile, intentResult.data.upload);
+
+      setCoverPhase("finalizing");
+      setCoverProgress(80);
+
+      const finalizeResult = await finalizeCoverUpload({
+        data: { coverId: intentResult.data.coverId },
+      });
+      if (!finalizeResult.ok) throw new Error(finalizeResult.error.message);
+
+      setCoverPhase("complete");
+      setCoverProgress(100);
+      setReservedIds([]);
+      toast.success("Cover uploaded.");
+      invalidateMediaQueries();
+      if (coverPreview) URL.revokeObjectURL(coverPreview);
+      setCoverFile(null);
+      setCoverPreview(null);
+      if (coverInputRef.current) coverInputRef.current.value = "";
     } catch (error) {
-      setPhase("failed");
+      setCoverPhase("failed");
+      if (coverId) {
+        try {
+          await cancelMediaUpload({ data: { kind: "cover", id: coverId } });
+        } catch {
+          /* best-effort */
+        }
+      }
+      setReservedIds([]);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Upload preview failed safely.",
+        error instanceof Error ? error.message : "Cover upload failed.",
       );
     }
   }
+
+  async function beginBatchUpload() {
+    if (!chapterId || pages.length === 0 || duplicates.length > 0) return;
+    setConfirmOpen(false);
+
+    const readyExisting = (existingPagesQuery.data ?? []).filter(
+      (page) => page.status === "ready",
+    );
+    const startPageNumber =
+      readyExisting.length > 0
+        ? Math.max(...readyExisting.map((page) => page.pageNumber)) + 1
+        : 1;
+
+    const controller = new AbortController();
+    setAbortController(controller);
+    setBatchPhase("preparing");
+    setBatchProgress(5);
+    const pageIds: string[] = [];
+
+    try {
+      const intentResult = await createChapterPageUploadIntent({
+        data: {
+          chapterId,
+          files: pages.map((page, index) => {
+            const mime = resolveFileMime(page.file)!;
+            return {
+              clientId: page.id,
+              fileName: page.fileName,
+              contentType: mime,
+              byteSize: page.file.size,
+              pageNumber: startPageNumber + index,
+            };
+          }),
+        },
+      });
+      if (!intentResult.ok) throw new Error(intentResult.error.message);
+
+      for (const item of intentResult.data.items) {
+        pageIds.push(item.pageId);
+      }
+      setReservedIds(pageIds.map((id) => ({ kind: "page" as const, id })));
+
+      setBatchPhase("uploading");
+      const uploadPairs = intentResult.data.items.map((item, index) => {
+        const page = pages[index];
+        if (!page) throw new Error("Upload batch mismatch.");
+        return { file: page.file, upload: item.upload };
+      });
+
+      const failedIndices = await runConcurrentUploads(uploadPairs, {
+        signal: controller.signal,
+        onProgress: (completed, total) => {
+          setBatchProgress(10 + Math.round((completed / total) * 70));
+        },
+      });
+
+      if (failedIndices.length > 0) {
+        throw new Error(`${failedIndices.length} page(s) failed to upload.`);
+      }
+
+      setBatchPhase("finalizing");
+      setBatchProgress(85);
+
+      const finalizeResult = await finalizeChapterPageUploadBatch({
+        data: { chapterId, pageIds },
+      });
+      if (!finalizeResult.ok) throw new Error(finalizeResult.error.message);
+
+      if (finalizeResult.data.failedPageIds.length > 0) {
+        throw new Error(
+          `${finalizeResult.data.failedPageIds.length} page(s) failed finalization.`,
+        );
+      }
+
+      setBatchPhase("complete");
+      setBatchProgress(100);
+      setReservedIds([]);
+      toast.success(`${pages.length} page(s) uploaded.`);
+      invalidateMediaQueries();
+      for (const page of pages) URL.revokeObjectURL(page.previewUrl);
+      setPages([]);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        toast.message("Upload cancelled.");
+      } else {
+        toast.error(error instanceof Error ? error.message : "Upload failed.");
+      }
+      setBatchPhase("failed");
+      await cancelReserved();
+    } finally {
+      setAbortController(null);
+    }
+  }
+
+  async function cancelInProgress() {
+    abortController?.abort();
+    await cancelReserved();
+    setBatchPhase("idle");
+    setBatchProgress(0);
+  }
+
+  const selectedMangaTitle =
+    mangaOptions.find((manga) => manga.id === mangaId)?.title ?? "";
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Uploads"
-        description="Prepare covers and chapter pages. Signed R2 uploads are not live yet."
+        description="Upload covers and chapter pages to R2-backed media storage."
       />
-      <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_FIXTURE_NOTICE}
-      </p>
 
       <Tabs defaultValue="chapter">
         <TabsList className="h-auto flex-wrap">
@@ -164,25 +437,51 @@ export function AdminUploadsPage() {
             Chapter page uploads
           </TabsTrigger>
           <TabsTrigger value="history" className="min-h-11">
-            Upload history
+            Recent uploads
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="cover" className="mt-4 space-y-4">
+          <div className="space-y-2">
+            <Label>Manga</Label>
+            <Select
+              value={mangaId}
+              onValueChange={(value) => {
+                setMangaId(value);
+                setChapterId("");
+              }}
+            >
+              <SelectTrigger className="min-h-11">
+                <SelectValue placeholder="Select manga" />
+              </SelectTrigger>
+              <SelectContent>
+                {mangaOptions.map((manga) => (
+                  <SelectItem key={manga.id} value={manga.id}>
+                    {manga.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="rounded-lg border border-dashed border-border bg-card p-6">
             <Label htmlFor="cover-file" className="sr-only">
               Cover image
             </Label>
             <input
+              ref={coverInputRef}
               id="cover-file"
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="block w-full text-sm"
+              disabled={
+                coverPhase === "uploading" || coverPhase === "finalizing"
+              }
               onChange={(e) => onCoverChange(e.target.files)}
             />
             <p className="mt-3 text-sm text-muted-foreground">
-              Drag and drop or choose a file. Keep natural aspect ratio — do not
-              stretch. Cover normalization will arrive with backend processing.
+              JPEG, PNG, or WebP up to 8 MB. Aspect ratio should be close to
+              2:3.
             </p>
             {coverPreview ? (
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -192,8 +491,8 @@ export function AdminUploadsPage() {
                   className="h-48 w-auto max-w-full rounded-md border border-border object-contain bg-surface"
                 />
                 <div className="font-meta text-xs text-muted-foreground">
-                  <p>{coverName}</p>
-                  <p>Fit preview · aspect preserved</p>
+                  <p>{coverFile?.name}</p>
+                  <p>{coverFile ? formatFileSize(coverFile.size) : ""}</p>
                 </div>
               </div>
             ) : (
@@ -203,27 +502,46 @@ export function AdminUploadsPage() {
               </div>
             )}
           </div>
+
+          {coverPhase !== "idle" ? (
+            <div className="space-y-2" aria-live="polite">
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
+                  Upload progress
+                </p>
+                <AdminStatusBadge label={coverPhase.replaceAll("_", " ")} />
+              </div>
+              <Progress value={coverProgress} />
+            </div>
+          ) : null}
+
+          <Button
+            type="button"
+            className="min-h-11"
+            disabled={
+              !mangaId ||
+              !coverFile ||
+              coverPhase === "uploading" ||
+              coverPhase === "finalizing"
+            }
+            onClick={() => void uploadCover()}
+          >
+            <UploadIcon className="h-4 w-4" strokeWidth={1.5} />
+            Upload cover
+            {selectedMangaTitle ? ` for ${selectedMangaTitle}` : ""}
+          </Button>
         </TabsContent>
 
         <TabsContent value="chapter" className="mt-4 space-y-4">
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Manga</Label>
-              <Select
-                value={mangaId}
-                onValueChange={(value) => {
-                  setMangaId(value);
-                  const first = initialAdminChapters.find(
-                    (chapter) => chapter.mangaId === value,
-                  );
-                  setChapterId(first?.id ?? "");
-                }}
-              >
+              <Select value={mangaId} onValueChange={onMangaChange}>
                 <SelectTrigger className="min-h-11">
-                  <SelectValue />
+                  <SelectValue placeholder="Select manga" />
                 </SelectTrigger>
                 <SelectContent>
-                  {initialAdminManga.map((manga) => (
+                  {mangaOptions.map((manga) => (
                     <SelectItem key={manga.id} value={manga.id}>
                       {manga.title}
                     </SelectItem>
@@ -233,14 +551,19 @@ export function AdminUploadsPage() {
             </div>
             <div className="space-y-2">
               <Label>Chapter</Label>
-              <Select value={chapterId} onValueChange={setChapterId}>
+              <Select
+                value={chapterId}
+                onValueChange={setChapterId}
+                disabled={!mangaId}
+              >
                 <SelectTrigger className="min-h-11">
                   <SelectValue placeholder="Select chapter" />
                 </SelectTrigger>
                 <SelectContent>
                   {chaptersForManga.map((chapter) => (
                     <SelectItem key={chapter.id} value={chapter.id}>
-                      Ch. {chapter.number} — {chapter.title}
+                      Ch. {chapter.chapterNumber}
+                      {chapter.title ? ` — ${chapter.title}` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -255,14 +578,19 @@ export function AdminUploadsPage() {
             <Input
               id="pages-file"
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               multiple
               className="min-h-11"
+              disabled={
+                !chapterId ||
+                batchPhase === "uploading" ||
+                batchPhase === "finalizing"
+              }
               onChange={(e) => onPagesChange(e.target.files)}
             />
             <p className="mt-3 text-sm text-muted-foreground">
               Multi-file select supported. Order starts from filenames; drag to
-              reorder. Original resolution is preserved in this preview.
+              reorder before uploading.
             </p>
           </div>
 
@@ -305,16 +633,13 @@ export function AdminUploadsPage() {
                     className="mb-3 aspect-[3/4] w-full rounded object-contain bg-surface"
                   />
                   <p className="font-meta text-xs text-muted-foreground">
-                    Page {index + 1}
+                    Queue position {index + 1}
                   </p>
                   <p className="truncate text-sm font-medium">
                     {page.fileName}
                   </p>
                   <p className="font-meta text-xs text-muted-foreground">
                     {page.sizeLabel}
-                    {page.width && page.height
-                      ? ` · ${page.width}×${page.height}`
-                      : ""}
                   </p>
                   <Button
                     type="button"
@@ -338,18 +663,15 @@ export function AdminUploadsPage() {
               <p className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
                 Upload progress
               </p>
-              <AdminStatusBadge label={phase.replaceAll("_", " ")} />
+              <AdminStatusBadge label={batchPhase.replaceAll("_", " ")} />
             </div>
             <Progress
               value={
-                phase === "idle"
+                batchPhase === "idle"
                   ? 0
-                  : phase === "failed"
-                    ? 18
-                    : Math.max(
-                        8,
-                        ((phases.indexOf(phase) + 1) / phases.length) * 100,
-                      )
+                  : batchPhase === "failed"
+                    ? Math.max(batchProgress, 12)
+                    : batchProgress
               }
             />
           </div>
@@ -358,13 +680,30 @@ export function AdminUploadsPage() {
             <Button
               type="button"
               className="min-h-11"
-              disabled={pages.length === 0 || duplicates.length > 0}
+              disabled={
+                !chapterId ||
+                pages.length === 0 ||
+                duplicates.length > 0 ||
+                batchPhase === "uploading" ||
+                batchPhase === "finalizing"
+              }
               onClick={() => setConfirmOpen(true)}
             >
               <UploadIcon className="h-4 w-4" strokeWidth={1.5} />
               Begin upload
             </Button>
-            {phase === "failed" ? (
+            {batchPhase === "uploading" || batchPhase === "finalizing" ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => void cancelInProgress()}
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+                Cancel
+              </Button>
+            ) : null}
+            {batchPhase === "failed" ? (
               <Button
                 type="button"
                 variant="outline"
@@ -387,20 +726,18 @@ export function AdminUploadsPage() {
                 id="upload-confirm-title"
                 className="font-display text-base font-semibold"
               >
-                Confirm upload start
+                Confirm upload
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                This preview will attempt the signed-upload interface and stop
-                safely — binaries are not sent through TanStack Start and no R2
-                credentials are used.
+                Upload {pages.length} page{pages.length === 1 ? "" : "s"} to the
+                selected chapter. Files upload directly to R2, then finalize on
+                the server.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button
                   type="button"
                   className="min-h-11"
-                  onClick={() => {
-                    void beginUpload();
-                  }}
+                  onClick={() => void beginBatchUpload()}
                 >
                   Confirm
                 </Button>
@@ -418,27 +755,36 @@ export function AdminUploadsPage() {
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {adminUploadJobs.map((job) => (
-              <li
-                key={job.id}
-                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div>
-                  <p className="text-sm font-medium">{job.label}</p>
-                  <p className="font-meta text-xs text-muted-foreground">
-                    {job.mangaTitle}
-                    {job.chapterLabel ? ` · ${job.chapterLabel}` : ""} ·{" "}
-                    {job.updatedAt}
-                  </p>
-                </div>
-                <AdminStatusBadge
-                  label={job.status.replaceAll("_", " ")}
-                  tone={job.status === "failed" ? "danger" : "neutral"}
-                />
-              </li>
-            ))}
-          </ul>
+          {overviewQuery.isPending ? (
+            <p className="text-sm text-muted-foreground">Loading uploads…</p>
+          ) : overviewQuery.isError ? (
+            <p className="text-sm text-destructive">
+              Could not load recent uploads.
+            </p>
+          ) : overviewQuery.data.recentUploads.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No uploads yet.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+              {overviewQuery.data.recentUploads.map((job) => (
+                <li
+                  key={`${job.kind}-${job.id}`}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-medium">{job.label}</p>
+                    <p className="font-meta text-xs text-muted-foreground">
+                      {job.kind === "cover" ? "Cover" : "Page"} ·{" "}
+                      {formatRelativeTime(job.createdAt)}
+                    </p>
+                  </div>
+                  <AdminStatusBadge
+                    label={job.status.replaceAll("_", " ")}
+                    tone={uploadStatusTone(job.status)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </TabsContent>
       </Tabs>
     </div>
