@@ -85,7 +85,7 @@ Never use DB triggers to call external R2 APIs.
 
 ## Comment moderation approach
 
-Ordinary users may update only `body` / `is_spoiler` on their own **visible** comments. A `BEFORE UPDATE` trigger (`protect_comment_moderation_fields`) blocks changes to ownership, target, and moderation columns unless `public.is_admin()`. This prevents resetting `status` to `visible` after moderation. Hard delete by users is not granted; future privileged server ops may soft-remove.
+Ordinary users may update only `body` / `is_spoiler` on their own **visible** comments. A `BEFORE UPDATE` trigger (`protect_comment_moderation_fields`) blocks changes to ownership, target, and moderation columns unless `public.is_admin_aal2()`. This prevents resetting `status` to `visible` after moderation. Hard delete by users is not granted; future privileged server ops may soft-remove.
 
 ## Reading progress note
 
@@ -93,7 +93,8 @@ Ordinary users may update only `body` / `is_spoiler` on their own **visible** co
 
 ## Authz model
 
-- Catalogue admin checks: `public.is_admin()` via `public.user_roles` (never `user_metadata` / email).
+- Catalogue admin checks: `public.is_admin_aal2()` (trusted `public.user_roles` **and** JWT `aal=aal2`). Never `user_metadata` / email. Role-only helper `public.is_admin()` remains for non-AAL checks if needed.
+- Migration `20260725150000_admin_aal2_enforcement.sql` upgrades admin RLS policies, catalogue RPCs, and the comment moderation trigger to `is_admin_aal2()`.
 - Ownership: `(select auth.uid())`.
 - Future mutations must use TanStack Start + `requireUser()` / `requireAdmin()`; route guards are not enough.
 
@@ -103,7 +104,7 @@ Under `fullstack/src/features/{manga,chapters,comments,library,uploads}/schema.t
 
 ## Admin catalogue RPCs
 
-Migration `20260725140000_admin_catalogue_rpcs.sql` adds `SECURITY INVOKER` functions (locked `search_path`, `is_admin()` check, execute granted to `authenticated` only):
+Migration `20260725140000_admin_catalogue_rpcs.sql` (updated by `20260725150000_admin_aal2_enforcement.sql`) adds `SECURITY INVOKER` functions (locked `search_path`, `is_admin_aal2()` check, execute granted to `authenticated` only):
 
 | Function | Purpose |
 | --- | --- |

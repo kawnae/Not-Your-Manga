@@ -137,8 +137,17 @@ Clients and auth helpers:
 | `src/types/database.generated.ts` | Generated Supabase `Database` types (`npm run db:types`) |
 | `src/lib/supabase/env.ts` | Public env validation |
 | `src/lib/supabase/env.server.ts` | Server-only `APP_URL` / secret helpers |
-| `src/lib/auth.functions.ts` | Sign-in, sign-up, Google OAuth start, session, profile server functions |
-| `src/routes/auth.callback.tsx` | Shared PKCE / email-confirmation / OAuth callback |
+| `src/lib/auth.functions.ts` | Sign-in, sign-up, Google OAuth start, session, profile, scoped sign-out |
+| `src/lib/auth/password.functions.ts` | Confirmation resend, forgot-password, recovery password update |
+| `src/lib/auth/mfa.functions.ts` | TOTP enroll/challenge/verify/unenroll and security settings |
+| `src/lib/auth/recovery.functions.ts` | Recovery-session gate for `/auth/update-password` |
+| `src/routes/auth.callback.tsx` | Shared PKCE callback (signup, OAuth, recovery purpose) |
+| `src/routes/forgot-password.tsx` | Password reset request |
+| `src/routes/auth.update-password.tsx` | Recovery password completion |
+| `src/routes/auth.mfa.tsx` | MFA challenge transition |
+| `src/routes/_authenticated/settings.security.tsx` | Security settings + MFA enrollment |
+
+See also: [`docs/authentication-security.md`](../docs/authentication-security.md) for dashboard checks, Google identity notes, and rate-limit limitations.
 
 Copy `fullstack/.env.example` to `fullstack/.env.local` and fill in:
 
