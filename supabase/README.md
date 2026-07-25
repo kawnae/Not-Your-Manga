@@ -60,7 +60,7 @@ Ordered migrations:
 
 Deleting manga/chapters cascades **database** metadata only. Cloudflare R2 objects are **not** deleted by SQL cascades. Hard delete is blocked while cover/page metadata rows exist.
 
-**Admin portal** reads/writes live catalogue data via TanStack server functions + SSR client (`requireAdmin`, RLS). **Public UI** still uses fixtures — admin-created records will not appear on public pages until a later task.
+**Admin portal** reads/writes live catalogue + media metadata via TanStack server functions + SSR client (`requireAdmin` / `requireAdminAal2`, RLS). **Public UI** reads published catalogue and ready media under RLS; binaries stay in private R2.
 
 ## Regenerating TypeScript types
 

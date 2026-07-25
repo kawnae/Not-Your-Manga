@@ -49,16 +49,17 @@ export type Database = {
           created_at: string
           etag: string | null
           file_name: string
-          file_size_bytes: number
-          height: number
+          file_size_bytes: number | null
+          height: number | null
           id: string
+          intent_expires_at: string | null
           mime_type: string
           page_number: number
           r2_object_key: string
           updated_at: string
           upload_status: string
           uploaded_by: string | null
-          width: number
+          width: number | null
         }
         Insert: {
           chapter_id: string
@@ -66,16 +67,17 @@ export type Database = {
           created_at?: string
           etag?: string | null
           file_name: string
-          file_size_bytes: number
-          height: number
+          file_size_bytes?: number | null
+          height?: number | null
           id?: string
+          intent_expires_at?: string | null
           mime_type: string
           page_number: number
           r2_object_key: string
           updated_at?: string
           upload_status: string
           uploaded_by?: string | null
-          width: number
+          width?: number | null
         }
         Update: {
           chapter_id?: string
@@ -83,16 +85,17 @@ export type Database = {
           created_at?: string
           etag?: string | null
           file_name?: string
-          file_size_bytes?: number
-          height?: number
+          file_size_bytes?: number | null
+          height?: number | null
           id?: string
+          intent_expires_at?: string | null
           mime_type?: string
           page_number?: number
           r2_object_key?: string
           updated_at?: string
           upload_status?: string
           uploaded_by?: string | null
-          width?: number
+          width?: number | null
         }
         Relationships: [
           {
@@ -398,9 +401,10 @@ export type Database = {
           created_at: string
           etag: string | null
           file_name: string
-          file_size_bytes: number
-          height: number
+          file_size_bytes: number | null
+          height: number | null
           id: string
+          intent_expires_at: string | null
           is_active: boolean
           manga_id: string
           mime_type: string
@@ -408,16 +412,17 @@ export type Database = {
           updated_at: string
           upload_status: string
           uploaded_by: string | null
-          width: number
+          width: number | null
         }
         Insert: {
           checksum_sha256?: string | null
           created_at?: string
           etag?: string | null
           file_name: string
-          file_size_bytes: number
-          height: number
+          file_size_bytes?: number | null
+          height?: number | null
           id?: string
+          intent_expires_at?: string | null
           is_active?: boolean
           manga_id: string
           mime_type: string
@@ -425,16 +430,17 @@ export type Database = {
           updated_at?: string
           upload_status: string
           uploaded_by?: string | null
-          width: number
+          width?: number | null
         }
         Update: {
           checksum_sha256?: string | null
           created_at?: string
           etag?: string | null
           file_name?: string
-          file_size_bytes?: number
-          height?: number
+          file_size_bytes?: number | null
+          height?: number | null
           id?: string
+          intent_expires_at?: string | null
           is_active?: boolean
           manga_id?: string
           mime_type?: string
@@ -442,7 +448,7 @@ export type Database = {
           updated_at?: string
           upload_status?: string
           uploaded_by?: string | null
-          width?: number
+          width?: number | null
         }
         Relationships: [
           {
@@ -663,6 +669,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_activate_cover: {
+        Args: { p_cover_id: string }
+        Returns: {
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          is_active: boolean
+          manga_id: string
+          mime_type: string
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "manga_covers"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_create_manga_with_genres: {
         Args: {
           p_alternative_titles: string[]
@@ -688,6 +721,173 @@ export type Database = {
       admin_delete_manga_safe: {
         Args: { p_confirmation_title: string; p_manga_id: string }
         Returns: Json
+      }
+      admin_finalize_chapter_page_upload: {
+        Args: {
+          p_checksum_sha256: string
+          p_etag: string
+          p_file_size_bytes: number
+          p_final_object_key: string
+          p_height: number
+          p_page_id: string
+          p_width: number
+        }
+        Returns: {
+          chapter_id: string
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          mime_type: string
+          page_number: number
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "chapter_pages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_finalize_cover_upload: {
+        Args: {
+          p_activate: boolean
+          p_checksum_sha256: string
+          p_cover_id: string
+          p_etag: string
+          p_file_size_bytes: number
+          p_final_object_key: string
+          p_height: number
+          p_width: number
+        }
+        Returns: {
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          is_active: boolean
+          manga_id: string
+          mime_type: string
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "manga_covers"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_mark_media_failed: {
+        Args: { p_id: string; p_kind: string }
+        Returns: undefined
+      }
+      admin_reorder_chapter_pages: {
+        Args: { p_chapter_id: string; p_ordered_page_ids: string[] }
+        Returns: {
+          chapter_id: string
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          mime_type: string
+          page_number: number
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "chapter_pages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_reserve_chapter_page_uploads: {
+        Args: {
+          p_chapter_id: string
+          p_intent_expires_at: string
+          p_pages: Json
+        }
+        Returns: {
+          chapter_id: string
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          mime_type: string
+          page_number: number
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "chapter_pages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      admin_reserve_cover_upload: {
+        Args: {
+          p_claimed_bytes: number
+          p_file_name: string
+          p_intent_expires_at: string
+          p_manga_id: string
+          p_mime_type: string
+          p_r2_object_key: string
+        }
+        Returns: {
+          checksum_sha256: string | null
+          created_at: string
+          etag: string | null
+          file_name: string
+          file_size_bytes: number | null
+          height: number | null
+          id: string
+          intent_expires_at: string | null
+          is_active: boolean
+          manga_id: string
+          mime_type: string
+          r2_object_key: string
+          updated_at: string
+          upload_status: string
+          uploaded_by: string | null
+          width: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "manga_covers"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       admin_update_manga_with_genres: {
         Args: {
@@ -717,6 +917,7 @@ export type Database = {
         Returns: string
       }
       is_admin: { Args: never; Returns: boolean }
+      is_admin_aal2: { Args: never; Returns: boolean }
       is_reserved_username: { Args: { candidate: string }; Returns: boolean }
       manga_is_published: { Args: { p_manga_id: string }; Returns: boolean }
       refresh_manga_bookmark_stats: {

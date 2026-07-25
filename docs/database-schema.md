@@ -2,7 +2,7 @@
 
 Version-controlled PostgreSQL schema for NotYourManga catalogue, media metadata, and community activity.
 
-**Admin portal catalogue CRUD is connected** (manga, genres, chapters, dashboard metrics). Public manga/reader pages and uploads/moderation remain fixture-backed until later tasks. Admin-created rows exist in Supabase but will not appear on public pages until the public catalogue task.
+**Admin portal catalogue CRUD and R2 media uploads are connected** (manga, genres, chapters, covers, pages, dashboard metrics). Public homepage, manga detail, reader, and library use live Supabase/R2 data under RLS. Comment moderation and user suspension remain deferred.
 
 Migrations live in `supabase/migrations/`. Do not store email addresses or image binaries in PostgreSQL. Store R2 **object keys** only (never permanent signed URLs).
 
