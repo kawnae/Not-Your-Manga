@@ -7,6 +7,7 @@ import {
   Clock,
   FileCheck2,
   FilePen,
+  ImageIcon,
   Library,
   MessageSquare,
   ScrollText,
@@ -25,7 +26,12 @@ import type {
   AdminMangaListItem,
   AdminOverviewMetrics,
 } from "@/features/admin/catalogue/catalogue.types";
-import { ADMIN_CATALOGUE_NOTICE } from "@/lib/admin/fixtures";
+import { getMediaOverviewMetrics } from "@/features/media/media.functions";
+import { mediaQueryKeys } from "@/features/media/media.query-keys";
+import type {
+  MediaOverviewMetrics,
+  UploadStatus,
+} from "@/features/media/media.types";
 
 const publicationTone = {
   published: "success",
@@ -43,6 +49,12 @@ function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
+function uploadStatusTone(status: UploadStatus) {
+  if (status === "ready") return "success" as const;
+  if (status === "failed") return "danger" as const;
+  return "neutral" as const;
+}
+
 export function AdminOverviewPage() {
   const overviewQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.overview(),
@@ -52,6 +64,18 @@ export function AdminOverviewPage() {
       return result.data;
     },
   });
+
+  const mediaQuery = useQuery({
+    queryKey: mediaQueryKeys.overview,
+    queryFn: async () => {
+      const result = await getMediaOverviewMetrics();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+
+  const loading = overviewQuery.isPending || mediaQuery.isPending;
+  const error = overviewQuery.error ?? mediaQuery.error;
 
   return (
     <div className="space-y-8">
@@ -70,34 +94,38 @@ export function AdminOverviewPage() {
         }
       />
 
-      <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_CATALOGUE_NOTICE}
-      </p>
-
-      {overviewQuery.isPending ? (
+      {loading ? (
         <AdminLoadingSkeleton rows={4} />
-      ) : overviewQuery.isError ? (
+      ) : error ? (
         <AdminErrorState
           description={
-            errorMessage(overviewQuery.error) ??
-            "Could not load overview metrics. Try again."
+            errorMessage(error) ?? "Could not load overview metrics. Try again."
           }
           onRetry={() => {
             void overviewQuery.refetch();
+            void mediaQuery.refetch();
           }}
         />
+      ) : overviewQuery.data && mediaQuery.data ? (
+        <OverviewContent metrics={overviewQuery.data} media={mediaQuery.data} />
       ) : (
-        <OverviewContent metrics={overviewQuery.data} />
+        <AdminLoadingSkeleton rows={4} />
       )}
     </div>
   );
 }
 
-function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
+function OverviewContent({
+  metrics,
+  media,
+}: {
+  metrics: AdminOverviewMetrics;
+  media: MediaOverviewMetrics;
+}) {
   return (
     <>
       <section
-        aria-label="Key metrics"
+        aria-label="Catalogue metrics"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
         <AdminMetricCard
@@ -132,6 +160,42 @@ function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
         />
       </section>
 
+      <section
+        aria-label="Media metrics"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+      >
+        <AdminMetricCard
+          label="Ready covers"
+          value={media.readyCovers.toLocaleString()}
+          context="Finalized cover assets"
+          icon={ImageIcon}
+        />
+        <AdminMetricCard
+          label="Pending uploads"
+          value={media.pendingUploads.toLocaleString()}
+          context="Covers or pages awaiting finalization"
+          icon={Upload}
+        />
+        <AdminMetricCard
+          label="Failed uploads"
+          value={media.failedUploads.toLocaleString()}
+          context="Needs retry or cleanup"
+          icon={Upload}
+        />
+        <AdminMetricCard
+          label="Chapters with pages"
+          value={media.chaptersWithPages.toLocaleString()}
+          context="At least one page record"
+          icon={FileCheck2}
+        />
+        <AdminMetricCard
+          label="Chapters without pages"
+          value={media.chaptersWithoutPages.toLocaleString()}
+          context="Missing page assets"
+          icon={FilePen}
+        />
+      </section>
+
       <div className="grid gap-6 xl:grid-cols-2">
         <section
           aria-labelledby="recent-activity-heading"
@@ -147,7 +211,7 @@ function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
           </div>
           <DeferredSectionBody
             icon={ScrollText}
-            message="Administrative audit activity will be connected in a later task."
+            message="Administrative audit activity is not available yet."
           />
         </section>
 
@@ -155,18 +219,46 @@ function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
           aria-labelledby="upload-status-heading"
           className="rounded-lg border border-border bg-card"
         >
-          <div className="border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2
               id="upload-status-heading"
               className="font-display text-base font-semibold"
             >
-              Upload status
+              Recent media uploads
             </h2>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/admin/uploads">Open uploads</Link>
+            </Button>
           </div>
-          <DeferredSectionBody
-            icon={Upload}
-            message="Uploads are not connected yet."
-          />
+          {media.recentUploads.length === 0 ? (
+            <DeferredSectionBody
+              icon={Upload}
+              message="No uploads yet. Add covers or chapter pages from Uploads."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {media.recentUploads.map((upload) => (
+                <li
+                  key={`${upload.kind}-${upload.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {upload.label}
+                    </p>
+                    <p className="font-meta text-xs text-muted-foreground">
+                      {upload.kind === "cover" ? "Cover" : "Page"} ·{" "}
+                      {formatUpdatedAt(upload.createdAt)}
+                    </p>
+                  </div>
+                  <AdminStatusBadge
+                    label={upload.status}
+                    tone={uploadStatusTone(upload.status)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -183,12 +275,12 @@ function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
               Moderation queue
             </h2>
             <Button asChild variant="ghost" size="sm">
-              <Link to="/admin/comments">Review all</Link>
+              <Link to="/admin/comments">Open comments</Link>
             </Button>
           </div>
           <DeferredSectionBody
             icon={MessageSquare}
-            message="Moderation data will be connected in a later task."
+            message="Comment moderation is not available yet."
           />
         </section>
 
@@ -225,9 +317,17 @@ function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
 function RecentMangaRow({ manga }: { manga: AdminMangaListItem }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <span className="grid h-14 w-10 shrink-0 place-items-center rounded bg-surface text-muted-foreground">
-        <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-      </span>
+      {manga.activeCoverId ? (
+        <img
+          src={`/media/covers/${manga.activeCoverId}?preview=1`}
+          alt=""
+          className="h-14 w-10 shrink-0 rounded object-cover bg-surface"
+        />
+      ) : (
+        <span className="grid h-14 w-10 shrink-0 place-items-center rounded bg-surface text-muted-foreground">
+          <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">
           {manga.title}

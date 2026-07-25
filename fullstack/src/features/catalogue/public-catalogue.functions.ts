@@ -1,0 +1,155 @@
+import { createServerFn } from "@tanstack/react-start";
+import { ZodError } from "zod";
+
+import { isAuthzError } from "@/lib/auth/errors";
+import {
+  optionalAuthMiddleware,
+  requireAuthMiddleware,
+} from "@/lib/auth/middleware";
+import {
+  bookmarkToggleInputSchema,
+  readingProgressUpsertInputSchema,
+} from "@/features/library/schema";
+
+import {
+  catalogueFail,
+  catalogueForbidden,
+  catalogueOk,
+  catalogueUnauthorized,
+  catalogueValidation,
+  isCatalogueError,
+  type CatalogueResult,
+} from "./public-catalogue.errors";
+import {
+  getPublishedChapterInputSchema,
+  listPublicMangaInputSchema,
+  mangaSlugInputSchema,
+  relatedMangaInputSchema,
+} from "./public-catalogue.schemas";
+import type {
+  PublicChapterReader,
+  PublicChapterSummary,
+  PublicGenre,
+  PublicLibraryItem,
+  PublicMangaCard,
+  PublicMangaDetail,
+  PublicMangaListResult,
+} from "./public-catalogue.types";
+import * as repository from "./public-catalogue.repository.server";
+
+function mapHandlerError(error: unknown): CatalogueResult<never> {
+  if (isCatalogueError(error)) {
+    return catalogueFail(error);
+  }
+  if (isAuthzError(error)) {
+    if (error.code === "UNAUTHENTICATED") {
+      return catalogueFail(catalogueUnauthorized(error.message));
+    }
+    return catalogueFail(catalogueForbidden(error.message));
+  }
+  if (error instanceof ZodError) {
+    const issue = error.issues[0];
+    return catalogueFail(
+      catalogueValidation(
+        issue?.message ?? "Invalid input.",
+        issue?.path?.[0] != null ? String(issue.path[0]) : undefined,
+      ),
+    );
+  }
+  return catalogueFail(
+    catalogueValidation("Something went wrong. Please try again."),
+  );
+}
+
+async function runPublicCatalogue<T>(
+  operation: () => Promise<T>,
+): Promise<CatalogueResult<T>> {
+  try {
+    return catalogueOk(await operation());
+  } catch (error) {
+    return mapHandlerError(error);
+  }
+}
+
+/** Public — anonymous browsing is fully supported. */
+export const listPublishedManga = createServerFn({ method: "POST" })
+  .middleware([optionalAuthMiddleware])
+  .validator(listPublicMangaInputSchema)
+  .handler(async ({ data }): Promise<CatalogueResult<PublicMangaListResult>> =>
+    runPublicCatalogue(() => repository.listPublishedManga(data)),
+  );
+
+export const getPublishedManga = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(mangaSlugInputSchema)
+  .handler(async ({ data }): Promise<CatalogueResult<PublicMangaDetail>> =>
+    runPublicCatalogue(() => repository.getPublishedMangaBySlug(data.slug)),
+  );
+
+export const listPublishedChapters = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(mangaSlugInputSchema)
+  .handler(async ({ data }): Promise<CatalogueResult<PublicChapterSummary[]>> =>
+    runPublicCatalogue(() => repository.listPublishedChapters(data.slug)),
+  );
+
+export const getPublishedChapter = createServerFn({ method: "GET" })
+  .middleware([optionalAuthMiddleware])
+  .validator(getPublishedChapterInputSchema)
+  .handler(async ({ data }): Promise<CatalogueResult<PublicChapterReader>> =>
+    runPublicCatalogue(() =>
+      repository.getPublishedChapterByMangaSlugAndId(data.slug, data.chapterId),
+    ),
+  );
+
+export const listPublicGenres = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CatalogueResult<PublicGenre[]>> =>
+    runPublicCatalogue(() => repository.listGenres()),
+);
+
+export const getRelatedManga = createServerFn({ method: "GET" })
+  .validator(relatedMangaInputSchema)
+  .handler(async ({ data }): Promise<CatalogueResult<PublicMangaCard[]>> =>
+    runPublicCatalogue(() => repository.getRelatedManga(data.slug, data.limit)),
+  );
+
+/** Library — requires a signed-in user; user id comes from the verified session. */
+export const listLibrary = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .handler(async ({ context }): Promise<CatalogueResult<PublicLibraryItem[]>> =>
+    runPublicCatalogue(() =>
+      repository.listLibraryForUser(context.authUser.id),
+    ),
+  );
+
+export const toggleLibraryBookmark = createServerFn({ method: "POST" })
+  .middleware([requireAuthMiddleware])
+  .validator(bookmarkToggleInputSchema)
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<CatalogueResult<{ bookmarked: boolean }>> =>
+      runPublicCatalogue(() =>
+        repository.toggleBookmark(context.authUser.id, data.mangaId),
+      ),
+  );
+
+export const upsertReadingProgress = createServerFn({ method: "POST" })
+  .middleware([requireAuthMiddleware])
+  .validator(readingProgressUpsertInputSchema)
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<
+      CatalogueResult<{
+        chapterId: string;
+        lastPageNumber: number;
+        completed: boolean;
+      }>
+    > =>
+      runPublicCatalogue(() =>
+        repository.upsertReadingProgress(context.authUser.id, data),
+      ),
+  );

@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { ArrowLeft, Shield } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import {
   challengeTotpFactor,
   getMfaChallengeContext,
@@ -19,7 +20,6 @@ import {
   safeMfaReturnPath,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
-import cover from "@/assets/covers/cover2.jpg";
 
 export const Route = createFileRoute("/auth/mfa")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -248,25 +248,10 @@ function MfaChallengePage() {
           </form>
         </section>
 
-        <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
-          <img
-            src={cover}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/40 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-10">
-            <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-              NotYourManga
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
-              One more step.
-            </h2>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Multi-factor authentication keeps your library and account safer.
-            </p>
-          </div>
-        </aside>
+        <AuthDecorativeAside
+          headline="One more step."
+          description="Multi-factor authentication keeps your library and account safer."
+        />
       </main>
     </div>
   );

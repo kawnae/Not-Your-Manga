@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import type { Manga } from "@/lib/manga-data";
+import type { PublicMangaCard } from "@/features/catalogue/public-catalogue.types";
 
 export function MangaCard({
   manga,
-  showProgress = false,
+  progress = null,
 }: {
-  manga: Manga;
-  showProgress?: boolean;
+  manga: PublicMangaCard;
+  /** 0–1 continue-reading progress. Omit when unknown. */
+  progress?: number | null;
 }) {
   return (
     <Link
@@ -16,20 +17,28 @@ export function MangaCard({
     >
       <div className="overflow-hidden rounded-md border border-border bg-card transition group-hover:border-accent/50">
         <div className="aspect-[3/4] w-full overflow-hidden bg-surface">
-          <img
-            src={manga.cover}
-            alt={manga.title}
-            loading="lazy"
-            width={768}
-            height={1024}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
-          />
+          {manga.coverUrl ? (
+            <img
+              src={manga.coverUrl}
+              alt={manga.title}
+              loading="lazy"
+              width={768}
+              height={1024}
+              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-surface to-border px-3 text-center">
+              <span className="font-display text-xs text-muted-foreground line-clamp-3">
+                {manga.title}
+              </span>
+            </div>
+          )}
         </div>
-        {showProgress && typeof manga.progress === "number" && (
+        {progress !== null && (
           <div className="h-1 w-full bg-surface">
             <div
               className="h-full bg-accent"
-              style={{ width: `${Math.round(manga.progress * 100)}%` }}
+              style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
         )}
@@ -39,7 +48,13 @@ export function MangaCard({
           {manga.title}
         </h3>
         <p className="font-meta text-xs text-muted-foreground">
-          Ch. {manga.latestChapter.number} · {manga.latestChapter.date}
+          {manga.latestChapter
+            ? `Ch. ${manga.latestChapter.chapterNumber}${
+                manga.latestChapter.title
+                  ? ` · ${manga.latestChapter.title}`
+                  : ""
+              }`
+            : "No chapters yet"}
         </p>
       </div>
     </Link>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   createFileRoute,
   Link,
+  redirect,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
@@ -28,15 +29,54 @@ import {
   X,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { mangaList, genresIndex } from "@/lib/manga-data";
+import {
+  listLibrary,
+  listPublicGenres,
+} from "@/features/catalogue/public-catalogue.functions";
+import type {
+  PublicGenre,
+  PublicLibraryItem,
+} from "@/features/catalogue/public-catalogue.types";
 import { useAuth } from "@/lib/auth";
 import {
   checkUsernameAvailability,
+  requireUser,
   updateCurrentUserProfile,
 } from "@/lib/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
   ssr: true,
+  loader: async () => {
+    const userResult = await requireUser();
+    if (!userResult.ok) {
+      throw redirect({
+        to: "/sign-in",
+        search: {
+          redirect: "/library",
+          error: undefined,
+          message: undefined,
+        },
+      });
+    }
+
+    const [libraryResult, genresResult] = await Promise.all([
+      listLibrary(),
+      listPublicGenres(),
+    ]);
+
+    if (!libraryResult.ok) {
+      throw new Error(libraryResult.error.message);
+    }
+    if (!genresResult.ok) {
+      throw new Error(genresResult.error.message);
+    }
+
+    return {
+      user: userResult.user,
+      library: libraryResult.data,
+      genres: genresResult.data,
+    };
+  },
   validateSearch: (search: Record<string, unknown>) => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
   }),
@@ -70,32 +110,39 @@ const sidebarItems = [
   { label: "Settings", icon: Settings },
 ];
 
-const libraryTabs = [
-  "All",
-  "Reading",
-  "Completed",
-  "On-Hold",
-  "Plan to Read",
-  "Dropped",
-] as const;
+const libraryTabs = ["All", "Reading", "Completed"] as const;
 const sortOptions = [
   "Recently updated",
   "Recently added",
   "Recently read",
 ] as const;
 
-const stats = [
-  { label: "Titles", value: "128" },
-  { label: "Chapters", value: "3,412" },
-  { label: "Comments", value: "84" },
-  { label: "Collections", value: "12" },
-  { label: "Likes", value: "1.2K" },
-];
+function libraryStats(items: PublicLibraryItem[]) {
+  const inProgress = items.filter((item) => item.progress).length;
+  return [
+    { label: "Titles", value: String(items.length) },
+    { label: "In progress", value: String(inProgress) },
+    { label: "Comments", value: "—" },
+    { label: "Collections", value: "—" },
+    { label: "Likes", value: "—" },
+  ];
+}
 
-const statusOptions = ["Ongoing", "Completed", "Hiatus"] as const;
-const typeOptions = ["Manga", "Manhwa", "Manhua"] as const;
+function formatDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
 
 function LibraryPage() {
+  const loaderData = Route.useLoaderData();
+  const { library, genres, user: loaderUser } = loaderData;
+  const { user: authUser } = useAuth();
+  const user = authUser ?? loaderUser;
+  const stats = libraryStats(library);
   const navigate = useNavigate({ from: Route.fullPath });
   const { tab } = Route.useSearch();
   const [activeTab, setActiveTab] =
@@ -110,8 +157,6 @@ function LibraryPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [minRating, setMinRating] = useState(0);
   const isEditProfile = activeSidebar === "Edit Profile";
 
@@ -136,38 +181,59 @@ function LibraryPage() {
     });
   }
 
-  const activeFilterCount =
-    selectedGenres.length +
-    selectedStatuses.length +
-    selectedTypes.length +
-    (minRating > 0 ? 1 : 0);
+  const activeFilterCount = selectedGenres.length + (minRating > 0 ? 1 : 0);
 
   const titles = useMemo(() => {
-    const doubled = [...mangaList, ...mangaList].map((m, i) => ({
-      ...m,
-      _k: i,
-    }));
+    let items = [...library];
+
+    if (activeTab === "Reading") {
+      items = items.filter((item) => item.progress && !item.progress.completed);
+    } else if (activeTab === "Completed") {
+      items = items.filter((item) => item.progress?.completed);
+    }
+
     const q = query.trim().toLowerCase();
-    return doubled.filter((m) => {
+    items = items.filter((item) => {
+      const m = item.manga;
       if (q) {
         const hit =
           m.title.toLowerCase().includes(q) ||
           m.author.toLowerCase().includes(q) ||
-          m.genres.some((g) => g.toLowerCase().includes(q));
+          m.genres.some((g: PublicGenre) => g.name.toLowerCase().includes(q));
         if (!hit) return false;
       }
       if (
         selectedGenres.length &&
-        !selectedGenres.every((g) => m.genres.includes(g))
-      )
+        !selectedGenres.every((g) =>
+          m.genres.some((mg: PublicGenre) => mg.name === g),
+        )
+      ) {
         return false;
-      if (selectedStatuses.length && !selectedStatuses.includes(m.status))
-        return false;
-      if (selectedTypes.length && !selectedTypes.includes(m.type)) return false;
-      if (minRating > 0 && m.rating < minRating) return false;
+      }
+      if (minRating > 0) {
+        if (m.ratingAverage == null || m.ratingAverage < minRating) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [query, selectedGenres, selectedStatuses, selectedTypes, minRating]);
+
+    items.sort((a, b) => {
+      if (activeSort === "Recently added") {
+        return (b.bookmarkedAt ?? "").localeCompare(a.bookmarkedAt ?? "");
+      }
+      if (activeSort === "Recently read") {
+        const aTime = a.progress?.updatedAt ?? "";
+        const bTime = b.progress?.updatedAt ?? "";
+        return bTime.localeCompare(aTime);
+      }
+      const aUpdated = a.manga.latestChapter?.publishedAt ?? "";
+      const bUpdated = b.manga.latestChapter?.publishedAt ?? "";
+      return bUpdated.localeCompare(aUpdated);
+    });
+
+    return items;
+  }, [library, activeTab, query, selectedGenres, minRating, activeSort]);
 
   function toggle<T extends string>(
     setter: (v: string[]) => void,
@@ -179,8 +245,6 @@ function LibraryPage() {
 
   function clearFilters() {
     setSelectedGenres([]);
-    setSelectedStatuses([]);
-    setSelectedTypes([]);
     setMinRating(0);
   }
 
@@ -201,20 +265,17 @@ function LibraryPage() {
                     "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
                 }}
               >
-                A
+                {(user.displayName ?? user.username ?? user.email ?? "?")
+                  .charAt(0)
+                  .toUpperCase()}
               </div>
               <div className="min-w-0">
                 <h1 className="truncate font-display text-xl font-semibold sm:text-2xl">
-                  akira_reads
+                  {user.displayName ?? user.username ?? "Reader"}
                 </h1>
                 <p className="mt-1 font-meta text-xs text-muted-foreground sm:text-sm">
-                  Reader since 2022 · Tokyo
+                  {user.username ? `@${user.username}` : user.email}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="tag-chip">Slice of Life</span>
-                  <span className="tag-chip">Seinen</span>
-                  <span className="tag-chip">Historical</span>
-                </div>
               </div>
             </div>
 
@@ -362,14 +423,18 @@ function LibraryPage() {
                   <div className="mt-4 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-5">
                     <FilterGroup label="Genres">
                       <div className="flex flex-wrap gap-2">
-                        {genresIndex.map((g) => {
-                          const on = selectedGenres.includes(g);
+                        {genres.map((g: PublicGenre) => {
+                          const on = selectedGenres.includes(g.name);
                           return (
                             <button
-                              key={g}
+                              key={g.id}
                               type="button"
                               onClick={() =>
-                                toggle(setSelectedGenres, selectedGenres, g)
+                                toggle(
+                                  setSelectedGenres,
+                                  selectedGenres,
+                                  g.name,
+                                )
                               }
                               className={
                                 "rounded-full border px-3 py-1 font-meta text-xs transition " +
@@ -378,68 +443,14 @@ function LibraryPage() {
                                   : "border-border bg-surface text-muted-foreground hover:text-foreground")
                               }
                             >
-                              {g}
+                              {g.name}
                             </button>
                           );
                         })}
                       </div>
                     </FilterGroup>
 
-                    <div className="grid gap-5 sm:grid-cols-3">
-                      <FilterGroup label="Status">
-                        <div className="flex flex-wrap gap-2">
-                          {statusOptions.map((s) => {
-                            const on = selectedStatuses.includes(s);
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() =>
-                                  toggle(
-                                    setSelectedStatuses,
-                                    selectedStatuses,
-                                    s,
-                                  )
-                                }
-                                className={
-                                  "rounded-full border px-3 py-1 font-meta text-xs transition " +
-                                  (on
-                                    ? "border-accent/50 bg-accent/15 text-accent"
-                                    : "border-border bg-surface text-muted-foreground hover:text-foreground")
-                                }
-                              >
-                                {s}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </FilterGroup>
-
-                      <FilterGroup label="Type">
-                        <div className="flex flex-wrap gap-2">
-                          {typeOptions.map((t) => {
-                            const on = selectedTypes.includes(t);
-                            return (
-                              <button
-                                key={t}
-                                type="button"
-                                onClick={() =>
-                                  toggle(setSelectedTypes, selectedTypes, t)
-                                }
-                                className={
-                                  "rounded-full border px-3 py-1 font-meta text-xs transition " +
-                                  (on
-                                    ? "border-accent/50 bg-accent/15 text-accent"
-                                    : "border-border bg-surface text-muted-foreground hover:text-foreground")
-                                }
-                              >
-                                {t}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </FilterGroup>
-
+                    <div className="grid gap-5 sm:grid-cols-1">
                       <FilterGroup
                         label={`Min rating: ${minRating.toFixed(1)}`}
                       >
@@ -521,20 +532,38 @@ function LibraryPage() {
                   </div>
                 </div>
 
-                {/* Grid / List */}
-                {view === "grid" ? (
+                {titles.length === 0 ? (
+                  <div className="mt-6 rounded-xl border border-border bg-card p-10 text-center">
+                    <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
+                      {library.length === 0 ? "Empty library" : "No matches"}
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {library.length === 0
+                        ? "Bookmark titles from the catalogue to see them here."
+                        : "Try adjusting your search or filters."}
+                    </p>
+                    {library.length === 0 ? (
+                      <Link
+                        to="/"
+                        className="mt-4 inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                      >
+                        Browse catalogue
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : view === "grid" ? (
                   <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-                    {titles.map((m) => (
-                      <li key={m._k}>
-                        <LibraryCard manga={m} />
+                    {titles.map((item) => (
+                      <li key={item.manga.id}>
+                        <LibraryCard item={item} />
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <ul className="mt-6 divide-y divide-border rounded-xl border border-border bg-card">
-                    {titles.map((m) => (
-                      <li key={m._k}>
-                        <LibraryRow manga={m} />
+                    {titles.map((item) => (
+                      <li key={item.manga.id}>
+                        <LibraryRow item={item} />
                       </li>
                     ))}
                   </ul>
@@ -581,13 +610,9 @@ function SidebarList({
   );
 }
 
-type LibraryManga = (typeof mangaList)[number] & { _k?: number };
-
-function LibraryCard({ manga }: { manga: LibraryManga }) {
-  const progress =
-    typeof manga.progress === "number"
-      ? Math.round(manga.progress * 100)
-      : null;
+function LibraryCard({ item }: { item: PublicLibraryItem }) {
+  const { manga, progress } = item;
+  const latest = manga.latestChapter;
   return (
     <Link
       to="/manga/$slug"
@@ -596,44 +621,50 @@ function LibraryCard({ manga }: { manga: LibraryManga }) {
     >
       <div className="overflow-hidden rounded-md bg-surface">
         <div className="aspect-[3/4] w-full overflow-hidden">
-          <img
-            src={manga.cover}
-            alt={manga.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
-          />
-        </div>
-        {progress !== null && (
-          <div className="h-0.5 w-full bg-border">
-            <div
-              className="h-full bg-accent"
-              style={{ width: `${progress}%` }}
+          {manga.coverUrl ? (
+            <img
+              src={manga.coverUrl}
+              alt={manga.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
             />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))] font-meta text-[10px] text-muted-foreground">
+              No cover
+            </div>
+          )}
+        </div>
+        {progress ? (
+          <div className="h-0.5 w-full bg-border">
+            <div className="h-full bg-accent" style={{ width: "100%" }} />
           </div>
-        )}
+        ) : null}
       </div>
       <div className="mt-2.5 space-y-1">
         <h3 className="line-clamp-2 font-display text-sm font-medium text-foreground group-hover:text-accent">
           {manga.title}
         </h3>
         <p className="font-meta text-[11px] text-muted-foreground">
-          {progress !== null
-            ? `Ch. ${manga.latestChapter.number} · ${progress}% read`
-            : `Ch. ${manga.latestChapter.number}`}
+          {progress
+            ? `Ch. ${progress.chapterNumber} · p. ${progress.lastPageNumber}`
+            : latest
+              ? `Ch. ${latest.chapterNumber}`
+              : "No chapters yet"}
         </p>
         <p className="font-meta text-[11px] text-muted-foreground">
-          Updated {manga.latestChapter.date}
+          Updated{" "}
+          {formatDate(
+            progress?.updatedAt ?? latest?.publishedAt ?? item.bookmarkedAt,
+          )}
         </p>
       </div>
     </Link>
   );
 }
 
-function LibraryRow({ manga }: { manga: LibraryManga }) {
-  const progress =
-    typeof manga.progress === "number"
-      ? Math.round(manga.progress * 100)
-      : null;
+function LibraryRow({ item }: { item: PublicLibraryItem }) {
+  const { manga, progress } = item;
+  const latest = manga.latestChapter;
   return (
     <Link
       to="/manga/$slug"
@@ -641,41 +672,44 @@ function LibraryRow({ manga }: { manga: LibraryManga }) {
       className="flex items-center gap-4 p-3 transition hover:bg-surface/60"
     >
       <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-surface">
-        <img
-          src={manga.cover}
-          alt={manga.title}
-          className="h-full w-full object-cover"
-        />
+        {manga.coverUrl ? (
+          <img
+            src={manga.coverUrl}
+            alt={manga.title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))] font-meta text-[8px] text-muted-foreground">
+            —
+          </div>
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <h3 className="truncate font-display text-sm font-medium text-foreground">
           {manga.title}
         </h3>
         <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
-          {manga.author} · {manga.genres.slice(0, 2).join(", ")}
+          {manga.author} ·{" "}
+          {manga.genres
+            .slice(0, 2)
+            .map((g) => g.name)
+            .join(", ")}
         </p>
       </div>
-      <div className="hidden sm:block text-right">
+      <div className="hidden text-right sm:block">
         <p className="font-meta text-xs text-foreground">
-          Ch. {manga.latestChapter.number}
+          {progress
+            ? `Ch. ${progress.chapterNumber}`
+            : latest
+              ? `Ch. ${latest.chapterNumber}`
+              : "—"}
         </p>
         <p className="font-meta text-[11px] text-muted-foreground">
-          {manga.latestChapter.date}
+          {formatDate(
+            progress?.updatedAt ?? latest?.publishedAt ?? item.bookmarkedAt,
+          )}
         </p>
       </div>
-      {progress !== null && (
-        <div className="hidden w-24 sm:block">
-          <div className="h-1 w-full rounded-full bg-border">
-            <div
-              className="h-full rounded-full bg-accent"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="mt-1 text-right font-meta text-[10px] text-muted-foreground">
-            {progress}%
-          </p>
-        </div>
-      )}
     </Link>
   );
 }

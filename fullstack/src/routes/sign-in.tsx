@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { signIn } from "@/lib/auth.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
@@ -15,7 +16,6 @@ import {
   safeReturnPath,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
-import cover from "@/assets/covers/cover3.jpg";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -276,26 +276,10 @@ function SignInPage() {
           </p>
         </section>
 
-        <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
-          <img
-            src={cover}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/40 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-10">
-            <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-              NotYourManga
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
-              A quieter place to read manga.
-            </h2>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Pick up where you left off, track new chapters, and keep a
-              personal library — free of noise and clutter.
-            </p>
-          </div>
-        </aside>
+        <AuthDecorativeAside
+          headline="A quieter place to read manga."
+          description="Pick up where you left off, track new chapters, and keep a personal library — free of noise and clutter."
+        />
       </main>
     </div>
   );

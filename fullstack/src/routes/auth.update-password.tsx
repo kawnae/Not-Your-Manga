@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { getCurrentUser } from "@/lib/auth.functions";
 import { updatePasswordAfterRecovery } from "@/lib/auth/password.functions";
 import { assertRecoverySession } from "@/lib/auth/recovery.functions";
@@ -16,7 +17,6 @@ import {
   decideRecoveryRouteAccess,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
-import cover from "@/assets/covers/cover6.jpg";
 
 export const Route = createFileRoute("/auth/update-password")({
   beforeLoad: async ({ context }) => {
@@ -204,26 +204,10 @@ function UpdatePasswordPage() {
           </form>
         </section>
 
-        <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
-          <img
-            src={cover}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/40 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-10">
-            <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-              NotYourManga
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
-              Secure your account.
-            </h2>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              After updating, you&apos;ll be signed out everywhere and can sign
-              in with your new password.
-            </p>
-          </div>
-        </aside>
+        <AuthDecorativeAside
+          headline="Secure your account."
+          description="After updating, you'll be signed out everywhere and can sign in with your new password."
+        />
       </main>
     </div>
   );

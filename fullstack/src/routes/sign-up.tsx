@@ -8,12 +8,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
-import cover from "@/assets/covers/cover4.jpg";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -439,26 +439,10 @@ function SignUpPage() {
           ) : null}
         </section>
 
-        <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
-          <img
-            src={cover}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/40 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-10">
-            <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-              NotYourManga
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
-              Your manga, your pace.
-            </h2>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Track what you read, save what you love, and never lose your place
-              — across any device.
-            </p>
-          </div>
-        </aside>
+        <AuthDecorativeAside
+          headline="Your manga, your pace."
+          description="Track what you read, save what you love, and never lose your place — across any device."
+        />
       </main>
     </div>
   );

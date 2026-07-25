@@ -1,8 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, Clock } from "lucide-react";
+
 import { SiteHeader } from "@/components/SiteHeader";
 import { MangaCard } from "@/components/MangaCard";
-import { mangaList, genresIndex } from "@/lib/manga-data";
+import {
+  listPublishedManga,
+  listPublicGenres,
+} from "@/features/catalogue/public-catalogue.functions";
+import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -22,181 +28,169 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const featured = mangaList[0];
-  const continueReading = mangaList.filter(
-    (m) => typeof m.progress === "number",
+  const mangaQuery = useQuery({
+    queryKey: publicCatalogueQueryKeys.mangaList({ page: 1, pageSize: 24 }),
+    queryFn: async () => {
+      const result = await listPublishedManga({
+        data: { page: 1, pageSize: 24 },
+      });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+  const genresQuery = useQuery({
+    queryKey: publicCatalogueQueryKeys.genres(),
+    queryFn: async () => {
+      const result = await listPublicGenres();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+
+  const items = mangaQuery.data?.items ?? [];
+  const featured = items[0] ?? null;
+  const trending = items;
+  const latest = [...items].sort((a, b) =>
+    (b.latestChapter?.publishedAt ?? "").localeCompare(
+      a.latestChapter?.publishedAt ?? "",
+    ),
   );
-  const trending = mangaList;
-  const latest = [...mangaList].sort((a, b) =>
-    a.latestChapter.date.localeCompare(b.latestChapter.date),
-  );
+  const genres = genresQuery.data ?? [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
 
-      {/* Hero */}
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:px-8 lg:py-20">
           <div className="order-2 lg:order-1">
-            <p className="font-meta text-xs uppercase tracking-[0.18em] text-accent">
-              Featured this week
-            </p>
-            <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-              {featured.title}
-            </h1>
-            <p className="mt-2 font-meta text-sm text-muted-foreground">
-              {featured.altTitle} · by {featured.author}
-            </p>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">
-              {featured.synopsis}
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {featured.genres.map((g) => (
-                <span key={g} className="tag-chip">
-                  {g}
-                </span>
-              ))}
-            </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/manga/$slug/chapter/$chapterId"
-                params={{ slug: featured.slug, chapterId: "1" }}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
-              >
-                <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                Read now
-              </Link>
-              <Link
-                to="/manga/$slug"
-                params={{ slug: featured.slug }}
-                className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface"
-              >
-                View details
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-              </Link>
-            </div>
+            {mangaQuery.isLoading ? (
+              <div className="space-y-4">
+                <div className="h-4 w-40 animate-pulse rounded bg-surface" />
+                <div className="h-12 w-3/4 animate-pulse rounded bg-surface" />
+                <div className="h-24 w-full animate-pulse rounded bg-surface" />
+              </div>
+            ) : featured ? (
+              <>
+                <p className="font-meta text-xs uppercase tracking-[0.18em] text-accent">
+                  Featured
+                </p>
+                <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+                  {featured.title}
+                </h1>
+                <p className="mt-2 font-meta text-sm text-muted-foreground">
+                  by {featured.author}
+                </p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {featured.genres.map((g) => (
+                    <span key={g.id} className="tag-chip">
+                      {g.name}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link
+                    to="/manga/$slug"
+                    params={{ slug: featured.slug }}
+                    className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                  >
+                    <BookOpen className="h-4 w-4" strokeWidth={1.75} />
+                    Read now
+                  </Link>
+                  <Link
+                    to="/manga/$slug"
+                    params={{ slug: featured.slug }}
+                    className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface"
+                  >
+                    View details
+                    <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="font-meta text-xs uppercase tracking-[0.18em] text-accent">
+                  NotYourManga
+                </p>
+                <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+                  A calm place to read
+                </h1>
+                <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">
+                  The catalogue is empty right now. Published series will appear
+                  here when administrators add them.
+                </p>
+              </>
+            )}
           </div>
           <div className="order-1 lg:order-2">
-            <div className="relative mx-auto max-w-sm overflow-hidden rounded-lg border border-border bg-card shadow-soft lg:ml-auto">
-              <img
-                src={featured.cover}
-                alt={featured.title}
-                width={768}
-                height={1024}
-                className="aspect-[3/4] w-full object-cover"
-              />
-            </div>
+            {featured?.coverUrl ? (
+              <div className="overflow-hidden rounded-md border border-border bg-surface">
+                <img
+                  src={featured.coverUrl}
+                  alt={featured.title}
+                  className="aspect-[3/4] w-full object-cover"
+                />
+              </div>
+            ) : (
+              <div className="aspect-[3/4] w-full rounded-md border border-border bg-[radial-gradient(circle_at_20%_20%,hsl(var(--accent)/0.25),transparent_45%),linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))]" />
+            )}
           </div>
         </div>
       </section>
 
-      {/* Continue reading */}
-      {continueReading.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Continue reading"
-            hint="Pick up where you left off"
-          />
-          <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-            {continueReading.map((m) => (
-              <MangaCard key={m.slug} manga={m} showProgress />
+      {mangaQuery.isError ? (
+        <div className="mx-auto max-w-7xl px-4 py-10 text-sm text-muted-foreground sm:px-6 lg:px-8">
+          Could not load the catalogue. Please try again later.
+        </div>
+      ) : null}
+
+      {genres.length > 0 ? (
+        <section className="border-b border-border">
+          <div className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 py-6 sm:px-6 lg:px-8">
+            {genres.map((genre) => (
+              <span key={genre.id} className="tag-chip">
+                {genre.name}
+              </span>
             ))}
           </div>
         </section>
-      )}
+      ) : null}
 
-      {/* Trending */}
-      <section className="border-t border-border">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Trending"
-            hint="What readers are opening this week"
-          />
-          <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
-            {trending.map((m) => (
-              <MangaCard key={m.slug} manga={m} />
+      {trending.length > 0 ? (
+        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="mb-6">
+            <p className="font-meta text-xs uppercase tracking-[0.18em] text-muted-foreground">
+              Catalogue
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold">
+              Published titles
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {trending.map((manga) => (
+              <MangaCard key={manga.id} manga={manga} />
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      {/* Latest updates */}
-      <section className="border-t border-border bg-surface/60">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <SectionHeading title="Latest updates" />
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {latest.map((m) => (
-              <Link
-                key={m.slug}
-                to="/manga/$slug"
-                params={{ slug: m.slug }}
-                className="group grid grid-cols-[64px_1fr_auto] items-center gap-4 rounded-md border border-border bg-background p-3 transition hover:border-accent/50"
-              >
-                <img
-                  src={m.cover}
-                  alt=""
-                  width={128}
-                  height={170}
-                  loading="lazy"
-                  className="h-20 w-16 rounded-sm object-cover"
-                />
-                <div className="min-w-0">
-                  <h3 className="truncate font-display text-sm font-medium text-foreground group-hover:text-accent">
-                    {m.title}
-                  </h3>
-                  <p className="mt-1 font-meta text-xs text-muted-foreground">
-                    Chapter {m.latestChapter.number} · {m.latestChapter.title}
-                  </p>
-                </div>
-                <span className="font-meta text-xs text-muted-foreground shrink-0 inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" strokeWidth={1.5} />
-                  {m.latestChapter.date}
-                </span>
-              </Link>
-            ))}
+      {latest.length > 0 ? (
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+            <div className="mb-6 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-muted-foreground" />
+              <h2 className="font-display text-2xl font-semibold">
+                Recently updated
+              </h2>
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {latest.map((manga) => (
+                <MangaCard key={`latest-${manga.id}`} manga={manga} />
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
-
-      {/* Genres */}
-      <section className="border-t border-border">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <SectionHeading title="Discover by genre" />
-          <div className="mt-6 flex flex-wrap gap-2">
-            {genresIndex.map((g) => (
-              <button
-                key={g}
-                type="button"
-                className="tag-chip tag-chip-interactive"
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function SectionHeading({ title, hint }: { title: string; hint?: string }) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-      <div className="min-w-0">
-        <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          {title}
-        </h2>
-        {hint && (
-          <p className="mt-1 font-meta text-sm text-muted-foreground">{hint}</p>
-        )}
-      </div>
-      <a
-        href="#"
-        className="hidden font-meta text-sm text-accent hover:underline sm:inline"
-      >
-        See all
-      </a>
+        </section>
+      ) : null}
     </div>
   );
 }

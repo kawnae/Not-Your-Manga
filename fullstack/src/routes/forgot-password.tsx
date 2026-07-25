@@ -2,10 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { requestPasswordReset } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
-import cover from "@/assets/covers/cover5.jpg";
 
 export const Route = createFileRoute("/forgot-password")({
   beforeLoad: async ({ context }) => {
@@ -169,26 +169,10 @@ function ForgotPasswordPage() {
           ) : null}
         </section>
 
-        <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
-          <img
-            src={cover}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/40 to-transparent" />
-          <div className="relative flex h-full flex-col justify-end p-10">
-            <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-              NotYourManga
-            </span>
-            <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
-              Get back to reading.
-            </h2>
-            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-              Reset your password securely, then pick up your library where you
-              left off.
-            </p>
-          </div>
-        </aside>
+        <AuthDecorativeAside
+          headline="Get back to reading."
+          description="Reset your password securely, then pick up your library where you left off."
+        />
       </main>
     </div>
   );

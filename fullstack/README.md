@@ -39,14 +39,14 @@ Open **http://localhost:8080** in your browser. If port 8080 is in use, Vite wil
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the development server with hot reload |
-| `npm run build` | Create a production build in `.output/` |
-| `npm run build:dev` | Build in development mode |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Run ESLint |
-| `npm run format` | Format the codebase with Prettier |
+| Command             | Description                                  |
+| ------------------- | -------------------------------------------- |
+| `npm run dev`       | Start the development server with hot reload |
+| `npm run build`     | Create a production build in `.output/`      |
+| `npm run build:dev` | Build in development mode                    |
+| `npm run preview`   | Serve the production build locally           |
+| `npm run lint`      | Run ESLint                                   |
+| `npm run format`    | Format the codebase with Prettier            |
 
 ### Type checking
 
@@ -60,18 +60,18 @@ npx tsc --noEmit
 
 Routes live in `src/routes/` (file-based routing). `routeTree.gen.ts` is auto-generated — do not edit it manually.
 
-| Route | Access category | File |
-| --- | --- | --- |
-| `/` | Public | `index.tsx` |
-| `/manga/:slug` | Public | `manga.$slug.index.tsx` |
-| `/manga/:slug/chapter/:chapterId` | Public | `manga.$slug.chapter.$chapterId.tsx` |
-| `/sign-in` | Guest-only | `sign-in.tsx` |
-| `/sign-up` | Guest-only | `sign-up.tsx` |
-| `/auth/callback` | Auth callback | `auth.callback.tsx` |
-| `/onboarding/profile` | Onboarding | `_authenticated/onboarding.profile.tsx` |
-| `/library` | Authenticated | `_authenticated/library.tsx` |
-| `/admin/sign-in` | Admin entry | `admin.sign-in.tsx` |
-| `/admin` (+ manga, chapters, uploads, comments, users) | Admin-only | `admin*.tsx` |
+| Route                                                  | Access category | File                                    |
+| ------------------------------------------------------ | --------------- | --------------------------------------- |
+| `/`                                                    | Public          | `index.tsx`                             |
+| `/manga/:slug`                                         | Public          | `manga.$slug.index.tsx`                 |
+| `/manga/:slug/chapter/:chapterId`                      | Public          | `manga.$slug.chapter.$chapterId.tsx`    |
+| `/sign-in`                                             | Guest-only      | `sign-in.tsx`                           |
+| `/sign-up`                                             | Guest-only      | `sign-up.tsx`                           |
+| `/auth/callback`                                       | Auth callback   | `auth.callback.tsx`                     |
+| `/onboarding/profile`                                  | Onboarding      | `_authenticated/onboarding.profile.tsx` |
+| `/library`                                             | Authenticated   | `_authenticated/library.tsx`            |
+| `/admin/sign-in`                                       | Admin entry     | `admin.sign-in.tsx`                     |
+| `/admin` (+ manga, chapters, uploads, comments, users) | Admin-only      | `admin*.tsx`                            |
 
 Authoritative policy: [docs/route-access-matrix.md](../docs/route-access-matrix.md). Pure helpers live in `src/lib/auth/route-access.ts`. New leaf routes must be added to `ROUTE_ACCESS_INVENTORY`.
 
@@ -96,14 +96,15 @@ fullstack/
 
 Path alias: `@/` maps to `src/` (see `tsconfig.json`).
 
-## Current behavior (demo data)
+## Current behavior
 
-- **Manga content** is static mock data in `src/lib/manga-data.ts` with local images under `src/assets/`.
+- **Public catalogue, reader, and library** read live Supabase data under RLS. Covers and chapter pages are served from private Cloudflare R2 via `/media/covers/$id` and `/media/pages/$id`.
+- **Admin AAL2** can upload covers and chapter pages through short-lived presigned R2 PUTs; metadata lives in `manga_covers` / `chapter_pages`.
 - **Authentication** uses Supabase email/password + Google OAuth with SSR cookie sessions.
-- **Route access** is centralized (`route-access.ts` + `getRouteAccessContext`). `/library` and `/admin/*` use `beforeLoad` decisions; private server ops still call `requireUser()` / `requireAdmin()`.
-- **Admin portal** catalogue (manga, genres, chapters, overview metrics) uses live Supabase CRUD. Uploads, comment moderation, and user moderation remain deferred; public pages stay fixture-backed.
+- **Route access** is centralized (`route-access.ts` + `getRouteAccessContext`). `/library` and `/admin/*` use `beforeLoad` decisions; private server ops still call `requireUser()` / `requireAdmin()` / `requireAdminAal2()`.
+- Comment moderation and user suspension remain deferred (admin pages show truthful empty states).
 - Generated DB types: `src/types/database.generated.ts` — regenerate with `npm run db:types` from the repo root after migrations.
-- **Database** catalogue/community tables exist as migrations under `../supabase/migrations/` (see [database schema docs](../docs/database-schema.md)) but are **not wired to the UI yet**.
+- R2 manual setup: [docs/cloudflare-r2-setup.md](../docs/cloudflare-r2-setup.md).
 
 ## Production build
 
@@ -127,25 +128,25 @@ ESLint and Prettier are configured via `eslint.config.js`. Run `npm run lint` be
 
 Clients and auth helpers:
 
-| File | Use |
-| --- | --- |
-| `src/lib/supabase/client.ts` | Browser client (publishable key) |
-| `src/lib/supabase/server.server.ts` | Per-request cookie SSR client (server-only) |
-| `src/lib/supabase/admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`; username→email only — **not** for catalogue CRUD) |
-| `src/features/admin/catalogue/` | Admin manga/genre server functions + repository |
-| `src/features/admin/chapters/` | Admin chapter server functions + repository |
-| `src/types/database.generated.ts` | Generated Supabase `Database` types (`npm run db:types`) |
-| `src/lib/supabase/env.ts` | Public env validation |
-| `src/lib/supabase/env.server.ts` | Server-only `APP_URL` / secret helpers |
-| `src/lib/auth.functions.ts` | Sign-in, sign-up, Google OAuth start, session, profile, scoped sign-out |
-| `src/lib/auth/password.functions.ts` | Confirmation resend, forgot-password, recovery password update |
-| `src/lib/auth/mfa.functions.ts` | TOTP enroll/challenge/verify/unenroll and security settings |
-| `src/lib/auth/recovery.functions.ts` | Recovery-session gate for `/auth/update-password` |
-| `src/routes/auth.callback.tsx` | Shared PKCE callback (signup, OAuth, recovery purpose) |
-| `src/routes/forgot-password.tsx` | Password reset request |
-| `src/routes/auth.update-password.tsx` | Recovery password completion |
-| `src/routes/auth.mfa.tsx` | MFA challenge transition |
-| `src/routes/_authenticated/settings.security.tsx` | Security settings + MFA enrollment |
+| File                                              | Use                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `src/lib/supabase/client.ts`                      | Browser client (publishable key)                                                                        |
+| `src/lib/supabase/server.server.ts`               | Per-request cookie SSR client (server-only)                                                             |
+| `src/lib/supabase/admin.server.ts`                | Privileged server-only client (`SUPABASE_SECRET_KEY`; username→email only — **not** for catalogue CRUD) |
+| `src/features/admin/catalogue/`                   | Admin manga/genre server functions + repository                                                         |
+| `src/features/admin/chapters/`                    | Admin chapter server functions + repository                                                             |
+| `src/types/database.generated.ts`                 | Generated Supabase `Database` types (`npm run db:types`)                                                |
+| `src/lib/supabase/env.ts`                         | Public env validation                                                                                   |
+| `src/lib/supabase/env.server.ts`                  | Server-only `APP_URL` / secret helpers                                                                  |
+| `src/lib/auth.functions.ts`                       | Sign-in, sign-up, Google OAuth start, session, profile, scoped sign-out                                 |
+| `src/lib/auth/password.functions.ts`              | Confirmation resend, forgot-password, recovery password update                                          |
+| `src/lib/auth/mfa.functions.ts`                   | TOTP enroll/challenge/verify/unenroll and security settings                                             |
+| `src/lib/auth/recovery.functions.ts`              | Recovery-session gate for `/auth/update-password`                                                       |
+| `src/routes/auth.callback.tsx`                    | Shared PKCE callback (signup, OAuth, recovery purpose)                                                  |
+| `src/routes/forgot-password.tsx`                  | Password reset request                                                                                  |
+| `src/routes/auth.update-password.tsx`             | Recovery password completion                                                                            |
+| `src/routes/auth.mfa.tsx`                         | MFA challenge transition                                                                                |
+| `src/routes/_authenticated/settings.security.tsx` | Security settings + MFA enrollment                                                                      |
 
 See also: [`docs/authentication-security.md`](../docs/authentication-security.md) for dashboard checks, Google identity notes, and rate-limit limitations.
 
@@ -167,5 +168,5 @@ Google client secrets stay in the Supabase dashboard / Google Cloud Console — 
 3. In **Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client**, add that Supabase callback URL under **Authorized redirect URIs**.
 4. In **Supabase → Authentication → URL configuration**, add your app callback to the redirect allow-list:
    - `{APP_URL}/auth/callback`  
-   Example local: `http://localhost:8080/auth/callback`
+     Example local: `http://localhost:8080/auth/callback`
 5. Keep `APP_URL` as a **server** env var (see `.env.example`). Do not expose Google client secrets to the browser.
