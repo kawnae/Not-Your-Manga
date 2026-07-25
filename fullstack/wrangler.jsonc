@@ -1,10 +1,19 @@
 {
-    "$schema": "../node_modules/wrangler/config-schema.json",
-    "name": "app",
-    "workers_dev": true,
-    "preview_urls": false,
-    "keep_vars": true,
-    "vars": {
-      "APP_URL": "https://app.notyourmanga.workers.dev"
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "app",
+  "compatibility_date": "2026-07-25",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    "APP_URL": "https://app.notyourmanga.workers.dev",
+    "R2_ACCOUNT_ID": "ddba740d51f8c72e75640e937e74bb72",
+    "R2_BUCKET_NAME": "not-your-manga-media"
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "not-your-manga-media"
     }
-  }
+  ]
+}

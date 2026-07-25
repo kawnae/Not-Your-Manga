@@ -80,7 +80,7 @@ Root `beforeLoad` loads `getRouteAccessContext()` once per navigation and shares
 
 | Class | Helper | Examples |
 | --- | --- | --- |
-| Public | none | Manga discovery fixtures, static assets |
+| Public | none | Published catalogue reads, `/media/covers/$id`, `/media/pages/$id` for ready published assets |
 | Optional user | `optionalUser()` | Header personalization via route context |
 | Required user | `requireUser()` | Profile update, private library ops |
 | Required admin | `requireAdmin()` / `requireAdminAal2()` | Admin bootstrap, catalogue mutations — trusted `user_roles` **and** AAL2 |

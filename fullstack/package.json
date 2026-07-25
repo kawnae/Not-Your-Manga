@@ -11,8 +11,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts",
-    "db:types": "cd .. && npm run db:types"
+    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts src/features/media/**/*.test.ts",
+    "db:types": "cd .. && npm run db:types",
+    "cf:types": "wrangler types --env-interface CloudflareEnv ./worker-configuration.d.ts",
+    "r2:check": "node --experimental-strip-types ./scripts/r2-check.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -49,6 +51,7 @@
     "@tanstack/react-router": "^1.170.16",
     "@tanstack/react-start": "^1.168.26",
     "@tanstack/router-plugin": "^1.168.18",
+    "aws4fetch": "^1.0.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -71,6 +74,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260724.1",
     "@eslint/js": "^9.32.0",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
@@ -86,6 +90,7 @@
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "wrangler": "^4.114.0"
   }
 }

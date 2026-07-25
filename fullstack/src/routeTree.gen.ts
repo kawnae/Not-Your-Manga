@@ -29,6 +29,8 @@ import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-pas
 import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
 import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings.security'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
+import { Route as MediaCoversCoverIdRouteImport } from './routes/media/covers.$coverId'
+import { Route as MediaPagesPageIdRouteImport } from './routes/media/pages.$pageId'
 import { Route as MangaSlugChapterChapterIdRouteImport } from './routes/manga.$slug.chapter.$chapterId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -132,6 +134,16 @@ const MangaSlugIndexRoute = MangaSlugIndexRouteImport.update({
   path: '/manga/$slug/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaCoversCoverIdRoute = MediaCoversCoverIdRouteImport.update({
+  id: '/media/covers/$coverId',
+  path: '/media/covers/$coverId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MediaPagesPageIdRoute = MediaPagesPageIdRouteImport.update({
+  id: '/media/pages/$pageId',
+  path: '/media/pages/$pageId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MangaSlugChapterChapterIdRoute =
   MangaSlugChapterChapterIdRouteImport.update({
     id: '/manga/$slug/chapter/$chapterId',
@@ -158,6 +170,8 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
+  '/media/pages/$pageId': typeof MediaPagesPageIdRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -179,6 +193,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
+  '/media/pages/$pageId': typeof MediaPagesPageIdRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -203,6 +219,8 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
+  '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
+  '/media/pages/$pageId': typeof MediaPagesPageIdRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -227,6 +245,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/onboarding/profile'
     | '/settings/security'
+    | '/media/covers/$coverId'
+    | '/media/pages/$pageId'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesByTo: FileRoutesByTo
@@ -248,6 +268,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/onboarding/profile'
     | '/settings/security'
+    | '/media/covers/$coverId'
+    | '/media/pages/$pageId'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
   id:
@@ -271,6 +293,8 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/_authenticated/onboarding/profile'
     | '/_authenticated/settings/security'
+    | '/media/covers/$coverId'
+    | '/media/pages/$pageId'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesById: FileRoutesById
@@ -285,6 +309,8 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthMfaRoute: typeof AuthMfaRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  MediaCoversCoverIdRoute: typeof MediaCoversCoverIdRoute
+  MediaPagesPageIdRoute: typeof MediaPagesPageIdRoute
   MangaSlugIndexRoute: typeof MangaSlugIndexRoute
   MangaSlugChapterChapterIdRoute: typeof MangaSlugChapterChapterIdRoute
 }
@@ -431,6 +457,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MangaSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media/covers/$coverId': {
+      id: '/media/covers/$coverId'
+      path: '/media/covers/$coverId'
+      fullPath: '/media/covers/$coverId'
+      preLoaderRoute: typeof MediaCoversCoverIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/media/pages/$pageId': {
+      id: '/media/pages/$pageId'
+      path: '/media/pages/$pageId'
+      fullPath: '/media/pages/$pageId'
+      preLoaderRoute: typeof MediaPagesPageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manga/$slug/chapter/$chapterId': {
       id: '/manga/$slug/chapter/$chapterId'
       path: '/manga/$slug/chapter/$chapterId'
@@ -489,6 +529,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   AuthMfaRoute: AuthMfaRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  MediaCoversCoverIdRoute: MediaCoversCoverIdRoute,
+  MediaPagesPageIdRoute: MediaPagesPageIdRoute,
   MangaSlugIndexRoute: MangaSlugIndexRoute,
   MangaSlugChapterChapterIdRoute: MangaSlugChapterChapterIdRoute,
 }
