@@ -38,7 +38,7 @@ export const getAdminPortalBootstrap = createServerFn({ method: "GET" })
         return {
           ok: true,
           notice:
-            "Trusted admin session verified. Catalog mutations remain fixture-only until later tasks.",
+            "Trusted admin session verified. Catalogue CRUD (manga, chapters, genres) is live against Supabase. Uploads and moderation remain deferred.",
         };
       } catch (error) {
         if (isAuthzError(error)) {

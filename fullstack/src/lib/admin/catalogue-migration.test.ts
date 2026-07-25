@@ -89,3 +89,24 @@ describe("Task 7 RLS migration", () => {
     );
   });
 });
+
+describe("Admin catalogue RPC migration", () => {
+  const sql = readMigration("20260725140000_admin_catalogue_rpcs.sql");
+
+  it("defines security invoker admin RPCs with locked search_path", () => {
+    for (const fn of [
+      "admin_create_manga_with_genres",
+      "admin_update_manga_with_genres",
+      "admin_delete_manga_safe",
+      "admin_delete_chapter_safe",
+    ]) {
+      assert.match(sql, new RegExp(`function public\\.${fn}`, "i"));
+    }
+    assert.match(sql, /security invoker/i);
+    assert.match(sql, /set search_path = public/i);
+    assert.match(sql, /public\.is_admin\(\)/i);
+    assert.match(sql, /media_blocks_deletion/i);
+    assert.match(sql, /grant execute[\s\S]*to authenticated/i);
+    assert.match(sql, /revoke all on function[\s\S]*from anon/i);
+  });
+});

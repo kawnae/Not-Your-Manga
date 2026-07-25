@@ -1,36 +1,63 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, FileText, Flag, Upload, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import {
+  BadgeCheck,
+  BookOpen,
+  Clock,
+  FileCheck2,
+  FilePen,
+  Library,
+  MessageSquare,
+  ScrollText,
+  Upload,
+} from "lucide-react";
 
+import { AdminErrorState } from "@/components/admin/AdminErrorState";
+import { AdminLoadingSkeleton } from "@/components/admin/AdminLoadingSkeleton";
 import { AdminMetricCard } from "@/components/admin/AdminMetricCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { Button } from "@/components/ui/button";
-import {
-  ADMIN_FIXTURE_NOTICE,
-  adminActivity,
-  adminMetrics,
-  adminUploadJobs,
-  initialAdminComments,
-  initialAdminManga,
-} from "@/lib/admin/fixtures";
+import { getAdminOverview } from "@/features/admin/catalogue/catalogue.functions";
+import { adminCatalogueQueryKeys } from "@/features/admin/catalogue/catalogue.query-keys";
+import type {
+  AdminMangaListItem,
+  AdminOverviewMetrics,
+} from "@/features/admin/catalogue/catalogue.types";
+import { ADMIN_CATALOGUE_NOTICE } from "@/lib/admin/fixtures";
 
-const metricIcons = {
-  book: BookOpen,
-  file: FileText,
-  upload: Upload,
-  flag: Flag,
-  users: Users,
+const publicationTone = {
+  published: "success",
+  draft: "neutral",
+  archived: "danger",
 } as const;
 
+function formatUpdatedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatDistanceToNow(date, { addSuffix: true });
+}
+
+function errorMessage(error: unknown): string | undefined {
+  return error instanceof Error ? error.message : undefined;
+}
+
 export function AdminOverviewPage() {
-  const flagged = initialAdminComments.filter((c) => c.status === "reported");
-  const recentManga = initialAdminManga.slice(0, 4);
+  const overviewQuery = useQuery({
+    queryKey: adminCatalogueQueryKeys.overview(),
+    queryFn: async () => {
+      const result = await getAdminOverview();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
 
   return (
     <div className="space-y-8">
       <AdminPageHeader
         title="Overview"
-        description="Operational snapshot of catalog health, uploads, and moderation."
+        description="Operational snapshot of catalogue health, uploads, and moderation."
         actions={
           <>
             <Button asChild className="min-h-11">
@@ -44,22 +71,65 @@ export function AdminOverviewPage() {
       />
 
       <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_FIXTURE_NOTICE}
+        {ADMIN_CATALOGUE_NOTICE}
       </p>
 
+      {overviewQuery.isPending ? (
+        <AdminLoadingSkeleton rows={4} />
+      ) : overviewQuery.isError ? (
+        <AdminErrorState
+          description={
+            errorMessage(overviewQuery.error) ??
+            "Could not load overview metrics. Try again."
+          }
+          onRetry={() => {
+            void overviewQuery.refetch();
+          }}
+        />
+      ) : (
+        <OverviewContent metrics={overviewQuery.data} />
+      )}
+    </div>
+  );
+}
+
+function OverviewContent({ metrics }: { metrics: AdminOverviewMetrics }) {
+  return (
+    <>
       <section
         aria-label="Key metrics"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
-        {adminMetrics.map((metric) => (
-          <AdminMetricCard
-            key={metric.id}
-            label={metric.label}
-            value={metric.value}
-            context={metric.context}
-            icon={metricIcons[metric.icon]}
-          />
-        ))}
+        <AdminMetricCard
+          label="Total manga"
+          value={metrics.totalManga.toLocaleString()}
+          context="Across all publication statuses"
+          icon={Library}
+        />
+        <AdminMetricCard
+          label="Published manga"
+          value={metrics.publishedManga.toLocaleString()}
+          context="Visible on the public site"
+          icon={BadgeCheck}
+        />
+        <AdminMetricCard
+          label="Draft manga"
+          value={metrics.draftManga.toLocaleString()}
+          context="Not yet published"
+          icon={FilePen}
+        />
+        <AdminMetricCard
+          label="Published chapters"
+          value={metrics.publishedChapters.toLocaleString()}
+          context="Readable by everyone"
+          icon={FileCheck2}
+        />
+        <AdminMetricCard
+          label="Draft chapters"
+          value={metrics.draftChapters.toLocaleString()}
+          context="Awaiting publication"
+          icon={Clock}
+        />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -75,29 +145,10 @@ export function AdminOverviewPage() {
               Recent activity
             </h2>
           </div>
-          <ul className="divide-y divide-border">
-            {adminActivity.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm text-foreground">
-                    <span className="font-medium">{item.actor}</span>{" "}
-                    {item.action.toLowerCase()}{" "}
-                    <span className="text-muted-foreground">{item.target}</span>
-                  </p>
-                  <p className="font-meta text-xs text-muted-foreground">
-                    {item.timestamp}
-                  </p>
-                </div>
-                <AdminStatusBadge
-                  label={item.status}
-                  tone={item.status === "warning" ? "warning" : "success"}
-                />
-              </li>
-            ))}
-          </ul>
+          <DeferredSectionBody
+            icon={ScrollText}
+            message="Administrative audit activity will be connected in a later task."
+          />
         </section>
 
         <section
@@ -112,47 +163,10 @@ export function AdminOverviewPage() {
               Upload status
             </h2>
           </div>
-          <ul className="divide-y divide-border">
-            {adminUploadJobs.map((job) => (
-              <li key={job.id} className="space-y-2 px-4 py-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {job.label}
-                    </p>
-                    <p className="font-meta text-xs text-muted-foreground">
-                      {job.mangaTitle}
-                      {job.chapterLabel ? ` · ${job.chapterLabel}` : ""} ·{" "}
-                      {job.pageCount} pages
-                    </p>
-                  </div>
-                  <AdminStatusBadge
-                    label={job.status.replaceAll("_", " ")}
-                    tone={
-                      job.status === "failed"
-                        ? "danger"
-                        : job.status === "complete"
-                          ? "success"
-                          : "neutral"
-                    }
-                  />
-                </div>
-                <div
-                  className="h-1.5 overflow-hidden rounded-full bg-surface"
-                  aria-hidden
-                >
-                  <div
-                    className="h-full rounded-full bg-accent"
-                    style={{ width: `${job.progress}%` }}
-                  />
-                </div>
-                <p className="font-meta text-xs text-muted-foreground">
-                  {job.progress}% · {job.updatedAt}
-                  {job.canRetry ? " · Retry available" : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <DeferredSectionBody
+            icon={Upload}
+            message="Uploads are not connected yet."
+          />
         </section>
       </div>
 
@@ -172,28 +186,10 @@ export function AdminOverviewPage() {
               <Link to="/admin/comments">Review all</Link>
             </Button>
           </div>
-          <ul className="divide-y divide-border">
-            {flagged.map((comment) => (
-              <li key={comment.id} className="space-y-2 px-4 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-medium text-foreground">
-                    @{comment.authorUsername}
-                  </p>
-                  <AdminStatusBadge
-                    label={`${comment.reportCount} reports`}
-                    tone="warning"
-                  />
-                </div>
-                <p className="line-clamp-2 text-sm text-muted-foreground">
-                  {comment.body}
-                </p>
-                <p className="font-meta text-xs text-muted-foreground">
-                  {comment.mangaTitle} · {comment.chapterLabel} ·{" "}
-                  {comment.reportReason}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <DeferredSectionBody
+            icon={MessageSquare}
+            message="Moderation data will be connected in a later task."
+          />
         </section>
 
         <section
@@ -208,33 +204,69 @@ export function AdminOverviewPage() {
               Recently updated manga
             </h2>
           </div>
-          <ul className="divide-y divide-border">
-            {recentManga.map((manga) => (
-              <li key={manga.id} className="flex items-center gap-3 px-4 py-3">
-                <img
-                  src={manga.coverUrl}
-                  alt=""
-                  className="h-14 w-10 rounded object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {manga.title}
-                  </p>
-                  <p className="font-meta text-xs text-muted-foreground">
-                    {manga.latestChapterLabel}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <AdminStatusBadge label={manga.status} />
-                  <p className="mt-1 font-meta text-xs text-muted-foreground">
-                    {manga.updatedAt}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {metrics.recentManga.length === 0 ? (
+            <DeferredSectionBody
+              icon={BookOpen}
+              message="No manga yet. Add your first title to get started."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {metrics.recentManga.map((manga) => (
+                <RecentMangaRow key={manga.id} manga={manga} />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
+    </>
+  );
+}
+
+function RecentMangaRow({ manga }: { manga: AdminMangaListItem }) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <span className="grid h-14 w-10 shrink-0 place-items-center rounded bg-surface text-muted-foreground">
+        <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-foreground">
+          {manga.title}
+        </p>
+        <p className="font-meta text-xs text-muted-foreground">
+          {manga.latestChapterLabel}
+        </p>
+        <p className="mt-1 font-meta text-xs capitalize text-muted-foreground">
+          {manga.seriesStatus}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <AdminStatusBadge
+          label={manga.publicationStatus}
+          tone={publicationTone[manga.publicationStatus]}
+        />
+        <p className="mt-1 font-meta text-xs text-muted-foreground">
+          {formatUpdatedAt(manga.updatedAt)}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function DeferredSectionBody({
+  icon: Icon,
+  message,
+}: {
+  icon: typeof BookOpen;
+  message: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+      <Icon
+        className="h-5 w-5 text-muted-foreground"
+        strokeWidth={1.5}
+        aria-hidden
+      />
+      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
     </div>
   );
 }

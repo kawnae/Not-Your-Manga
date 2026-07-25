@@ -6,99 +6,24 @@ import cover5 from "@/assets/covers/cover5.jpg";
 import cover6 from "@/assets/covers/cover6.jpg";
 
 import type {
-  AdminActivityItem,
   AdminChapter,
   AdminComment,
   AdminManga,
-  AdminMetric,
   AdminUploadJob,
   AdminUser,
 } from "./types";
 
-/** Development preview fixtures only — not production data. */
+/**
+ * Catalogue (manga, chapters, genres, overview metrics) is connected to
+ * Supabase via TanStack Query + server functions. This notice covers the
+ * remaining deferred surfaces on those pages (cover/page uploads).
+ */
+export const ADMIN_CATALOGUE_NOTICE =
+  "Catalogue data is live from Supabase. Cover and chapter page uploads will be available after R2 integration.";
+
+/** Development preview fixtures only — not connected to production data. */
 export const ADMIN_FIXTURE_NOTICE =
-  "Development preview data — not connected to production storage.";
-
-export const adminMetrics: AdminMetric[] = [
-  {
-    id: "manga",
-    label: "Total manga",
-    value: "128",
-    context: "+4 this week",
-    icon: "book",
-  },
-  {
-    id: "chapters",
-    label: "Published chapters",
-    value: "3,412",
-    context: "18 drafts waiting",
-    icon: "file",
-  },
-  {
-    id: "uploads",
-    label: "Uploads in progress",
-    value: "3",
-    context: "1 needs retry",
-    icon: "upload",
-  },
-  {
-    id: "comments",
-    label: "Flagged comments",
-    value: "12",
-    context: "Oldest 2d ago",
-    icon: "flag",
-  },
-  {
-    id: "users",
-    label: "Active users",
-    value: "8,940",
-    context: "Last 7 days",
-    icon: "users",
-  },
-];
-
-export const adminActivity: AdminActivityItem[] = [
-  {
-    id: "a1",
-    actor: "ops.reader",
-    action: "Manga created",
-    target: "The Quiet Blade",
-    timestamp: "12 min ago",
-    status: "success",
-  },
-  {
-    id: "a2",
-    actor: "ops.reader",
-    action: "Chapter published",
-    target: "Sakura in the Afternoon · Ch. 47",
-    timestamp: "41 min ago",
-    status: "success",
-  },
-  {
-    id: "a3",
-    actor: "ops.reader",
-    action: "Cover replaced",
-    target: "Midnight Transit",
-    timestamp: "2 h ago",
-    status: "success",
-  },
-  {
-    id: "a4",
-    actor: "mod.desk",
-    action: "Comment removed",
-    target: "Harbor Lights · Ch. 12",
-    timestamp: "3 h ago",
-    status: "warning",
-  },
-  {
-    id: "a5",
-    actor: "mod.desk",
-    action: "User suspended",
-    target: "@noisy_ink",
-    timestamp: "Yesterday",
-    status: "warning",
-  },
-];
+  "Development preview data — not connected to production storage. Uploads and moderation are deferred to a later task.";
 
 export const initialAdminManga: AdminManga[] = [
   {
@@ -422,15 +347,3 @@ export const initialAdminUsers: AdminUser[] = [
     lastActive: "12 min ago",
   },
 ];
-
-export const GENRE_OPTIONS = [
-  "Drama",
-  "Romance",
-  "Slice of Life",
-  "Fantasy",
-  "Mystery",
-  "Adventure",
-  "Historical",
-  "School",
-  "Music",
-] as const;

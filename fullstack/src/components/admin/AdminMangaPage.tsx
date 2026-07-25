@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal, Plus, Search, BookOpen } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDistanceToNow } from "date-fns";
+import {
+  BookOpen,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { AdminConfirmDeleteDialog } from "@/components/admin/AdminConfirmDeleteDialog";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
+import { AdminErrorState } from "@/components/admin/AdminErrorState";
+import { AdminLoadingSkeleton } from "@/components/admin/AdminLoadingSkeleton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +32,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -33,36 +46,95 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  ADMIN_FIXTURE_NOTICE,
-  GENRE_OPTIONS,
-  initialAdminManga,
-} from "@/lib/admin/fixtures";
-import type { AdminManga, MangaStatus, MangaType } from "@/lib/admin/types";
+  changeMangaPublicationStatus,
+  createAdminManga,
+  createGenre,
+  deleteAdminManga,
+  deleteUnusedGenre,
+  listAdminManga,
+  listGenres,
+  renameGenre,
+  updateAdminManga,
+} from "@/features/admin/catalogue/catalogue.functions";
+import { adminCatalogueQueryKeys } from "@/features/admin/catalogue/catalogue.query-keys";
+import type {
+  AdminGenre,
+  AdminMangaListItem,
+} from "@/features/admin/catalogue/catalogue.types";
+import type {
+  MangaType,
+  PublicationStatus,
+  SeriesStatus,
+} from "@/features/manga/schema";
+import { ADMIN_CATALOGUE_NOTICE } from "@/lib/admin/fixtures";
+
+const PAGE_SIZE = 10;
+
+const MANGA_TYPE_OPTIONS: { value: MangaType; label: string }[] = [
+  { value: "manga", label: "Manga" },
+  { value: "manhwa", label: "Manhwa" },
+  { value: "manhua", label: "Manhua" },
+];
+
+const SERIES_STATUS_OPTIONS: { value: SeriesStatus; label: string }[] = [
+  { value: "ongoing", label: "Ongoing" },
+  { value: "completed", label: "Completed" },
+  { value: "hiatus", label: "Hiatus" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const PUBLICATION_STATUS_OPTIONS: {
+  value: PublicationStatus;
+  label: string;
+}[] = [
+  { value: "draft", label: "Draft" },
+  { value: "published", label: "Published" },
+  { value: "archived", label: "Archived" },
+];
+
+const SORT_OPTIONS: {
+  value: "updated_at" | "created_at" | "title";
+  label: string;
+}[] = [
+  { value: "updated_at", label: "Last updated" },
+  { value: "created_at", label: "Recently added" },
+  { value: "title", label: "Title" },
+];
+
+const publicationTone = {
+  published: "success",
+  draft: "neutral",
+  archived: "danger",
+} as const;
 
 type MangaFormState = {
   title: string;
-  altTitle: string;
+  alternativeTitles: string;
   slug: string;
   synopsis: string;
   author: string;
   artist: string;
-  type: MangaType;
-  status: MangaStatus;
+  serialization: string;
+  mangaType: MangaType;
+  seriesStatus: SeriesStatus;
+  publicationStatus: PublicationStatus;
   releaseYear: string;
-  genres: string;
+  genreIds: number[];
 };
 
 const emptyForm: MangaFormState = {
   title: "",
-  altTitle: "",
+  alternativeTitles: "",
   slug: "",
   synopsis: "",
   author: "",
   artist: "",
-  type: "manga",
-  status: "draft",
-  releaseYear: String(new Date().getFullYear()),
-  genres: "",
+  serialization: "",
+  mangaType: "manga",
+  seriesStatus: "ongoing",
+  publicationStatus: "draft",
+  releaseYear: "",
+  genreIds: [],
 };
 
 function slugify(value: string) {
@@ -73,38 +145,129 @@ function slugify(value: string) {
     .replace(/^-|-$/g, "");
 }
 
-function formFromManga(manga: AdminManga): MangaFormState {
+function formFromManga(
+  manga: AdminMangaListItem & { genreIds?: number[] },
+): MangaFormState {
   return {
     title: manga.title,
-    altTitle: manga.altTitle,
+    alternativeTitles: manga.alternativeTitles.join(", "),
     slug: manga.slug,
     synopsis: manga.synopsis,
     author: manga.author,
-    artist: manga.artist,
-    type: manga.type,
-    status: manga.status,
-    releaseYear: String(manga.releaseYear),
-    genres: manga.genres.join(", "),
+    artist: manga.artist ?? "",
+    serialization: manga.serialization ?? "",
+    mangaType: manga.mangaType,
+    seriesStatus: manga.seriesStatus,
+    publicationStatus: manga.publicationStatus,
+    releaseYear: manga.releaseYear != null ? String(manga.releaseYear) : "",
+    genreIds: manga.genres.map((genre) => genre.id),
   };
 }
 
+function validateForm(state: MangaFormState) {
+  const errors: Partial<Record<keyof MangaFormState, string>> = {};
+  if (!state.title.trim()) errors.title = "Title is required.";
+  if (!state.slug.trim()) {
+    errors.slug = "Slug is required.";
+  } else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(state.slug.trim())) {
+    errors.slug = "Use lowercase letters, numbers, and single hyphens.";
+  }
+  if (!state.synopsis.trim()) errors.synopsis = "Synopsis is required.";
+  if (!state.author.trim()) errors.author = "Author is required.";
+  if (state.releaseYear.trim()) {
+    const year = Number(state.releaseYear);
+    if (!Number.isFinite(year) || year < 1900 || year > 2100) {
+      errors.releaseYear = "Enter a year between 1900 and 2100.";
+    }
+  }
+  return errors;
+}
+
+function formatUpdatedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatDistanceToNow(date, { addSuffix: true });
+}
+
+function errorMessage(error: unknown): string | undefined {
+  return error instanceof Error ? error.message : undefined;
+}
+
 export function AdminMangaPage() {
-  const [items, setItems] = useState(initialAdminManga);
+  const queryClient = useQueryClient();
+
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<string>("all");
-  const [type, setType] = useState<string>("all");
-  const [genre, setGenre] = useState<string>("all");
-  const [sort, setSort] = useState("updated");
+  const [publicationStatus, setPublicationStatus] = useState<string>("all");
+  const [mangaType, setMangaType] = useState<string>("all");
+  const [seriesStatus, setSeriesStatus] = useState<string>("all");
+  const [genreId, setGenreId] = useState<string>("all");
+  const [sort, setSort] = useState<"updated_at" | "created_at" | "title">(
+    "updated_at",
+  );
   const [page, setPage] = useState(1);
+
+  const filters = useMemo(
+    () => ({
+      query,
+      publicationStatus:
+        publicationStatus === "all"
+          ? null
+          : (publicationStatus as PublicationStatus),
+      mangaType: mangaType === "all" ? null : (mangaType as MangaType),
+      seriesStatus:
+        seriesStatus === "all" ? null : (seriesStatus as SeriesStatus),
+      genreId: genreId === "all" ? null : Number(genreId),
+      sort,
+      page,
+      pageSize: PAGE_SIZE,
+    }),
+    [query, publicationStatus, mangaType, seriesStatus, genreId, sort, page],
+  );
+
+  const mangaQuery = useQuery({
+    queryKey: adminCatalogueQueryKeys.mangaList(filters),
+    queryFn: async () => {
+      const result = await listAdminManga({ data: filters });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+    placeholderData: (previous) => previous,
+  });
+
+  const genresQuery = useQuery({
+    queryKey: adminCatalogueQueryKeys.genres(),
+    queryFn: async () => {
+      const result = await listGenres();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+  const genres = genresQuery.data ?? [];
+
+  function invalidateMangaAndOverview() {
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.manga(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.overview(),
+    });
+  }
+
+  // ---- Editor dialog state ----
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingManga, setEditingManga] = useState<AdminMangaListItem | null>(
+    null,
+  );
   const [form, setForm] = useState<MangaFormState>(emptyForm);
   const [baseline, setBaseline] = useState<MangaFormState>(emptyForm);
   const [errors, setErrors] = useState<
     Partial<Record<keyof MangaFormState, string>>
   >({});
-  const [deleteTarget, setDeleteTarget] = useState<AdminManga | null>(null);
-  const pageSize = 5;
+  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminMangaListItem | null>(
+    null,
+  );
+  const [manageGenresOpen, setManageGenresOpen] = useState(false);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
 
@@ -118,150 +281,167 @@ export function AdminMangaPage() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty, editorOpen]);
 
-  const filtered = useMemo(() => {
-    let next = [...items];
-    const q = query.trim().toLowerCase();
-    if (q) {
-      next = next.filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.slug.includes(q) ||
-          item.author.toLowerCase().includes(q),
-      );
-    }
-    if (status !== "all") next = next.filter((item) => item.status === status);
-    if (type !== "all") next = next.filter((item) => item.type === type);
-    if (genre !== "all") {
-      next = next.filter((item) => item.genres.includes(genre));
-    }
-    if (sort === "title") {
-      next.sort((a, b) => a.title.localeCompare(b.title));
-    } else if (sort === "chapters") {
-      next.sort((a, b) => b.chapterCount - a.chapterCount);
-    }
-    return next;
-  }, [items, query, status, type, genre, sort]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
-
   function openCreate() {
-    setEditingId(null);
+    setEditingManga(null);
     setForm(emptyForm);
     setBaseline(emptyForm);
     setErrors({});
     setEditorOpen(true);
   }
 
-  function openEdit(manga: AdminManga) {
+  function openEdit(manga: AdminMangaListItem) {
     const next = formFromManga(manga);
-    setEditingId(manga.id);
+    setEditingManga(manga);
     setForm(next);
     setBaseline(next);
     setErrors({});
     setEditorOpen(true);
   }
 
-  function validate(state: MangaFormState) {
-    const next: Partial<Record<keyof MangaFormState, string>> = {};
-    if (!state.title.trim()) next.title = "Title is required.";
-    if (!state.slug.trim()) next.slug = "Slug is required.";
-    if (!state.synopsis.trim()) next.synopsis = "Synopsis is required.";
-    if (!state.author.trim()) next.author = "Author is required.";
-    if (!state.artist.trim()) next.artist = "Artist is required.";
-    const year = Number(state.releaseYear);
-    if (!Number.isFinite(year) || year < 1900 || year > 2100) {
-      next.releaseYear = "Enter a valid year.";
-    }
-    return next;
-  }
-
-  function saveManga() {
-    const nextErrors = validate(form);
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    const genres = form.genres
-      .split(",")
-      .map((g) => g.trim())
-      .filter(Boolean);
-
-    if (editingId) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === editingId
-            ? {
-                ...item,
-                title: form.title.trim(),
-                altTitle: form.altTitle.trim(),
-                slug: form.slug.trim(),
-                synopsis: form.synopsis.trim(),
-                author: form.author.trim(),
-                artist: form.artist.trim(),
-                type: form.type,
-                status: form.status,
-                releaseYear: Number(form.releaseYear),
-                genres,
-                updatedAt: "Just now",
-              }
-            : item,
-        ),
-      );
-      toast.success("Manga updated in preview state.");
-    } else {
-      const created: AdminManga = {
-        id: `m-${Date.now()}`,
-        title: form.title.trim(),
-        altTitle: form.altTitle.trim(),
-        slug: form.slug.trim(),
-        synopsis: form.synopsis.trim(),
-        author: form.author.trim(),
-        artist: form.artist.trim(),
-        type: form.type,
-        status: form.status,
-        releaseYear: Number(form.releaseYear),
-        genres,
-        coverUrl: initialAdminManga[0]?.coverUrl ?? "",
-        chapterCount: 0,
-        rating: 0,
-        updatedAt: "Just now",
-        latestChapterLabel: "No chapters yet",
-      };
-      setItems((prev) => [created, ...prev]);
-      toast.success("Manga added to preview state.");
-    }
-
-    setBaseline(form);
-    setEditorOpen(false);
-  }
-
-  const [unsavedOpen, setUnsavedOpen] = useState(false);
-
   function tryCloseEditor() {
-    if (!dirty) {
+    if (!dirty || saveMutation.isPending) {
       setEditorOpen(false);
       return;
     }
     setUnsavedOpen(true);
   }
 
+  const saveMutation = useMutation({
+    mutationFn: async (state: MangaFormState) => {
+      const payload = {
+        slug: state.slug.trim(),
+        title: state.title.trim(),
+        alternativeTitles: state.alternativeTitles
+          .split(",")
+          .map((title) => title.trim())
+          .filter(Boolean),
+        synopsis: state.synopsis.trim(),
+        author: state.author.trim(),
+        artist: state.artist.trim() || null,
+        serialization: state.serialization.trim() || null,
+        mangaType: state.mangaType,
+        seriesStatus: state.seriesStatus,
+        publicationStatus: state.publicationStatus,
+        releaseYear: state.releaseYear.trim()
+          ? Number(state.releaseYear)
+          : null,
+        genreIds: state.genreIds,
+      };
+
+      if (editingManga) {
+        return updateAdminManga({ data: { ...payload, id: editingManga.id } });
+      }
+      return createAdminManga({ data: payload });
+    },
+    onSuccess: (result) => {
+      if (!result.ok) {
+        if (result.error.field) {
+          setErrors((prev) => ({
+            ...prev,
+            [result.error.field as keyof MangaFormState]: result.error.message,
+          }));
+        } else {
+          toast.error(result.error.message);
+        }
+        return;
+      }
+      toast.success(editingManga ? "Manga updated." : "Manga created.");
+      invalidateMangaAndOverview();
+      if (editingManga) {
+        void queryClient.invalidateQueries({
+          queryKey: adminCatalogueQueryKeys.mangaDetail(editingManga.id),
+        });
+      }
+      setBaseline(form);
+      setEditorOpen(false);
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not save manga. Try again.");
+    },
+  });
+
+  function saveManga() {
+    const nextErrors = validateForm(form);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    saveMutation.mutate(form);
+  }
+
+  const statusMutation = useMutation({
+    mutationFn: async (input: {
+      id: string;
+      publicationStatus: PublicationStatus;
+    }) => changeMangaPublicationStatus({ data: input }),
+    onSuccess: (result, variables) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(`Manga marked ${variables.publicationStatus}.`);
+      invalidateMangaAndOverview();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not update status. Try again.");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (manga: AdminMangaListItem) =>
+      deleteAdminManga({
+        data: { id: manga.id, confirmationTitle: manga.title },
+      }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success("Manga deleted.");
+      invalidateMangaAndOverview();
+      if (deleteTarget) {
+        queryClient.removeQueries({
+          queryKey: adminCatalogueQueryKeys.mangaDetail(deleteTarget.id),
+        });
+      }
+      setDeleteTarget(null);
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not delete manga. Try again.");
+    },
+  });
+
+  const data = mangaQuery.data;
+  const totalPages = data
+    ? Math.max(1, Math.ceil(data.total / data.pageSize))
+    : 1;
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Manga"
-        description="Manage titles, metadata, covers, and publication status."
+        description="Manage titles, metadata, and publication status."
         actions={
-          <Button type="button" className="min-h-11" onClick={openCreate}>
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
-            Add manga
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setManageGenresOpen(true)}
+            >
+              <Settings2 className="h-4 w-4" strokeWidth={1.5} />
+              Manage genres
+            </Button>
+            <Button type="button" className="min-h-11" onClick={openCreate}>
+              <Plus className="h-4 w-4" strokeWidth={1.5} />
+              Add manga
+            </Button>
+          </>
         }
       />
       <p className="font-meta text-xs text-muted-foreground">
-        {ADMIN_FIXTURE_NOTICE}
+        {ADMIN_CATALOGUE_NOTICE}
       </p>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
         <div className="relative xl:col-span-2">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -273,33 +453,59 @@ export function AdminMangaPage() {
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Search title, slug, author…"
+            placeholder="Search title or slug…"
             className="min-h-11 pl-9"
             aria-label="Search manga"
           />
         </div>
         <Select
-          value={status}
+          value={publicationStatus}
           onValueChange={(value) => {
-            setStatus(value);
+            setPublicationStatus(value);
             setPage(1);
           }}
         >
-          <SelectTrigger className="min-h-11" aria-label="Filter by status">
-            <SelectValue placeholder="Status" />
+          <SelectTrigger
+            className="min-h-11"
+            aria-label="Filter by publication status"
+          >
+            <SelectValue placeholder="Publication status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="draft">Draft</SelectItem>
-            <SelectItem value="ongoing">Ongoing</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="hiatus">Hiatus</SelectItem>
+            <SelectItem value="all">All publication statuses</SelectItem>
+            {PUBLICATION_STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select
-          value={type}
+          value={seriesStatus}
           onValueChange={(value) => {
-            setType(value);
+            setSeriesStatus(value);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger
+            className="min-h-11"
+            aria-label="Filter by series status"
+          >
+            <SelectValue placeholder="Series status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All series statuses</SelectItem>
+            {SERIES_STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={mangaType}
+          onValueChange={(value) => {
+            setMangaType(value);
             setPage(1);
           }}
         >
@@ -308,15 +514,17 @@ export function AdminMangaPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            <SelectItem value="manga">Manga</SelectItem>
-            <SelectItem value="manhwa">Manhwa</SelectItem>
-            <SelectItem value="manhua">Manhua</SelectItem>
+            {MANGA_TYPE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select
-          value={genre}
+          value={genreId}
           onValueChange={(value) => {
-            setGenre(value);
+            setGenreId(value);
             setPage(1);
           }}
         >
@@ -325,9 +533,9 @@ export function AdminMangaPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All genres</SelectItem>
-            {GENRE_OPTIONS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
+            {genres.map((genre) => (
+              <SelectItem key={genre.id} value={String(genre.id)}>
+                {genre.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -336,32 +544,52 @@ export function AdminMangaPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-meta text-xs text-muted-foreground">
-          {filtered.length} result{filtered.length === 1 ? "" : "s"}
+          {data
+            ? `${data.total} result${data.total === 1 ? "" : "s"}`
+            : "\u00A0"}
         </p>
-        <Select value={sort} onValueChange={setSort}>
+        <Select
+          value={sort}
+          onValueChange={(value) => setSort(value as typeof sort)}
+        >
           <SelectTrigger className="min-h-11 w-44" aria-label="Sort manga">
             <SelectValue placeholder="Sort" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="updated">Last updated</SelectItem>
-            <SelectItem value="title">Title</SelectItem>
-            <SelectItem value="chapters">Chapter count</SelectItem>
+            {SORT_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
 
-      {filtered.length === 0 ? (
+      {mangaQuery.isPending ? (
+        <AdminLoadingSkeleton rows={5} />
+      ) : mangaQuery.isError ? (
+        <AdminErrorState
+          description={
+            errorMessage(mangaQuery.error) ?? "Could not load manga. Try again."
+          }
+          onRetry={() => {
+            void mangaQuery.refetch();
+          }}
+        />
+      ) : !data ? (
+        <AdminLoadingSkeleton rows={5} />
+      ) : data.items.length === 0 ? (
         <AdminEmptyState
           icon={BookOpen}
           title="No manga match"
-          description="Adjust filters or add a new title to the preview catalog."
+          description="Adjust filters or add a new title to the catalogue."
           actionLabel="Add manga"
           onAction={openCreate}
         />
       ) : (
         <>
           <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-border bg-surface font-meta text-xs uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">Cover</th>
@@ -377,14 +605,10 @@ export function AdminMangaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {pageItems.map((manga) => (
+                {data.items.map((manga) => (
                   <tr key={manga.id} className="bg-card">
                     <td className="px-4 py-3">
-                      <img
-                        src={manga.coverUrl}
-                        alt=""
-                        className="h-14 w-10 rounded object-cover"
-                      />
+                      <CoverPlaceholder hasActiveCover={manga.hasActiveCover} />
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-foreground">
@@ -394,24 +618,41 @@ export function AdminMangaPage() {
                         /{manga.slug}
                       </p>
                     </td>
-                    <td className="px-4 py-3 capitalize">{manga.type}</td>
+                    <td className="px-4 py-3 capitalize">{manga.mangaType}</td>
                     <td className="px-4 py-3">
-                      <AdminStatusBadge label={manga.status} />
+                      <div className="flex flex-col gap-1">
+                        <AdminStatusBadge
+                          label={manga.publicationStatus}
+                          tone={publicationTone[manga.publicationStatus]}
+                        />
+                        <span className="font-meta text-[11px] capitalize text-muted-foreground">
+                          {manga.seriesStatus}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-meta tabular-nums">
-                      {manga.chapterCount}
+                      {manga.publishedChapterCount}/{manga.totalChapterCount}
                     </td>
                     <td className="px-4 py-3 font-meta tabular-nums">
-                      {manga.rating ? manga.rating.toFixed(1) : "—"}
+                      {manga.ratingCount > 0
+                        ? manga.ratingAverage.toFixed(1)
+                        : "—"}
                     </td>
                     <td className="px-4 py-3 font-meta text-muted-foreground">
-                      {manga.updatedAt}
+                      {formatUpdatedAt(manga.updatedAt)}
                     </td>
                     <td className="px-4 py-3">
                       <RowActions
                         manga={manga}
                         onEdit={() => openEdit(manga)}
                         onDelete={() => setDeleteTarget(manga)}
+                        onChangeStatus={(status) =>
+                          statusMutation.mutate({
+                            id: manga.id,
+                            publicationStatus: status,
+                          })
+                        }
+                        pending={statusMutation.isPending}
                       />
                     </td>
                   </tr>
@@ -421,30 +662,42 @@ export function AdminMangaPage() {
           </div>
 
           <ul className="space-y-3 md:hidden">
-            {pageItems.map((manga) => (
+            {data.items.map((manga) => (
               <li
                 key={manga.id}
                 className="rounded-lg border border-border bg-card p-4"
               >
                 <div className="flex gap-3">
-                  <img
-                    src={manga.coverUrl}
-                    alt=""
-                    className="h-20 w-14 rounded object-cover"
+                  <CoverPlaceholder
+                    hasActiveCover={manga.hasActiveCover}
+                    size="lg"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-foreground">{manga.title}</p>
-                    <p className="font-meta text-xs text-muted-foreground">
-                      {manga.type} · {manga.chapterCount} ch · {manga.updatedAt}
+                    <p className="font-meta text-xs capitalize text-muted-foreground">
+                      {manga.mangaType} · {manga.publishedChapterCount}/
+                      {manga.totalChapterCount} ch ·{" "}
+                      {formatUpdatedAt(manga.updatedAt)}
                     </p>
-                    <div className="mt-2">
-                      <AdminStatusBadge label={manga.status} />
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <AdminStatusBadge
+                        label={manga.publicationStatus}
+                        tone={publicationTone[manga.publicationStatus]}
+                      />
+                      <AdminStatusBadge label={manga.seriesStatus} />
                     </div>
                   </div>
                   <RowActions
                     manga={manga}
                     onEdit={() => openEdit(manga)}
                     onDelete={() => setDeleteTarget(manga)}
+                    onChangeStatus={(status) =>
+                      statusMutation.mutate({
+                        id: manga.id,
+                        publicationStatus: status,
+                      })
+                    }
+                    pending={statusMutation.isPending}
                   />
                 </div>
               </li>
@@ -453,7 +706,7 @@ export function AdminMangaPage() {
 
           <div className="flex items-center justify-between gap-3">
             <p className="font-meta text-xs text-muted-foreground">
-              Page {page} of {totalPages}
+              Page {data.page} of {totalPages}
             </p>
             <div className="flex gap-2">
               <Button
@@ -489,10 +742,12 @@ export function AdminMangaPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-display">
-              {editingId ? "Edit manga" : "Add manga"}
+              {editingManga ? "Edit manga" : "Add manga"}
             </DialogTitle>
             <DialogDescription>
-              Preview-only form. Changes stay in local fixture state.
+              {editingManga
+                ? "Update catalogue metadata for this title."
+                : "Create a new title in the Supabase catalogue."}
             </DialogDescription>
           </DialogHeader>
 
@@ -507,16 +762,8 @@ export function AdminMangaPage() {
                 setForm((prev) => ({
                   ...prev,
                   title: value,
-                  slug: prev.slug || slugify(value),
+                  slug: editingManga ? prev.slug : slugify(value),
                 }))
-              }
-            />
-            <Field
-              id="altTitle"
-              label="Alternative title"
-              value={form.altTitle}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, altTitle: value }))
               }
             />
             <Field
@@ -529,16 +776,24 @@ export function AdminMangaPage() {
                 setForm((prev) => ({ ...prev, slug: slugify(value) }))
               }
             />
-            <Field
-              id="releaseYear"
-              label="Release year"
-              required
-              error={errors.releaseYear}
-              value={form.releaseYear}
-              onChange={(value) =>
-                setForm((prev) => ({ ...prev, releaseYear: value }))
-              }
-            />
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="alternativeTitles">Alternative titles</Label>
+              <Input
+                id="alternativeTitles"
+                className="min-h-11"
+                value={form.alternativeTitles}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    alternativeTitles: e.target.value,
+                  }))
+                }
+                placeholder="Original title, romanized title"
+              />
+              <p className="font-meta text-xs text-muted-foreground">
+                Optional. Comma-separated.
+              </p>
+            </div>
             <Field
               id="author"
               label="Author"
@@ -552,79 +807,110 @@ export function AdminMangaPage() {
             <Field
               id="artist"
               label="Artist"
-              required
-              error={errors.artist}
               value={form.artist}
               onChange={(value) =>
                 setForm((prev) => ({ ...prev, artist: value }))
               }
             />
+            <Field
+              id="serialization"
+              label="Serialization"
+              value={form.serialization}
+              onChange={(value) =>
+                setForm((prev) => ({ ...prev, serialization: value }))
+              }
+            />
+            <Field
+              id="releaseYear"
+              label="Release year"
+              error={errors.releaseYear}
+              value={form.releaseYear}
+              onChange={(value) =>
+                setForm((prev) => ({ ...prev, releaseYear: value }))
+              }
+            />
             <div className="space-y-2">
-              <Label htmlFor="type">Type</Label>
+              <Label htmlFor="mangaType">Type</Label>
               <Select
-                value={form.type}
-                onValueChange={(value) =>
-                  setForm((prev) => ({ ...prev, type: value as MangaType }))
-                }
-              >
-                <SelectTrigger id="type" className="min-h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manga">Manga</SelectItem>
-                  <SelectItem value="manhwa">Manhwa</SelectItem>
-                  <SelectItem value="manhua">Manhua</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="status">Publication status</Label>
-              <Select
-                value={form.status}
+                value={form.mangaType}
                 onValueChange={(value) =>
                   setForm((prev) => ({
                     ...prev,
-                    status: value as MangaStatus,
+                    mangaType: value as MangaType,
                   }))
                 }
               >
-                <SelectTrigger id="status" className="min-h-11">
+                <SelectTrigger id="mangaType" className="min-h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="ongoing">Ongoing</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                  <SelectItem value="hiatus">Hiatus</SelectItem>
+                  {MANGA_TYPE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="seriesStatus">Series status</Label>
+              <Select
+                value={form.seriesStatus}
+                onValueChange={(value) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    seriesStatus: value as SeriesStatus,
+                  }))
+                }
+              >
+                <SelectTrigger id="seriesStatus" className="min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SERIES_STATUS_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="publicationStatus">Publication status</Label>
+              <Select
+                value={form.publicationStatus}
+                onValueChange={(value) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    publicationStatus: value as PublicationStatus,
+                  }))
+                }
+              >
+                <SelectTrigger id="publicationStatus" className="min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PUBLICATION_STATUS_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="genres">Genres</Label>
-              <Input
-                id="genres"
-                className="min-h-11"
-                value={form.genres}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, genres: e.target.value }))
-                }
-                placeholder="Drama, Romance"
-              />
-              <p className="font-meta text-xs text-muted-foreground">
-                Optional. Comma-separated.
-              </p>
-            </div>
-            <div className="space-y-2 sm:col-span-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="synopsis">Synopsis</Label>
+                <Label htmlFor="synopsis">
+                  Synopsis <span className="text-destructive">*</span>
+                </Label>
                 <span className="font-meta text-xs text-muted-foreground">
-                  {form.synopsis.length}/800
+                  {form.synopsis.length}/10000
                 </span>
               </div>
               <Textarea
                 id="synopsis"
                 value={form.synopsis}
-                maxLength={800}
+                maxLength={10000}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, synopsis: e.target.value }))
                 }
@@ -638,32 +924,58 @@ export function AdminMangaPage() {
               ) : null}
             </div>
             <div className="space-y-2 sm:col-span-2">
+              <Label>Genres</Label>
+              {genresQuery.isPending ? (
+                <p className="font-meta text-xs text-muted-foreground">
+                  Loading genres…
+                </p>
+              ) : genres.length === 0 ? (
+                <p className="font-meta text-xs text-muted-foreground">
+                  No genres yet. Add one from “Manage genres”.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 sm:grid-cols-3">
+                  {genres.map((genre) => {
+                    const checked = form.genreIds.includes(genre.id);
+                    return (
+                      <label
+                        key={genre.id}
+                        className="flex min-h-11 items-center gap-2 text-sm"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(value) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              genreIds:
+                                value === true
+                                  ? [...prev.genreIds, genre.id]
+                                  : prev.genreIds.filter(
+                                      (id) => id !== genre.id,
+                                    ),
+                            }))
+                          }
+                        />
+                        {genre.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="cover">Cover image</Label>
               <Input
                 id="cover"
                 type="file"
                 accept="image/*"
                 className="min-h-11"
+                disabled
               />
               <p className="font-meta text-xs text-muted-foreground">
-                Preview only — uploads are not stored until R2 is connected.
+                Cover upload will be available after R2 integration.
               </p>
             </div>
-          </div>
-
-          <div className="rounded-md border border-border bg-surface p-3">
-            <p className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
-              Preview
-            </p>
-            <p className="mt-1 font-display text-lg font-semibold">
-              {form.title || "Untitled manga"}
-            </p>
-            <p className="font-meta text-xs text-muted-foreground">
-              /{form.slug || "slug"} · {form.type} · {form.status}
-            </p>
-            <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">
-              {form.synopsis || "Synopsis preview appears here."}
-            </p>
           </div>
 
           <DialogFooter>
@@ -672,11 +984,17 @@ export function AdminMangaPage() {
               variant="outline"
               className="min-h-11"
               onClick={tryCloseEditor}
+              disabled={saveMutation.isPending}
             >
               Cancel
             </Button>
-            <Button type="button" className="min-h-11" onClick={saveManga}>
-              Save
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={saveManga}
+              disabled={saveMutation.isPending}
+            >
+              {saveMutation.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -720,17 +1038,41 @@ export function AdminMangaPage() {
           if (!open) setDeleteTarget(null);
         }}
         title="Delete manga?"
-        description={`Deleting “${deleteTarget?.title ?? ""}” may also affect associated chapters and pages in a future backend. This preview only removes fixture state.`}
+        description={`Deleting "${deleteTarget?.title ?? ""}" permanently removes it. Manga with covers or chapter pages cannot be deleted until media cleanup is available.`}
         confirmPhrase={deleteTarget?.title ?? ""}
+        pending={deleteMutation.isPending}
         onConfirm={() => {
           if (!deleteTarget) return;
-          setItems((prev) =>
-            prev.filter((item) => item.id !== deleteTarget.id),
-          );
-          setDeleteTarget(null);
-          toast.success("Manga removed from preview state.");
+          deleteMutation.mutate(deleteTarget);
         }}
       />
+
+      <ManageGenresDialog
+        open={manageGenresOpen}
+        onOpenChange={setManageGenresOpen}
+        genres={genres}
+        loading={genresQuery.isPending}
+      />
+    </div>
+  );
+}
+
+function CoverPlaceholder({
+  hasActiveCover,
+  size = "sm",
+}: {
+  hasActiveCover: boolean;
+  size?: "sm" | "lg";
+}) {
+  const dimensions = size === "lg" ? "h-20 w-14" : "h-14 w-10";
+  return (
+    <div
+      className={`grid ${dimensions} shrink-0 place-items-center rounded bg-surface text-muted-foreground`}
+      title={
+        hasActiveCover ? "Cover set (preview unavailable)" : "No cover uploaded"
+      }
+    >
+      <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />
     </div>
   );
 }
@@ -784,10 +1126,14 @@ function RowActions({
   manga,
   onEdit,
   onDelete,
+  onChangeStatus,
+  pending,
 }: {
-  manga: AdminManga;
+  manga: AdminMangaListItem;
   onEdit: () => void;
   onDelete: () => void;
+  onChangeStatus: (status: PublicationStatus) => void;
+  pending: boolean;
 }) {
   return (
     <DropdownMenu>
@@ -805,16 +1151,47 @@ function RowActions({
       <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
           <Link to="/manga/$slug" params={{ slug: manga.slug }}>
-            View
+            View public page
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/admin/chapters">Manage chapters</Link>
+          <Link to="/admin/chapters" search={{ mangaId: manga.id }}>
+            Manage chapters
+          </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/admin/uploads">Replace cover</Link>
-        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {manga.publicationStatus !== "published" ? (
+          <DropdownMenuItem
+            disabled={pending}
+            onClick={() => onChangeStatus("published")}
+          >
+            Publish
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            disabled={pending}
+            onClick={() => onChangeStatus("draft")}
+          >
+            Unpublish
+          </DropdownMenuItem>
+        )}
+        {manga.publicationStatus !== "archived" ? (
+          <DropdownMenuItem
+            disabled={pending}
+            onClick={() => onChangeStatus("archived")}
+          >
+            Archive
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            disabled={pending}
+            onClick={() => onChangeStatus("draft")}
+          >
+            Restore to draft
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onClick={onDelete}
@@ -823,5 +1200,239 @@ function RowActions({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function ManageGenresDialog({
+  open,
+  onOpenChange,
+  genres,
+  loading,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  genres: AdminGenre[];
+  loading: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  function invalidateGenres() {
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.genres(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.manga(),
+    });
+  }
+
+  const createMutation = useMutation({
+    mutationFn: async () =>
+      createGenre({ data: { name: name.trim(), slug: slug.trim() } }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success("Genre created.");
+      setName("");
+      setSlug("");
+      invalidateGenres();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not create genre.");
+    },
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: async (input: { id: number; name: string }) =>
+      renameGenre({ data: input }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success("Genre renamed.");
+      setRenamingId(null);
+      invalidateGenres();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not rename genre.");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => deleteUnusedGenre({ data: { id } }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success("Genre deleted.");
+      invalidateGenres();
+    },
+    onError: (error) => {
+      toast.error(errorMessage(error) ?? "Could not delete genre.");
+    },
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display">Manage genres</DialogTitle>
+          <DialogDescription>
+            Create, rename, or remove genres used across the catalogue.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim() || !slug.trim() || createMutation.isPending)
+              return;
+            createMutation.mutate();
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="genre-name">Name</Label>
+            <Input
+              id="genre-name"
+              className="min-h-11"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setSlug((prev) => (prev ? prev : slugify(e.target.value)));
+              }}
+              placeholder="Slice of Life"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="genre-slug">Slug</Label>
+            <Input
+              id="genre-slug"
+              className="min-h-11"
+              value={slug}
+              onChange={(e) => setSlug(slugify(e.target.value))}
+              placeholder="slice-of-life"
+            />
+          </div>
+          <div className="flex items-end">
+            <Button
+              type="submit"
+              className="min-h-11 w-full sm:w-auto"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending ? "Adding…" : "Add"}
+            </Button>
+          </div>
+        </form>
+
+        <div className="space-y-2">
+          {loading ? (
+            <p className="font-meta text-xs text-muted-foreground">
+              Loading genres…
+            </p>
+          ) : genres.length === 0 ? (
+            <p className="font-meta text-xs text-muted-foreground">
+              No genres yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {genres.map((genre) => (
+                <li
+                  key={genre.id}
+                  className="flex items-center gap-2 px-3 py-2"
+                >
+                  {renamingId === genre.id ? (
+                    <>
+                      <Input
+                        className="min-h-11 flex-1"
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        autoFocus
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="min-h-11"
+                        disabled={renameMutation.isPending}
+                        onClick={() => {
+                          if (!renameValue.trim()) return;
+                          renameMutation.mutate({
+                            id: genre.id,
+                            name: renameValue.trim(),
+                          });
+                        }}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="min-h-11"
+                        onClick={() => setRenamingId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {genre.name}
+                        </p>
+                        <p className="font-meta text-xs text-muted-foreground">
+                          /{genre.slug}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="min-h-11"
+                        onClick={() => {
+                          setRenamingId(genre.id);
+                          setRenameValue(genre.name);
+                        }}
+                      >
+                        Rename
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="min-h-11 min-w-11 text-destructive hover:text-destructive"
+                        aria-label={`Delete ${genre.name}`}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => deleteMutation.mutate(genre.id)}
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </Button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => onOpenChange(false)}
+          >
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
