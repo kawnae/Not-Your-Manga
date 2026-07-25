@@ -18,8 +18,12 @@ function prune(now: number) {
 }
 
 /**
- * In-memory rate limit for login / username resolution.
- * Per-process only — replace with Redis (or similar) for multi-instance deploys.
+ * In-memory rate limit for auth entry points (login, signup, recovery, MFA).
+ *
+ * IMPORTANT — not production-grade on Cloudflare Workers / multi-instance deploys:
+ * this Map is process-local and resets on isolate recycle. Keep it as a secondary
+ * defence only. Rely on Supabase Auth endpoint rate limits as the primary control.
+ * Do not describe this as distributed rate limiting.
  */
 export function assertAuthRateLimit(scope: string, subject: string): void {
   const now = Date.now();

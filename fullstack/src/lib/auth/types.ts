@@ -104,7 +104,10 @@ export function publicAuthError(error: {
 
   if (
     code.includes("weak_password") ||
-    (message.includes("password") && message.includes("least"))
+    (message.includes("password") &&
+      (message.includes("least") ||
+        message.includes("weak") ||
+        message.includes("pwned")))
   ) {
     return "Choose a stronger password (at least 8 characters).";
   }
@@ -113,5 +116,49 @@ export function publicAuthError(error: {
     return "Too many attempts. Please wait a moment and try again.";
   }
 
+  if (
+    message.includes("mfa") &&
+    (message.includes("challenge") || message.includes("expired"))
+  ) {
+    return "That verification code expired. Request a new one and try again.";
+  }
+
+  if (
+    message.includes("invalid") &&
+    (message.includes("code") ||
+      message.includes("totp") ||
+      message.includes("otp"))
+  ) {
+    return "That verification code is incorrect. Please try again.";
+  }
+
+  if (
+    code.includes("mfa_factor_name_conflict") ||
+    (message.includes("factor") &&
+      (message.includes("name") || message.includes("friendly")) &&
+      (message.includes("already") ||
+        message.includes("exist") ||
+        message.includes("conflict")))
+  ) {
+    return "That authenticator name is already in use. Choose a different name.";
+  }
+
+  if (
+    message.includes("factor") &&
+    message.includes("already") &&
+    !message.includes("name")
+  ) {
+    return "Could not enroll that authenticator. Try again with a different device name.";
+  }
+
   return "Something went wrong. Please try again.";
 }
+
+export const GENERIC_PASSWORD_RESET_SENT =
+  "If an account exists for that email, a password reset link has been sent.";
+
+export const GENERIC_CONFIRMATION_RESENT =
+  "If that email needs confirmation, a new link has been sent.";
+
+export const PASSWORD_UPDATED_MESSAGE =
+  "Your password was updated. Sign in with your new password.";

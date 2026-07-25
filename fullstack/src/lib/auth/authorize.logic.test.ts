@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  decideAdminAalGate,
+  decidePostAuthMfa,
   ignoreBrowserAuthzHints,
   isAuthenticationRecent,
+  isRecoveryAuthenticationRecent,
   latestInteractiveAuthAt,
+  latestRecoveryAuthAt,
   metadataClaimsAdmin,
   meetsRequiredAal,
+  RECOVERY_SESSION_MAX_AGE_SECONDS,
 } from "./authorize.logic.ts";
 
 describe("latestInteractiveAuthAt", () => {
@@ -80,6 +85,74 @@ describe("isAuthenticationRecent", () => {
   });
 });
 
+describe("recovery AMR detection", () => {
+  const now = 1_700_000_000;
+
+  it("accepts a recent recovery method", () => {
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: [{ method: "recovery", timestamp: now - 60 }],
+        nowSeconds: now,
+      }),
+      true,
+    );
+    assert.equal(
+      latestRecoveryAuthAt([{ method: "recovery", timestamp: now - 10 }], now),
+      now - 10,
+    );
+  });
+
+  it("rejects password-only, oauth-only, and token_refresh sessions", () => {
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: [{ method: "password", timestamp: now - 10 }],
+        nowSeconds: now,
+      }),
+      false,
+    );
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: [{ method: "oauth", timestamp: now - 10 }],
+        nowSeconds: now,
+      }),
+      false,
+    );
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: [{ method: "token_refresh", timestamp: now - 5 }],
+        nowSeconds: now,
+      }),
+      false,
+    );
+  });
+
+  it("fails closed on missing, string-only, or expired recovery AMR", () => {
+    assert.equal(
+      isRecoveryAuthenticationRecent({ amr: null, nowSeconds: now }),
+      false,
+    );
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: ["recovery"],
+        nowSeconds: now,
+      }),
+      false,
+    );
+    assert.equal(
+      isRecoveryAuthenticationRecent({
+        amr: [
+          {
+            method: "recovery",
+            timestamp: now - RECOVERY_SESSION_MAX_AGE_SECONDS - 1,
+          },
+        ],
+        nowSeconds: now,
+      }),
+      false,
+    );
+  });
+});
+
 describe("meetsRequiredAal", () => {
   it("enforces aal1 and aal2", () => {
     assert.equal(meetsRequiredAal("aal1", "aal1"), true);
@@ -89,13 +162,99 @@ describe("meetsRequiredAal", () => {
   });
 });
 
+describe("post-auth MFA and admin AAL gates", () => {
+  it("continues when already at aal2", () => {
+    assert.deepEqual(
+      decidePostAuthMfa({
+        isAdmin: true,
+        currentLevel: "aal2",
+        nextLevel: "aal2",
+        verifiedFactorCount: 1,
+      }),
+      { action: "continue" },
+    );
+  });
+
+  it("requires admin enrollment when no verified factor exists", () => {
+    assert.deepEqual(
+      decidePostAuthMfa({
+        isAdmin: true,
+        currentLevel: "aal1",
+        nextLevel: "aal1",
+        verifiedFactorCount: 0,
+      }),
+      { action: "enroll" },
+    );
+    assert.deepEqual(
+      decideAdminAalGate({
+        isAdmin: true,
+        currentLevel: "aal1",
+        verifiedFactorCount: 0,
+      }),
+      { status: "enroll" },
+    );
+  });
+
+  it("challenges when aal1 with next aal2 and verified factors", () => {
+    assert.deepEqual(
+      decidePostAuthMfa({
+        isAdmin: false,
+        currentLevel: "aal1",
+        nextLevel: "aal2",
+        verifiedFactorCount: 1,
+      }),
+      { action: "challenge" },
+    );
+    assert.deepEqual(
+      decideAdminAalGate({
+        isAdmin: true,
+        currentLevel: "aal1",
+        verifiedFactorCount: 2,
+      }),
+      { status: "challenge" },
+    );
+  });
+
+  it("allows aal2 admins and forbids non-admins", () => {
+    assert.deepEqual(
+      decideAdminAalGate({
+        isAdmin: true,
+        currentLevel: "aal2",
+        verifiedFactorCount: 1,
+      }),
+      { status: "ok" },
+    );
+    assert.deepEqual(
+      decideAdminAalGate({
+        isAdmin: false,
+        currentLevel: "aal2",
+        verifiedFactorCount: 1,
+      }),
+      { status: "forbidden" },
+    );
+  });
+
+  it("leaves MFA optional for non-admins without factors", () => {
+    assert.deepEqual(
+      decidePostAuthMfa({
+        isAdmin: false,
+        currentLevel: "aal1",
+        nextLevel: "aal1",
+        verifiedFactorCount: 0,
+      }),
+      { action: "continue" },
+    );
+  });
+});
+
 describe("browser hints and metadata", () => {
-  it("ignores browser-supplied role or user ID values", () => {
+  it("ignores browser-supplied role, user ID, or AAL values", () => {
     assert.equal(
       ignoreBrowserAuthzHints({
         role: "admin",
         userId: "attacker",
         user_metadata: { role: "admin" },
+        aal: "aal2",
       }),
       null,
     );

@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   AuthzError,
+  aalRequiredError,
   forbiddenError,
+  recoverySessionRequiredError,
   serializeAuthzError,
   unauthenticatedError,
 } from "./errors.ts";
@@ -54,6 +56,14 @@ describe("requireAdmin authorization outcomes", () => {
     assert.equal(principal.role, "admin");
   });
 
+  it("requires AAL2 for administrators", () => {
+    const error = aalRequiredError(
+      "Multi-factor authentication is required to continue.",
+    );
+    assert.equal(error.code, "AAL_REQUIRED");
+    assert.equal(error.httpStatus, 401);
+  });
+
   it("fails closed when the role lookup fails", () => {
     const error = new AuthzError(
       "AUTHZ_LOOKUP_FAILED",
@@ -61,6 +71,14 @@ describe("requireAdmin authorization outcomes", () => {
       500,
     );
     assert.equal(error.code, "AUTHZ_LOOKUP_FAILED");
+  });
+});
+
+describe("recovery session errors", () => {
+  it("rejects ordinary sessions from recovery password update", () => {
+    const error = recoverySessionRequiredError();
+    assert.equal(error.code, "RECOVERY_SESSION_REQUIRED");
+    assert.match(error.message, /invalid or has expired/i);
   });
 });
 

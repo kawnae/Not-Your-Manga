@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import {
+  evaluatePostAuthMfa,
   optionalUser,
   requireUser as requireVerifiedUser,
 } from "@/lib/auth/authorize.server";
@@ -166,7 +167,12 @@ export const signIn = createServerFn({ method: "POST" })
     async ({
       data,
     }): Promise<
-      { ok: true; user: AuthUser } | { ok: false; error: string }
+      | {
+          ok: true;
+          user: AuthUser;
+          mfa: "continue" | "challenge" | "enroll";
+        }
+      | { ok: false; error: string }
     > => {
       const identifier = data.identifier.trim();
       const rateSubject = normalizeUsername(identifier);
@@ -208,7 +214,16 @@ export const signIn = createServerFn({ method: "POST" })
         return { ok: false, error: GENERIC_LOGIN_ERROR };
       }
 
-      return { ok: true, user: await buildAuthUser(sessionData.user) };
+      const user = await buildAuthUser(sessionData.user);
+      let mfa: "continue" | "challenge" | "enroll" = "continue";
+      try {
+        const decision = await evaluatePostAuthMfa(sessionData.user.id);
+        mfa = decision.action;
+      } catch {
+        mfa = "continue";
+      }
+
+      return { ok: true, user, mfa };
     },
   );
 
@@ -282,19 +297,30 @@ export const signUp = createServerFn({ method: "POST" })
     },
   );
 
-export const signOut = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const supabase = createClient();
-    const { error } = await supabase.auth.signOut();
+export const signOut = createServerFn({ method: "POST" })
+  .validator(
+    z
+      .object({
+        scope: z.enum(["local", "global"]).default("local"),
+      })
+      .strict(),
+  )
+  .handler(
+    async ({ data }): Promise<{ ok: true } | { ok: false; error: string }> => {
+      const supabase = createClient();
+      // Explicit scope — ordinary logout is local; global only from security settings.
+      const { error } = await supabase.auth.signOut({
+        scope: data.scope,
+      });
 
-    // Cookie clearances from setAll still apply; treat missing sessions as success.
-    if (error && !isBenignSignOutError(error)) {
-      return { ok: false, error: publicAuthError(error) };
-    }
+      // Cookie clearances from setAll still apply; treat missing sessions as success.
+      if (error && !isBenignSignOutError(error)) {
+        return { ok: false, error: publicAuthError(error) };
+      }
 
-    return { ok: true };
-  },
-);
+      return { ok: true };
+    },
+  );
 
 export const updateCurrentUserProfile = createServerFn({ method: "POST" })
   .validator(profileSchema)

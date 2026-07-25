@@ -8,6 +8,7 @@ export type AuthErrorCode =
   | "FORBIDDEN"
   | "RECENT_AUTH_REQUIRED"
   | "AAL_REQUIRED"
+  | "RECOVERY_SESSION_REQUIRED"
   | "AUTHZ_LOOKUP_FAILED";
 
 export class AuthzError extends Error {
@@ -48,6 +49,12 @@ export function aalRequiredError(
   message = "A higher authentication assurance level is required.",
 ): AuthzError {
   return new AuthzError("AAL_REQUIRED", message, 401);
+}
+
+export function recoverySessionRequiredError(
+  message = "This password reset link is invalid or has expired. Request a new one.",
+): AuthzError {
+  return new AuthzError("RECOVERY_SESSION_REQUIRED", message, 401);
 }
 
 export function authzLookupFailedError(
