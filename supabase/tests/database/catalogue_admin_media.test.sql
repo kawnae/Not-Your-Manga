@@ -4,7 +4,10 @@ begin;
 
 select extensions.plan(4);
 
-create or replace function extensions.test_set_auth_user(p_user_id uuid)
+create or replace function extensions.test_set_auth_user(
+  p_user_id uuid,
+  p_aal text default 'aal1'
+)
 returns void
 language plpgsql
 as $$
@@ -12,9 +15,14 @@ begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', p_user_id::text, true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.aal', coalesce(p_aal, 'aal1'), true);
   perform set_config(
     'request.jwt.claims',
-    json_build_object('sub', p_user_id::text, 'role', 'authenticated')::text,
+    json_build_object(
+      'sub', p_user_id::text,
+      'role', 'authenticated',
+      'aal', coalesce(p_aal, 'aal1')
+    )::text,
     true
   );
 end;
@@ -44,7 +52,7 @@ select extensions.lives_ok(
     values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'admin')
     on conflict (user_id, role) do nothing;
 
-    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid);
+    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid, 'aal2');
 
     select public.admin_create_manga_with_genres(
       'rpc-media-manga'::text,
@@ -76,7 +84,7 @@ select extensions.lives_ok(
 
 select extensions.throws_ok(
   $$
-    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid);
+    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid, 'aal2');
     select public.admin_delete_manga_safe(
       (select id from public.manga where slug = 'rpc-media-manga'),
       'Media Manga'::text
@@ -89,7 +97,7 @@ select extensions.throws_ok(
 
 select extensions.lives_ok(
   $$
-    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid);
+    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid, 'aal2');
     insert into public.chapters (
       manga_id, chapter_number, title, publication_status, created_by
     ) values (
@@ -112,7 +120,7 @@ select extensions.lives_ok(
 
 select extensions.throws_ok(
   $$
-    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid);
+    select extensions.test_set_auth_user('cccccccc-cccc-cccc-cccc-cccccccccccc'::uuid, 'aal2');
     select public.admin_delete_chapter_safe(
       (select id from public.chapters where title = 'Paged')
     );

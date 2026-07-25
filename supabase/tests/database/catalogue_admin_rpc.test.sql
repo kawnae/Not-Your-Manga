@@ -4,7 +4,10 @@ begin;
 
 select extensions.plan(15);
 
-create or replace function extensions.test_set_auth_user(p_user_id uuid)
+create or replace function extensions.test_set_auth_user(
+  p_user_id uuid,
+  p_aal text default 'aal1'
+)
 returns void
 language plpgsql
 as $$
@@ -12,9 +15,14 @@ begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', p_user_id::text, true);
   perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claim.aal', coalesce(p_aal, 'aal1'), true);
   perform set_config(
     'request.jwt.claims',
-    json_build_object('sub', p_user_id::text, 'role', 'authenticated')::text,
+    json_build_object(
+      'sub', p_user_id::text,
+      'role', 'authenticated',
+      'aal', coalesce(p_aal, 'aal1')
+    )::text,
     true
   );
 end;
@@ -86,7 +94,7 @@ select extensions.throws_ok(
 
 select extensions.lives_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     select public.admin_create_manga_with_genres(
       'rpc-admin-manga'::text,
       'RPC Admin Manga'::text,
@@ -140,7 +148,7 @@ select extensions.is(
 
 select extensions.throws_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     select public.admin_create_manga_with_genres(
       'rpc-bad-genre'::text,
       'Bad Genre Manga'::text,
@@ -169,7 +177,7 @@ select extensions.ok(
 
 select extensions.throws_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     select public.admin_create_manga_with_genres(
       'rpc-admin-manga'::text,
       'Duplicate Slug'::text,
@@ -193,7 +201,7 @@ select extensions.throws_ok(
 
 select extensions.lives_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     select public.admin_update_manga_with_genres(
       (select id from public.manga where slug = 'rpc-admin-manga'),
       'rpc-admin-manga'::text,
@@ -227,7 +235,7 @@ select extensions.is(
 
 select extensions.lives_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     insert into public.chapters (
       manga_id, chapter_number, title, publication_status, created_by
     ) values (
@@ -241,7 +249,7 @@ select extensions.lives_ok(
 
 select extensions.throws_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     insert into public.chapters (
       manga_id, chapter_number, title, publication_status, created_by
     ) values (
@@ -257,7 +265,7 @@ select extensions.throws_ok(
 
 select extensions.lives_ok(
   $$
-    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid);
+    select extensions.test_set_auth_user('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, 'aal2');
     select public.admin_delete_manga_safe(
       (select id from public.manga where slug = 'rpc-admin-manga'),
       'RPC Admin Manga Updated'::text
