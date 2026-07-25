@@ -1,5 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 
+import type { Database } from "@/types/database.generated";
+
 import { getPublicSupabaseEnv } from "./env";
 
 /**
@@ -10,5 +12,8 @@ export function createClient() {
   const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } =
     getPublicSupabaseEnv();
 
-  return createBrowserClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY);
+  return createBrowserClient<Database>(
+    VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY,
+  );
 }

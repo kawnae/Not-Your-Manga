@@ -12,6 +12,10 @@
     "lint": "npm run lint --workspace=fullstack",
     "format": "npm run format --workspace=fullstack",
     "typecheck": "npm run typecheck --workspace=fullstack",
-    "test": "npm run test --workspace=fullstack"
+    "test": "npm run test --workspace=fullstack",
+    "db:types": "supabase gen types typescript --local --schema public > fullstack/src/types/database.generated.ts.tmp && mv fullstack/src/types/database.generated.ts.tmp fullstack/src/types/database.generated.ts"
+  },
+  "devDependencies": {
+    "supabase": "2.109.1"
   }
 }

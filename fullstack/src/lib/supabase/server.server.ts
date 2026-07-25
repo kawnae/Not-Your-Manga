@@ -6,6 +6,8 @@ import {
   setResponseHeader,
 } from "@tanstack/react-start/server";
 
+import type { Database } from "@/types/database.generated";
+
 import {
   applyResponseHeaderMap,
   AUTH_VARY_TOKENS,
@@ -23,34 +25,38 @@ export function createClient() {
   const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } =
     getPublicSupabaseEnv();
 
-  return createServerClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, {
-    cookies: {
-      getAll() {
-        return Object.entries(getCookies()).map(([name, value]) => ({
-          name,
-          value,
-        }));
-      },
-      setAll(cookiesToSet, headers) {
-        writeCookiesToResponse(cookiesToSet, (name, value, options) => {
-          setCookie(name, value, options);
-        });
+  return createServerClient<Database>(
+    VITE_SUPABASE_URL,
+    VITE_SUPABASE_PUBLISHABLE_KEY,
+    {
+      cookies: {
+        getAll() {
+          return Object.entries(getCookies()).map(([name, value]) => ({
+            name,
+            value,
+          }));
+        },
+        setAll(cookiesToSet, headers) {
+          writeCookiesToResponse(cookiesToSet, (name, value, options) => {
+            setCookie(name, value, options);
+          });
 
-        // Forward every Supabase cache header; merge Vary instead of replacing.
-        applyResponseHeaderMap(
-          headers,
-          (name, value) => setResponseHeader(name, value),
-          (name) => getResponseHeader(name),
-        );
+          // Forward every Supabase cache header; merge Vary instead of replacing.
+          applyResponseHeaderMap(
+            headers,
+            (name, value) => setResponseHeader(name, value),
+            (name) => getResponseHeader(name),
+          );
 
-        setResponseHeader(
-          "Vary",
-          mergeVaryHeader(
-            getResponseHeader("vary") ?? getResponseHeader("Vary"),
-            AUTH_VARY_TOKENS,
-          ),
-        );
+          setResponseHeader(
+            "Vary",
+            mergeVaryHeader(
+              getResponseHeader("vary") ?? getResponseHeader("Vary"),
+              AUTH_VARY_TOKENS,
+            ),
+          );
+        },
       },
     },
-  });
+  );
 }

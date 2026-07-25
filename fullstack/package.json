@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/features/**/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts",
+    "db:types": "cd .. && npm run db:types"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -75,7 +76,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
-    "eslint": "^9.32.0",
+    "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",
     "eslint-plugin-react-hooks": "^5.2.0",
