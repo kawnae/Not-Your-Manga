@@ -33,9 +33,9 @@ select extensions.ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'manga'
-      and policyname = 'manga_select_published'
+      and policyname = 'manga_select_published_anon'
   ),
-  'published manga select policy exists'
+  'published manga anon select policy exists'
 );
 
 select extensions.ok(
@@ -43,9 +43,9 @@ select extensions.ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'manga'
-      and policyname = 'manga_write_admin'
+      and policyname = 'manga_insert_admin'
   ),
-  'admin manga write policy exists'
+  'admin manga insert policy exists'
 );
 
 select extensions.ok(
@@ -83,9 +83,9 @@ select extensions.ok(
     select 1 from pg_policies
     where schemaname = 'public'
       and tablename = 'comments'
-      and policyname = 'comments_select_visible_public'
+      and policyname = 'comments_select_visible_anon'
   ),
-  'visible comments public select policy exists'
+  'visible comments anon select policy exists'
 );
 
 select extensions.ok(
