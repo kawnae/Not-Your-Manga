@@ -98,6 +98,26 @@ function AdminSignInPage() {
       await queryClient.invalidateQueries();
       await router.invalidate();
 
+      if (result.mfa === "challenge") {
+        await navigate({
+          to: "/auth/mfa",
+          search: {
+            next:
+              postAuthDestination === "/admin" ? "/admin" : postAuthDestination,
+            mode: "challenge",
+          },
+        });
+        return;
+      }
+
+      if (result.mfa === "enroll") {
+        await navigate({
+          to: "/settings/security",
+          search: { enroll: "1" },
+        });
+        return;
+      }
+
       if (!result.user.profileComplete) {
         await navigate({
           to: "/onboarding/profile",
@@ -158,12 +178,20 @@ function AdminSignInPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="admin-password"
-                className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="admin-password"
+                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-muted-foreground transition hover:text-foreground"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -244,7 +272,7 @@ function AdminAccessDenied({
     if (pending) return;
     setPending(true);
     try {
-      await signOut();
+      await signOut({ data: { scope: "local" } });
       await onSignedOut();
     } finally {
       setPending(false);

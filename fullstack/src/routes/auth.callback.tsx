@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { exchangeAuthCode } from "@/lib/auth.functions";
+import { getPostAuthMfaDecision } from "@/lib/auth/mfa.functions";
 import { applyRouteDecision } from "@/lib/auth/guest-route";
 import {
   decideAuthCallbackDestination,
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/auth/callback")({
   validateSearch: (search: Record<string, unknown>) => ({
     code: typeof search.code === "string" ? search.code : undefined,
     next: typeof search.next === "string" ? search.next : undefined,
+    purpose: typeof search.purpose === "string" ? search.purpose : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
     // Accepted for provider cancellation detection only — never returned to users.
     error_description:
@@ -30,6 +32,7 @@ export const Route = createFileRoute("/auth/callback")({
         search: {
           redirect: next === "/library" ? undefined : next,
           error: "auth",
+          message: undefined,
         },
       });
       return;
@@ -46,15 +49,35 @@ export const Route = createFileRoute("/auth/callback")({
         search: {
           redirect: next === "/library" ? undefined : next,
           error: "auth",
+          message: undefined,
         },
       });
       return;
+    }
+
+    if (search.purpose === "recovery") {
+      applyRouteDecision({
+        action: "redirect",
+        to: "/auth/update-password",
+      });
+      return;
+    }
+
+    let mfa: "continue" | "challenge" | "enroll" = "continue";
+    try {
+      const mfaDecision = await getPostAuthMfaDecision();
+      if (mfaDecision.ok) {
+        mfa = mfaDecision.decision;
+      }
+    } catch {
+      mfa = "continue";
     }
 
     applyRouteDecision(
       decideAuthCallbackDestination({
         profileComplete: result.user.profileComplete,
         nextCandidate: next,
+        mfa,
       }),
     );
   },

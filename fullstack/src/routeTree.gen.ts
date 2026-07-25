@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
@@ -23,7 +24,10 @@ import { Route as AdminSignInRouteImport } from './routes/admin.sign-in'
 import { Route as AdminUploadsRouteImport } from './routes/admin.uploads'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthMfaRouteImport } from './routes/auth.mfa'
+import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
 import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
+import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings.security'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
 import { Route as MangaSlugChapterChapterIdRouteImport } from './routes/manga.$slug.chapter.$chapterId'
 
@@ -39,6 +43,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -96,10 +105,26 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthMfaRoute = AuthMfaRouteImport.update({
+  id: '/auth/mfa',
+  path: '/auth/mfa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
+  id: '/auth/update-password',
+  path: '/auth/update-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedOnboardingProfileRoute =
   AuthenticatedOnboardingProfileRouteImport.update({
     id: '/onboarding/profile',
     path: '/onboarding/profile',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSettingsSecurityRoute =
+  AuthenticatedSettingsSecurityRouteImport.update({
+    id: '/settings/security',
+    path: '/settings/security',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const MangaSlugIndexRoute = MangaSlugIndexRouteImport.update({
@@ -117,6 +142,7 @@ const MangaSlugChapterChapterIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
@@ -127,13 +153,17 @@ export interface FileRoutesByFullPath {
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/mfa': typeof AuthMfaRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/admin/': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
+  '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
@@ -144,8 +174,11 @@ export interface FileRoutesByTo {
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/mfa': typeof AuthMfaRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/admin': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
+  '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -154,6 +187,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
@@ -164,8 +198,11 @@ export interface FileRoutesById {
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/auth/mfa': typeof AuthMfaRoute
+  '/auth/update-password': typeof AuthUpdatePasswordRoute
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
+  '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -174,6 +211,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
     | '/library'
@@ -184,13 +222,17 @@ export interface FileRouteTypes {
     | '/admin/uploads'
     | '/admin/users'
     | '/auth/callback'
+    | '/auth/mfa'
+    | '/auth/update-password'
     | '/admin/'
     | '/onboarding/profile'
+    | '/settings/security'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
     | '/library'
@@ -201,8 +243,11 @@ export interface FileRouteTypes {
     | '/admin/uploads'
     | '/admin/users'
     | '/auth/callback'
+    | '/auth/mfa'
+    | '/auth/update-password'
     | '/admin'
     | '/onboarding/profile'
+    | '/settings/security'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
   id:
@@ -210,6 +255,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/admin'
+    | '/forgot-password'
     | '/sign-in'
     | '/sign-up'
     | '/_authenticated/library'
@@ -220,8 +266,11 @@ export interface FileRouteTypes {
     | '/admin/uploads'
     | '/admin/users'
     | '/auth/callback'
+    | '/auth/mfa'
+    | '/auth/update-password'
     | '/admin/'
     | '/_authenticated/onboarding/profile'
+    | '/_authenticated/settings/security'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesById: FileRoutesById
@@ -230,9 +279,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthMfaRoute: typeof AuthMfaRoute
+  AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
   MangaSlugIndexRoute: typeof MangaSlugIndexRoute
   MangaSlugChapterChapterIdRoute: typeof MangaSlugChapterChapterIdRoute
 }
@@ -258,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -337,11 +396,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/mfa': {
+      id: '/auth/mfa'
+      path: '/auth/mfa'
+      fullPath: '/auth/mfa'
+      preLoaderRoute: typeof AuthMfaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/update-password': {
+      id: '/auth/update-password'
+      path: '/auth/update-password'
+      fullPath: '/auth/update-password'
+      preLoaderRoute: typeof AuthUpdatePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/onboarding/profile': {
       id: '/_authenticated/onboarding/profile'
       path: '/onboarding/profile'
       fullPath: '/onboarding/profile'
       preLoaderRoute: typeof AuthenticatedOnboardingProfileRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings/security': {
+      id: '/_authenticated/settings/security'
+      path: '/settings/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AuthenticatedSettingsSecurityRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/manga/$slug/': {
@@ -364,11 +444,13 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
   AuthenticatedOnboardingProfileRoute: typeof AuthenticatedOnboardingProfileRoute
+  AuthenticatedSettingsSecurityRoute: typeof AuthenticatedSettingsSecurityRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
   AuthenticatedOnboardingProfileRoute: AuthenticatedOnboardingProfileRoute,
+  AuthenticatedSettingsSecurityRoute: AuthenticatedSettingsSecurityRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -401,9 +483,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  AuthMfaRoute: AuthMfaRoute,
+  AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
   MangaSlugIndexRoute: MangaSlugIndexRoute,
   MangaSlugChapterChapterIdRoute: MangaSlugChapterChapterIdRoute,
 }

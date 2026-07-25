@@ -5,14 +5,17 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
+import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import cover from "@/assets/covers/cover4.jpg";
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export const Route = createFileRoute("/sign-up")({
   beforeLoad: async ({ context }) => {
@@ -51,9 +54,19 @@ function SignUpPage() {
   const [pending, setPending] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
   const [usernameHint, setUsernameHint] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((value) => Math.max(0, value - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   async function onUsernameBlur() {
     if (!username.trim()) {
@@ -68,6 +81,28 @@ function SignUpPage() {
         ? "Username is available."
         : (result.reason ?? "That username is taken."),
     );
+  }
+
+  async function handleResendConfirmation() {
+    if (pending || resendCooldown > 0 || !email.trim()) return;
+    setPending(true);
+    setError(null);
+    setResendMessage(null);
+    try {
+      const result = await resendConfirmationEmail({
+        data: { email },
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setResendMessage(result.message);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -100,7 +135,10 @@ function SignUpPage() {
       }
 
       if (result.needsEmailConfirmation) {
+        setPassword("");
         setNeedsEmailConfirmation(true);
+        setResendMessage(null);
+        setResendCooldown(RESEND_COOLDOWN_SECONDS);
         return;
       }
 
@@ -148,13 +186,55 @@ function SignUpPage() {
                 <span className="text-foreground">{email}</span>. Open it to
                 finish creating your account, then sign in.
               </p>
-              <Link
-                to="/sign-in"
-                search={{ redirect: undefined, error: undefined }}
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-              >
-                Back to sign in
-              </Link>
+              {resendMessage ? (
+                <p className="mt-3 text-sm text-foreground" role="status">
+                  {resendMessage}
+                </p>
+              ) : null}
+              {error ? (
+                <p className="mt-3 text-sm text-destructive" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={pending || resendCooldown > 0}
+                  onClick={() => {
+                    void handleResendConfirmation();
+                  }}
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+                >
+                  {pending
+                    ? "Sending…"
+                    : resendCooldown > 0
+                      ? `Resend in ${resendCooldown}s`
+                      : "Resend email"}
+                </button>
+                <Link
+                  to="/sign-in"
+                  search={{
+                    redirect: undefined,
+                    error: undefined,
+                    message: undefined,
+                  }}
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+                >
+                  Back to sign in
+                </Link>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setNeedsEmailConfirmation(false);
+                    setError(null);
+                    setResendMessage(null);
+                  }}
+                  className="inline-flex h-10 items-center justify-center rounded-md px-4 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+                >
+                  Use a different email
+                </button>
+              </div>
             </div>
           ) : (
             <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
@@ -346,7 +426,11 @@ function SignUpPage() {
               Already have an account?{" "}
               <Link
                 to="/sign-in"
-                search={{ redirect: undefined, error: undefined }}
+                search={{
+                  redirect: undefined,
+                  error: undefined,
+                  message: undefined,
+                }}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
                 Sign in

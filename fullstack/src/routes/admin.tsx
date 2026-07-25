@@ -40,11 +40,33 @@ export const Route = createFileRoute("/admin")({
       // Independent server-function authorization (route guard alone is not enough).
       const bootstrap = await getAdminPortalBootstrap();
       if (!bootstrap.ok) {
-        applyRouteDecision({
-          action: "redirect",
-          to: "/admin/sign-in",
-          search: { denied: "1", error: undefined, redirect: undefined },
-        });
+        if (bootstrap.code === "MFA_ENROLLMENT_REQUIRED") {
+          applyRouteDecision({
+            action: "redirect",
+            to: "/settings/security",
+            search: { enroll: "1" },
+          });
+        } else if (bootstrap.code === "AAL_REQUIRED") {
+          applyRouteDecision({
+            action: "redirect",
+            to: "/auth/mfa",
+            search: {
+              next: "/admin",
+              mode: "challenge",
+            },
+          });
+        } else {
+          applyRouteDecision({
+            action: "redirect",
+            to: "/admin/sign-in",
+            search: {
+              denied: "1",
+              error: undefined,
+              redirect: undefined,
+              message: undefined,
+            },
+          });
+        }
       }
       return { adminAccess, adminBootstrap: bootstrap, routeAccess };
     }

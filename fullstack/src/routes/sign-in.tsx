@@ -21,6 +21,7 @@ export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>) => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
+    message: typeof search.message === "string" ? search.message : undefined,
   }),
   beforeLoad: async ({ context }) => {
     assertGuestRouteAccess(
@@ -56,7 +57,11 @@ function SignInPage() {
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { redirect: redirectParam, error: authError } = Route.useSearch();
+  const {
+    redirect: redirectParam,
+    error: authError,
+    message: searchMessage,
+  } = Route.useSearch();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,6 +84,26 @@ function SignInPage() {
       await router.invalidate();
 
       const next = safeReturnPath(redirectParam, "/");
+
+      if (result.mfa === "challenge") {
+        await navigate({
+          to: "/auth/mfa",
+          search: {
+            next: next === "/" ? undefined : next,
+            mode: "challenge",
+          },
+        });
+        return;
+      }
+
+      if (result.mfa === "enroll") {
+        await navigate({
+          to: "/settings/security",
+          search: { enroll: "1" },
+        });
+        return;
+      }
+
       if (!result.user.profileComplete) {
         await navigate({
           to: "/onboarding/profile",
@@ -156,12 +181,12 @@ function SignInPage() {
                 >
                   Password
                 </label>
-                <button
-                  type="button"
+                <Link
+                  to="/forgot-password"
                   className="text-xs text-muted-foreground transition hover:text-foreground"
                 >
                   Forgot?
-                </button>
+                </Link>
               </div>
               <div className="relative">
                 <Lock
@@ -192,6 +217,12 @@ function SignInPage() {
                 </button>
               </div>
             </div>
+
+            {searchMessage === "password-updated" && !error ? (
+              <p className="text-sm text-foreground" role="status">
+                Your password was updated. Sign in with your new password.
+              </p>
+            ) : null}
 
             {(error || authError === "auth") && (
               <p className="text-sm text-destructive" role="alert">

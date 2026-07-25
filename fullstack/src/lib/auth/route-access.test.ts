@@ -85,14 +85,18 @@ describe("route-access matrix — signed_out", () => {
     assert.deepEqual(decideOnboardingAccess({ state }), {
       action: "redirect",
       to: "/sign-in",
-      search: { redirect: undefined, error: undefined },
+      search: { redirect: undefined, error: undefined, message: undefined },
     });
     assert.deepEqual(
       decideAuthenticatedRouteAccess({ state, returnPath: "/library" }),
       {
         action: "redirect",
         to: "/sign-in",
-        search: { redirect: "/library", error: undefined },
+        search: {
+          redirect: "/library",
+          error: undefined,
+          message: undefined,
+        },
       },
     );
   });
@@ -364,6 +368,8 @@ describe("ROUTE_ACCESS_INVENTORY sync", () => {
       "authentication-callback",
       "profile-onboarding-only",
       "authenticated-user",
+      "recovery-session",
+      "mfa-transition",
       "admin-entry",
       "admin-only",
     ]);

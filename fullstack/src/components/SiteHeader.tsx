@@ -44,7 +44,11 @@ export function SiteHeader() {
           ) : (
             <Link
               to="/sign-in"
-              search={{ redirect: undefined, error: undefined }}
+              search={{
+                redirect: undefined,
+                error: undefined,
+                message: undefined,
+              }}
               className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-foreground transition hover:bg-surface"
             >
               <User className="h-4 w-4" strokeWidth={1.5} />

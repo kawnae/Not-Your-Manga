@@ -87,12 +87,6 @@ const menuItems: {
     to: "/library",
     search: { tab: undefined },
   },
-  {
-    label: "Settings",
-    icon: Settings,
-    to: "/library",
-    search: { tab: undefined },
-  },
 ];
 
 export function UserMenu({ user }: { user: AuthUser }) {
@@ -115,7 +109,7 @@ export function UserMenu({ user }: { user: AuthUser }) {
     if (pending) return;
     setPending(true);
     try {
-      await signOut();
+      await signOut({ data: { scope: "local" } });
       setOpen(false);
       queryClient.clear();
       await router.invalidate();
@@ -178,6 +172,17 @@ export function UserMenu({ user }: { user: AuthUser }) {
                 </li>
               );
             })}
+            <li>
+              <Link
+                to="/settings/security"
+                search={{ enroll: undefined }}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-md px-3 py-2 font-meta text-sm text-muted-foreground transition hover:bg-surface hover:text-foreground"
+              >
+                <Settings className="h-4 w-4" strokeWidth={1.5} />
+                <span className="truncate">Settings</span>
+              </Link>
+            </li>
           </ul>
           <div className="border-t border-border p-1">
             <button

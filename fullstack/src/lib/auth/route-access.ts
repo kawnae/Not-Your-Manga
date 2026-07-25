@@ -11,6 +11,8 @@ export type RouteAccessCategory =
   | "authentication-callback"
   | "profile-onboarding-only"
   | "authenticated-user"
+  | "recovery-session"
+  | "mfa-transition"
   | "admin-entry"
   | "admin-only";
 
@@ -66,9 +68,24 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
   { path: "/sign-in", category: "guest-only", file: "sign-in.tsx" },
   { path: "/sign-up", category: "guest-only", file: "sign-up.tsx" },
   {
+    path: "/forgot-password",
+    category: "guest-only",
+    file: "forgot-password.tsx",
+  },
+  {
     path: "/auth/callback",
     category: "authentication-callback",
     file: "auth.callback.tsx",
+  },
+  {
+    path: "/auth/update-password",
+    category: "recovery-session",
+    file: "auth.update-password.tsx",
+  },
+  {
+    path: "/auth/mfa",
+    category: "mfa-transition",
+    file: "auth.mfa.tsx",
   },
   {
     path: "/onboarding/profile",
@@ -79,6 +96,11 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
     path: "/library",
     category: "authenticated-user",
     file: "_authenticated/library.tsx",
+  },
+  {
+    path: "/settings/security",
+    category: "authenticated-user",
+    file: "_authenticated/settings.security.tsx",
   },
   {
     path: "/admin/sign-in",
@@ -110,7 +132,10 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
 export const AUTH_RETURN_BLOCKLIST = [
   "/sign-in",
   "/sign-up",
+  "/forgot-password",
   "/auth/callback",
+  "/auth/update-password",
+  "/auth/mfa",
   "/admin/sign-in",
   "/onboarding/profile",
 ] as const;
@@ -146,6 +171,7 @@ function pathnameOnly(path: string): string {
 /**
  * Safe internal return destination for post-login / post-onboarding navigation.
  * Rejects external URLs and auth/guest loop targets.
+ * Does NOT broadly allow arbitrary /auth/* destinations.
  */
 export function safeReturnPath(
   candidate: unknown,
@@ -164,6 +190,16 @@ export function safeReturnPath(
   return safe;
 }
 
+/**
+ * Purpose-specific safe destination after MFA challenge (not a generic /auth allow-list).
+ */
+export function safeMfaReturnPath(
+  candidate: unknown,
+  fallback: string = "/library",
+): string {
+  return safeReturnPath(candidate, fallback);
+}
+
 export function decideGuestRouteAccess(state: RouteAccessState): RouteDecision {
   switch (state) {
     case "signed_out":
@@ -180,6 +216,43 @@ export function decideGuestRouteAccess(state: RouteAccessState): RouteDecision {
   }
 }
 
+/**
+ * Recovery password page — authenticated recovery session verified server-side.
+ * Signed-out users go to forgot-password. Ordinary sessions are rejected by the route.
+ */
+export function decideRecoveryRouteAccess(
+  state: RouteAccessState,
+): RouteDecision {
+  switch (state) {
+    case "signed_out":
+      return { action: "redirect", to: "/forgot-password" };
+    case "incomplete_profile":
+    case "complete_user":
+    case "complete_admin":
+      return { action: "allow" };
+  }
+}
+
+/**
+ * MFA transition route — requires an authenticated AAL1 session (verified in route).
+ */
+export function decideMfaTransitionAccess(
+  state: RouteAccessState,
+): RouteDecision {
+  switch (state) {
+    case "signed_out":
+      return {
+        action: "redirect",
+        to: "/sign-in",
+        search: { redirect: undefined, error: undefined, message: undefined },
+      };
+    case "incomplete_profile":
+    case "complete_user":
+    case "complete_admin":
+      return { action: "allow" };
+  }
+}
+
 export function decideOnboardingAccess(input: {
   state: RouteAccessState;
   pendingDestination?: unknown;
@@ -192,6 +265,7 @@ export function decideOnboardingAccess(input: {
         search: {
           redirect: undefined,
           error: undefined,
+          message: undefined,
         },
       };
     case "incomplete_profile":
@@ -223,6 +297,7 @@ export function decideAuthenticatedRouteAccess(input: {
         search: {
           redirect: safeReturnPath(input.returnPath, "/library"),
           error: undefined,
+          message: undefined,
         },
       };
     case "incomplete_profile":
@@ -253,6 +328,7 @@ export function decideAdminEntryAccess(input: {
 
 /**
  * Protected /admin/* children (and /admin index). Not used for /admin/sign-in.
+ * AAL2 is enforced by requireAdmin() / bootstrap — not by this UX helper alone.
  */
 export function decideAdminRouteAccess(input: {
   state: RouteAccessState;
@@ -291,7 +367,28 @@ export function decideAdminRouteAccess(input: {
 export function decideAuthCallbackDestination(input: {
   profileComplete: boolean;
   nextCandidate: unknown;
+  mfa?: "continue" | "challenge" | "enroll";
 }): RouteDecision {
+  if (input.mfa === "challenge") {
+    const next = safeMfaReturnPath(input.nextCandidate, "/library");
+    return {
+      action: "redirect",
+      to: "/auth/mfa",
+      search: {
+        next: next === "/library" ? undefined : next,
+        mode: "challenge",
+      },
+    };
+  }
+
+  if (input.mfa === "enroll") {
+    return {
+      action: "redirect",
+      to: "/settings/security",
+      search: { enroll: "1" },
+    };
+  }
+
   const next = safeReturnPath(input.nextCandidate, "/library");
 
   if (!input.profileComplete) {
@@ -345,5 +442,5 @@ export const SERVER_OPERATION_AUTHZ_POLICY = {
   requireUser:
     "requireUser() — profile, library, and private user mutations. Ownership from session only.",
   requireAdmin:
-    "requireAdmin() — admin portal bootstrap and future privileged mutations. Roles from public.user_roles only.",
+    "requireAdmin() / requireAdminAal2() — admin portal bootstrap and privileged mutations. Roles from public.user_roles only; AAL2 required.",
 } as const;

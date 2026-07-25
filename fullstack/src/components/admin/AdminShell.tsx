@@ -111,7 +111,7 @@ function SidebarFooter({
     if (pending) return;
     setPending(true);
     try {
-      await signOut();
+      await signOut({ data: { scope: "local" } });
       queryClient.clear();
       await router.invalidate();
       await navigate({ to: "/" });
