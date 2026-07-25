@@ -95,6 +95,7 @@ Ordinary users may update only `body` / `is_spoiler` on their own **visible** co
 
 - Catalogue admin checks: `public.is_admin_aal2()` (trusted `public.user_roles` **and** JWT `aal=aal2`). Never `user_metadata` / email. Role-only helper `public.is_admin()` remains for non-AAL checks if needed.
 - Migration `20260725150000_admin_aal2_enforcement.sql` upgrades admin RLS policies, catalogue RPCs, and the comment moderation trigger to `is_admin_aal2()`.
+- Migration `20260726020000_rls_performance_advisor.sql` keeps the same authorization semantics while clearing Performance Advisor noise: wraps `auth.uid()` / `auth.jwt()` in scalar subqueries, splits admin `FOR ALL` writes into insert/update/delete, and OR-combines overlapping permissive SELECT/UPDATE policies per role.
 - Ownership: `(select auth.uid())`.
 - Future mutations must use TanStack Start + `requireUser()` / `requireAdmin()`; route guards are not enough.
 

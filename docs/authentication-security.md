@@ -64,19 +64,25 @@ Do not paste secrets into chat. Confirm in the hosted project:
 6. **Password recovery** email template uses the callback with recovery flow
 7. **Security notification** emails enabled where available
 8. **Minimum password length** ≥ 8 (app validates 8+)
-9. **Leaked-password protection** enabled if available on your plan
-10. **Secure password change** settings reviewed
-11. **TOTP MFA** enabled
-12. **MFA challenge/verify** enabled
-13. **Auth rate limits** reviewed for signup/signin/recovery/MFA
-14. **Google OAuth** authorized JavaScript origins
-15. **Google OAuth** callback URL (Supabase provider callback, not the app URL alone)
-16. **Auth audit logs** monitored after rollout
+9. **Secure password change** settings reviewed
+10. **TOTP MFA** enabled
+11. **MFA challenge/verify** enabled
+12. **Auth rate limits** reviewed for signup/signin/recovery/MFA
+13. **Google OAuth** authorized JavaScript origins
+14. **Google OAuth** callback URL (Supabase provider callback, not the app URL alone)
+15. **Auth audit logs** monitored after rollout
+
+### Paid-plan production hardening (deferred on Free)
+
+**Leaked-password protection** (Have I Been Pwned integration in Supabase Auth) is a **paid-plan** Auth feature. Do not attempt to enable it while the hosted project is on the Supabase Free plan. Enable it after upgrading, before or during production hardening — it is not required to clear the current Security Advisor function warnings.
 
 ## Remote migration steps (manual)
 
-1. Review `20260725150000_admin_aal2_enforcement.sql`
-2. Ensure MFA enrollment UI is live so admins are not locked out
-3. `npx supabase db push` (or approved CI) only after review — never auto-pushed by agents
-4. Re-run Security Advisor / Performance Advisor
-5. Spot-check admin catalogue mutations at AAL1 (deny) and AAL2 (allow)
+1. Review `20260725150000_admin_aal2_enforcement.sql` (MFA/AAL2) — push only after admins can enroll MFA
+2. Review `20260726010000_profiles_function_security.sql` (locked `search_path` + `handle_new_user` EXECUTE revocation)
+3. Review `20260726020000_rls_performance_advisor.sql` (RLS initplan + permissive-policy consolidation; auth semantics unchanged)
+4. `npx supabase db push` (or approved CI) only after review — never auto-pushed by agents
+5. Re-run Security Advisor and Performance Advisor
+6. Spot-check email signup, Google signup, and profile onboarding
+7. Spot-check admin catalogue mutations at AAL1 (deny) and AAL2 (allow) after the AAL2 migration is live
+8. Spot-check anon published reads vs draft denial, own-profile updates, and comment moderation
