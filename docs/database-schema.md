@@ -1,6 +1,8 @@
 # Database schema (Task 7)
 
-Version-controlled PostgreSQL schema for NotYourManga catalogue, media metadata, and community activity. **The public and admin UIs are not connected to these tables yet** — fixtures remain in use.
+Version-controlled PostgreSQL schema for NotYourManga catalogue, media metadata, and community activity.
+
+**Admin portal catalogue CRUD is connected** (manga, genres, chapters, dashboard metrics). Public manga/reader pages and uploads/moderation remain fixture-backed until later tasks. Admin-created rows exist in Supabase but will not appear on public pages until the public catalogue task.
 
 Migrations live in `supabase/migrations/`. Do not store email addresses or image binaries in PostgreSQL. Store R2 **object keys** only (never permanent signed URLs).
 
@@ -98,6 +100,19 @@ Ordinary users may update only `body` / `is_spoiler` on their own **visible** co
 ## Shared TypeScript / Zod
 
 Under `fullstack/src/features/{manga,chapters,comments,library,uploads}/schema.ts`. Client input schemas use `.strict()` and omit privileged IDs (`user_id`, `created_by`, moderation fields, etc.). DB constraints remain authoritative.
+
+## Admin catalogue RPCs
+
+Migration `20260725140000_admin_catalogue_rpcs.sql` adds `SECURITY INVOKER` functions (locked `search_path`, `is_admin()` check, execute granted to `authenticated` only):
+
+| Function | Purpose |
+| --- | --- |
+| `admin_create_manga_with_genres` | Atomic manga insert + genre links; `created_by = auth.uid()` |
+| `admin_update_manga_with_genres` | Atomic manga update + genre replacement |
+| `admin_delete_manga_safe` | Title-confirmed hard delete; blocked if covers/pages metadata exist |
+| `admin_delete_chapter_safe` | Hard delete; blocked if `chapter_pages` exist |
+
+App catalogue CRUD uses the SSR cookie client + `requireAdmin()` — never the secret/service-role client.
 
 ## Migration application (manual — do not auto-push)
 

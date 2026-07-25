@@ -49,22 +49,33 @@ where user_id = '00000000-0000-0000-0000-000000000000'::uuid
 
 Ordinary users have no `user_roles` row and are not administrators. Adding `role: "admin"` to Auth `user_metadata` does not grant access.
 
-## Catalogue schema (Task 7)
+## Catalogue schema (Task 7+)
 
 Ordered migrations:
 
 1. `20260725130000_create_manga_catalogue.sql` — manga, genres, chapters, covers, pages, statistics skeleton
 2. `20260725130100_create_community_tables.sql` — ratings, bookmarks, progress, comments, reports
 3. `20260725130200_catalogue_community_rls.sql` — grants, RLS, aggregate triggers
+4. `20260725140000_admin_catalogue_rpcs.sql` — atomic manga+genre RPCs and media-safe deletes
 
-Deleting manga/chapters cascades **database** metadata only. Cloudflare R2 objects are **not** deleted by SQL cascades.
+Deleting manga/chapters cascades **database** metadata only. Cloudflare R2 objects are **not** deleted by SQL cascades. Hard delete is blocked while cover/page metadata rows exist.
 
-Public/admin UIs still use fixtures — do not expect live catalogue data until later tasks.
+**Admin portal** reads/writes live catalogue data via TanStack server functions + SSR client (`requireAdmin`, RLS). **Public UI** still uses fixtures — admin-created records will not appear on public pages until a later task.
+
+## Regenerating TypeScript types
+
+After applying migrations locally:
+
+```bash
+npm run db:types
+```
+
+Writes `fullstack/src/types/database.generated.ts`. Do not edit that file by hand.
 
 ## Database tests
 
 ```bash
-npx supabase test db
+npx supabase test db --local
 ```
 
 pgTAP files: `supabase/tests/database/`. Requires local Supabase. Static migration assertions also run via `npm test` in `fullstack/`.

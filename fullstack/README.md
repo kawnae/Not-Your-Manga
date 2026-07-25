@@ -101,7 +101,8 @@ Path alias: `@/` maps to `src/` (see `tsconfig.json`).
 - **Manga content** is static mock data in `src/lib/manga-data.ts` with local images under `src/assets/`.
 - **Authentication** uses Supabase email/password + Google OAuth with SSR cookie sessions.
 - **Route access** is centralized (`route-access.ts` + `getRouteAccessContext`). `/library` and `/admin/*` use `beforeLoad` decisions; private server ops still call `requireUser()` / `requireAdmin()`.
-- **Admin portal** UI is fixture-backed until later CRUD/R2 tasks.
+- **Admin portal** catalogue (manga, genres, chapters, overview metrics) uses live Supabase CRUD. Uploads, comment moderation, and user moderation remain deferred; public pages stay fixture-backed.
+- Generated DB types: `src/types/database.generated.ts` — regenerate with `npm run db:types` from the repo root after migrations.
 - **Database** catalogue/community tables exist as migrations under `../supabase/migrations/` (see [database schema docs](../docs/database-schema.md)) but are **not wired to the UI yet**.
 
 ## Production build
@@ -130,7 +131,10 @@ Clients and auth helpers:
 | --- | --- |
 | `src/lib/supabase/client.ts` | Browser client (publishable key) |
 | `src/lib/supabase/server.server.ts` | Per-request cookie SSR client (server-only) |
-| `src/lib/supabase/admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`; username→email only) |
+| `src/lib/supabase/admin.server.ts` | Privileged server-only client (`SUPABASE_SECRET_KEY`; username→email only — **not** for catalogue CRUD) |
+| `src/features/admin/catalogue/` | Admin manga/genre server functions + repository |
+| `src/features/admin/chapters/` | Admin chapter server functions + repository |
+| `src/types/database.generated.ts` | Generated Supabase `Database` types (`npm run db:types`) |
 | `src/lib/supabase/env.ts` | Public env validation |
 | `src/lib/supabase/env.server.ts` | Server-only `APP_URL` / secret helpers |
 | `src/lib/auth.functions.ts` | Sign-in, sign-up, Google OAuth start, session, profile server functions |
