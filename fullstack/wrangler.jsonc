@@ -1,0 +1,10 @@
+{
+    "$schema": "../node_modules/wrangler/config-schema.json",
+    "name": "app",
+    "workers_dev": true,
+    "preview_urls": false,
+    "keep_vars": true,
+    "vars": {
+      "APP_URL": "https://app.notyourmanga.workers.dev"
+    }
+  }

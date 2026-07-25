@@ -47,6 +47,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
   if (command === "build") {
     plugins.push(
       nitro({
+        compatibilityDate: "2026-07-25",
         defaultPreset: "cloudflare-module",
         // Do not edge-cache identity-dependent HTML or server functions.
         // Hashed /assets/* remain cacheable by default.
