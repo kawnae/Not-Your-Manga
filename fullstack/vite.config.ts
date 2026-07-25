@@ -36,6 +36,8 @@ export default defineConfig(({ command, mode }): UserConfig => {
             "@/lib/auth/authorize.server",
             "@/lib/auth/rate-limit.server",
             "@/lib/auth/resolve-username.server",
+            "@/features/admin/catalogue/catalogue.repository.server",
+            "@/features/admin/chapters/chapter.repository.server",
           ],
         },
       },
