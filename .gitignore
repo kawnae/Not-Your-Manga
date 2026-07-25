@@ -22,6 +22,8 @@ dist/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
 
 # TypeScript
 *.tsbuildinfo

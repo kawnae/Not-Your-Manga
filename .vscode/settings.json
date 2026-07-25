@@ -1,0 +1,16 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "npm.packageManager": "npm",
+  "npm.autoDetect": "off",
+  "task.autoDetect": "off",
+  "npm.exclude": "**/{frontend,backend,node_modules}/**",
+  "files.watcherExclude": {
+    "**/frontend/**": true,
+    "**/backend/**": true
+  },
+  "search.exclude": {
+    "**/frontend": true,
+    "**/backend": true
+  }
+}
