@@ -86,4 +86,6 @@ export type CleanupAbandonedResult = {
   cancelledCovers: number;
   cancelledPages: number;
   deletedObjectsAttempted: number;
+  /** Rows that could not be removed after selection (metadata delete failures). */
+  failedCleanups: number;
 };

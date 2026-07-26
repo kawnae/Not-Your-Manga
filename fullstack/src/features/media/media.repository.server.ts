@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server.server";
 import { assertAuthRateLimit } from "@/lib/auth/rate-limit.server";
 
 import {
-  MEDIA_MAGIC_HEADER_BYTES,
   UPLOAD_INTENT_TTL_SECONDS,
   type MediaAllowedMimeType,
 } from "./media.constants.ts";
@@ -20,10 +19,26 @@ import {
   type MediaError,
 } from "./media.errors.ts";
 import {
-  probeImageHeader,
-  rejectDisallowedSignatures,
+  probeImageFromRangedObject,
   validateProbedImage,
 } from "./image-metadata.server.ts";
+import {
+  buildFinalizeChapterPageRpcArgs,
+  buildFinalizeCoverRpcArgs,
+} from "./media.finalize-args.ts";
+import {
+  ABANDONED_UPLOAD_STATUSES,
+  cleanupCutoffIso,
+  sanitizeCleanupResultForClient,
+} from "./media.cleanup.ts";
+import {
+  logMediaCleanupComplete,
+  logMediaCleanupFailure,
+} from "./media.cleanup-diagnostics.ts";
+import {
+  logMediaFinalizeFailure,
+  safeSupabaseErrorCode,
+} from "./media.finalize-diagnostics.ts";
 import {
   adminCoverPreviewUrl,
   adminPagePreviewUrl,
@@ -192,16 +207,11 @@ export async function verifyAndProbe(input: {
   if (head.size > input.claimedBytes * 1.05 + 1024) {
     throw mediaFileTooLarge();
   }
-  const header = await adapter.getRange(
-    input.stagingKey,
-    0,
-    MEDIA_MAGIC_HEADER_BYTES - 1,
-  );
-  if (!header || header.byteLength === 0) throw mediaMissingObject();
-  const disallowed = rejectDisallowedSignatures(header);
-  if (disallowed) throw disallowed;
-  const probed = probeImageHeader(header);
-  if (!probed) throw mediaValidation("Could not read image dimensions.");
+  const probed = await probeImageFromRangedObject({
+    objectSize: head.size,
+    getRange: (start, endInclusive) =>
+      adapter.getRange(input.stagingKey, start, endInclusive),
+  });
   const invalid = validateProbedImage({
     probed,
     declaredMime: input.declaredMime,
@@ -298,28 +308,40 @@ export async function finalizeCoverUpload(input: {
   try {
     await adapter.copy(row.r2_object_key, finalKey.key);
   } catch {
+    logMediaFinalizeFailure({
+      mediaKind: "cover",
+      stage: "r2_promotion",
+    });
     throw mediaPromotionFailed();
   }
 
   const activate = input.activateOnReady ?? true;
+  const finalizeArgs = buildFinalizeCoverRpcArgs({
+    coverId: row.id,
+    finalObjectKey: finalKey.key,
+    fileSizeBytes: probed.size,
+    width: probed.width,
+    height: probed.height,
+    etag: probed.etag,
+    activate,
+  });
   const { data: finalized, error: finalizeError } = await supabase.rpc(
     "admin_finalize_cover_upload",
-    {
-      p_cover_id: row.id,
-      p_final_object_key: finalKey.key,
-      p_file_size_bytes: probed.size,
-      p_width: probed.width,
-      p_height: probed.height,
-      p_etag: probed.etag ?? "",
-      p_checksum_sha256: "",
-      p_activate: activate,
-    },
+    finalizeArgs,
   );
   if (finalizeError || !finalized) {
+    logMediaFinalizeFailure({
+      mediaKind: "cover",
+      stage: "database_finalization",
+      supabaseCode: safeSupabaseErrorCode(finalizeError),
+    });
     try {
       await adapter.delete(finalKey.key);
     } catch {
-      /* best-effort */
+      logMediaFinalizeFailure({
+        mediaKind: "cover",
+        stage: "cleanup",
+      });
     }
     throw mediaFinalizationFailed();
   }
@@ -327,7 +349,10 @@ export async function finalizeCoverUpload(input: {
   try {
     await adapter.delete(row.r2_object_key);
   } catch {
-    /* staging cleanup best-effort */
+    logMediaFinalizeFailure({
+      mediaKind: "cover",
+      stage: "cleanup",
+    });
   }
 
   return { cover: toCoverView(finalized as CoverRow, true) };
@@ -453,24 +478,41 @@ export async function finalizeChapterPageUploadBatch(input: {
         failedPageIds.push(pageId);
         continue;
       }
-      await adapter.copy(row.r2_object_key, finalKey.key);
+      try {
+        await adapter.copy(row.r2_object_key, finalKey.key);
+      } catch {
+        logMediaFinalizeFailure({
+          mediaKind: "page",
+          stage: "r2_promotion",
+        });
+        failedPageIds.push(pageId);
+        continue;
+      }
+      const finalizeArgs = buildFinalizeChapterPageRpcArgs({
+        pageId: row.id,
+        finalObjectKey: finalKey.key,
+        fileSizeBytes: probed.size,
+        width: probed.width,
+        height: probed.height,
+        etag: probed.etag,
+      });
       const { data: finalized, error: finalizeError } = await supabase.rpc(
         "admin_finalize_chapter_page_upload",
-        {
-          p_page_id: row.id,
-          p_final_object_key: finalKey.key,
-          p_file_size_bytes: probed.size,
-          p_width: probed.width,
-          p_height: probed.height,
-          p_etag: probed.etag ?? "",
-          p_checksum_sha256: "",
-        },
+        finalizeArgs,
       );
       if (finalizeError || !finalized) {
+        logMediaFinalizeFailure({
+          mediaKind: "page",
+          stage: "database_finalization",
+          supabaseCode: safeSupabaseErrorCode(finalizeError),
+        });
         try {
           await adapter.delete(finalKey.key);
         } catch {
-          /* ignore */
+          logMediaFinalizeFailure({
+            mediaKind: "page",
+            stage: "cleanup",
+          });
         }
         failedPageIds.push(pageId);
         continue;
@@ -478,7 +520,10 @@ export async function finalizeChapterPageUploadBatch(input: {
       try {
         await adapter.delete(row.r2_object_key);
       } catch {
-        /* ignore */
+        logMediaFinalizeFailure({
+          mediaKind: "page",
+          stage: "cleanup",
+        });
       }
       pages.push(toPageView(finalized as PageRow, true));
     } catch {
@@ -845,46 +890,130 @@ export async function cleanupAbandonedUploads(input?: {
 }): Promise<CleanupAbandonedResult> {
   assertAuthRateLimit("media-cleanup", "admin");
   const minutes = input?.olderThanMinutes ?? 60;
-  const cutoff = new Date(Date.now() - minutes * 60_000).toISOString();
+  const cutoff = cleanupCutoffIso(minutes);
   const supabase = createClient();
   const adapter = await r2();
 
-  const { data: covers } = await supabase
+  const { data: covers, error: coversError } = await supabase
     .from("manga_covers")
-    .select("*")
-    .in("upload_status", ["pending", "uploaded", "failed"])
+    .select("id, upload_status, is_active, intent_expires_at, r2_object_key")
+    .in("upload_status", [...ABANDONED_UPLOAD_STATUSES])
+    .eq("is_active", false)
+    .not("intent_expires_at", "is", null)
     .lt("intent_expires_at", cutoff);
-  const { data: pages } = await supabase
+  if (coversError) {
+    logMediaCleanupFailure({
+      mediaKind: "cover",
+      stage: "selection",
+      supabaseCode: safeSupabaseErrorCode(coversError),
+    });
+    throw mapDbError(coversError);
+  }
+
+  const { data: pages, error: pagesError } = await supabase
     .from("chapter_pages")
-    .select("*")
-    .in("upload_status", ["pending", "uploaded", "failed"])
+    .select("id, upload_status, intent_expires_at, r2_object_key")
+    .in("upload_status", [...ABANDONED_UPLOAD_STATUSES])
+    .not("intent_expires_at", "is", null)
     .lt("intent_expires_at", cutoff);
+  if (pagesError) {
+    logMediaCleanupFailure({
+      mediaKind: "page",
+      stage: "selection",
+      supabaseCode: safeSupabaseErrorCode(pagesError),
+    });
+    throw mapDbError(pagesError);
+  }
 
+  let cancelledCovers = 0;
+  let cancelledPages = 0;
   let deletedObjectsAttempted = 0;
-  for (const row of (covers ?? []) as CoverRow[]) {
+  let failedCleanups = 0;
+
+  for (const row of (covers ?? []) as Array<
+    Pick<
+      CoverRow,
+      | "id"
+      | "upload_status"
+      | "is_active"
+      | "intent_expires_at"
+      | "r2_object_key"
+    >
+  >) {
+    // Defense-in-depth — never touch ready or active covers.
+    if (row.upload_status === "ready" || row.is_active) continue;
+
     deletedObjectsAttempted += 1;
     try {
       await adapter.delete(row.r2_object_key);
     } catch {
-      /* continue */
+      logMediaCleanupFailure({
+        mediaKind: "cover",
+        stage: "r2_delete",
+      });
     }
-    await supabase.from("manga_covers").delete().eq("id", row.id);
-  }
-  for (const row of (pages ?? []) as PageRow[]) {
-    deletedObjectsAttempted += 1;
-    try {
-      await adapter.delete(row.r2_object_key);
-    } catch {
-      /* continue */
+
+    const { error: delError, count } = await supabase
+      .from("manga_covers")
+      .delete({ count: "exact" })
+      .eq("id", row.id)
+      .in("upload_status", [...ABANDONED_UPLOAD_STATUSES])
+      .eq("is_active", false);
+    if (delError || !count) {
+      failedCleanups += 1;
+      logMediaCleanupFailure({
+        mediaKind: "cover",
+        stage: "metadata_delete",
+        supabaseCode: safeSupabaseErrorCode(delError),
+      });
+      continue;
     }
-    await supabase.from("chapter_pages").delete().eq("id", row.id);
+    cancelledCovers += 1;
   }
 
-  return {
-    cancelledCovers: (covers ?? []).length,
-    cancelledPages: (pages ?? []).length,
+  for (const row of (pages ?? []) as Array<
+    Pick<
+      PageRow,
+      "id" | "upload_status" | "intent_expires_at" | "r2_object_key"
+    >
+  >) {
+    if (row.upload_status === "ready") continue;
+
+    deletedObjectsAttempted += 1;
+    try {
+      await adapter.delete(row.r2_object_key);
+    } catch {
+      logMediaCleanupFailure({
+        mediaKind: "page",
+        stage: "r2_delete",
+      });
+    }
+
+    const { error: delError, count } = await supabase
+      .from("chapter_pages")
+      .delete({ count: "exact" })
+      .eq("id", row.id)
+      .in("upload_status", [...ABANDONED_UPLOAD_STATUSES]);
+    if (delError || !count) {
+      failedCleanups += 1;
+      logMediaCleanupFailure({
+        mediaKind: "page",
+        stage: "metadata_delete",
+        supabaseCode: safeSupabaseErrorCode(delError),
+      });
+      continue;
+    }
+    cancelledPages += 1;
+  }
+
+  const result = sanitizeCleanupResultForClient({
+    cancelledCovers,
+    cancelledPages,
     deletedObjectsAttempted,
-  };
+    failedCleanups,
+  });
+  logMediaCleanupComplete(result);
+  return result;
 }
 
 /**

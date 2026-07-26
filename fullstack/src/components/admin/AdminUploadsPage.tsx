@@ -4,6 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AlertTriangle,
   ImagePlus,
+  Trash2,
   Upload as UploadIcon,
   X,
 } from "lucide-react";
@@ -11,6 +12,15 @@ import { toast } from "sonner";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +39,7 @@ import {
   adminChapterQueryKeys,
 } from "@/features/admin/catalogue/catalogue.query-keys";
 import { listAdminManga } from "@/features/admin/catalogue/catalogue.functions";
+import { formatCleanupResultMessage } from "@/features/media/media.cleanup";
 import {
   MAX_COVER_BYTES,
   MAX_PAGE_BYTES,
@@ -36,6 +47,7 @@ import {
 } from "@/features/media/media.constants";
 import {
   cancelMediaUpload,
+  cleanupAbandonedUploads,
   createChapterPageUploadIntent,
   createCoverUploadIntent,
   finalizeChapterPageUploadBatch,
@@ -95,6 +107,8 @@ export function AdminUploadsPage() {
   const [batchPhase, setBatchPhase] = useState<UploadPhase>("idle");
   const [batchProgress, setBatchProgress] = useState(0);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleanupPending, setCleanupPending] = useState(false);
   const [abortController, setAbortController] =
     useState<AbortController | null>(null);
   const [reservedIds, setReservedIds] = useState<
@@ -174,6 +188,28 @@ export function AdminUploadsPage() {
       queryKey: adminCatalogueQueryKeys.manga(),
     });
     void queryClient.invalidateQueries({ queryKey: adminChapterQueryKeys.all });
+    void queryClient.invalidateQueries({
+      queryKey: adminCatalogueQueryKeys.overview(),
+    });
+  }
+
+  async function runAbandonedCleanup() {
+    if (cleanupPending) return;
+    setCleanupPending(true);
+    try {
+      const result = await cleanupAbandonedUploads({ data: {} });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(formatCleanupResultMessage(result.data));
+      setCleanupOpen(false);
+      invalidateMediaQueries();
+    } catch {
+      toast.error("Could not clean up abandoned uploads. Try again.");
+    } finally {
+      setCleanupPending(false);
+    }
   }
 
   function onMangaChange(value: string) {
@@ -426,7 +462,55 @@ export function AdminUploadsPage() {
       <AdminPageHeader
         title="Uploads"
         description="Upload covers and chapter pages to R2-backed media storage."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={cleanupPending}
+            onClick={() => setCleanupOpen(true)}
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+            Clean up abandoned uploads
+          </Button>
+        }
       />
+
+      <AlertDialog
+        open={cleanupOpen}
+        onOpenChange={(open) => {
+          if (cleanupPending) return;
+          setCleanupOpen(open);
+        }}
+      >
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">
+              Clean up abandoned uploads?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Only expired unfinished uploads (pending, uploaded, or failed)
+              will be removed. Ready media, active covers, and valid chapter
+              pages are never deleted. Staging objects are removed when
+              possible; matching stale metadata is cleared safely.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cleanupPending} className="min-h-11">
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11"
+              disabled={cleanupPending}
+              onClick={() => void runAbandonedCleanup()}
+            >
+              {cleanupPending ? "Cleaning…" : "Clean up abandoned uploads"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Tabs defaultValue="chapter">
         <TabsList className="h-auto flex-wrap">
