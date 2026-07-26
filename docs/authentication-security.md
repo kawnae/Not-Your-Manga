@@ -24,7 +24,9 @@ This document covers authentication flows, abuse-protection limits, Google ident
 
 **Limitation:** This is **not** production-grade distributed rate limiting on Cloudflare Workers. Isolates do not share memory, and the Map resets on recycle. Treat it as a secondary defence only.
 
-**Primary control:** Supabase Auth endpoint rate limits (dashboard). Do not claim distributed limiting is complete. Cloudflare Turnstile/CAPTCHA is deferred to a later application-security task.
+**Primary controls:** Supabase Auth endpoint rate limits (dashboard) and Cloudflare Turnstile on public auth flows (see `docs/turnstile-setup.md`). Do not claim distributed limiting is complete.
+
+When limited, responses may include a `Retry-After` header.
 
 ## Google identity behaviour (current project settings)
 

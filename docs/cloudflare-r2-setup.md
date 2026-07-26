@@ -99,12 +99,14 @@ Review then push when ready (never auto):
 2. `20260726010000_profiles_function_security.sql`
 3. `20260726020000_rls_performance_advisor.sql`
 4. `20260726030000_media_upload_rpcs.sql`
+5. `20260726040000_finalize_optional_checksum.sql`
 
 ```bash
 npx supabase db push
 npm run db:types
 ```
 
+Also see `docs/security-hardening.md`, `docs/turnstile-setup.md`, and `docs/deployment-security.md` for Task 13 browser/Worker hardening.
 ## J. Functional checks
 
 AAL1 admin upload denied → MFA → AAL2 cover upload → publish manga → public cover → replace cover → page batch → reorder → reader → library empty/real → notifications empty → no R2 secrets/object keys in browser responses.
