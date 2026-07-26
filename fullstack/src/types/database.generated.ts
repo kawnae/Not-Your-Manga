@@ -9,6 +9,36 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      account_deletion_requests: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          request_id: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          request_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       bookmarks: {
         Row: {
           created_at: string
@@ -309,6 +339,48 @@ export type Database = {
           },
         ]
       }
+      copyright_complaints: {
+        Row: {
+          authority_statement: boolean
+          complainant_name: string
+          contact_email: string
+          copyrighted_work: string
+          created_at: string
+          good_faith_statement: boolean
+          id: string
+          infringing_material: string
+          material_url: string
+          request_id: string | null
+          status: string
+        }
+        Insert: {
+          authority_statement: boolean
+          complainant_name: string
+          contact_email: string
+          copyrighted_work: string
+          created_at?: string
+          good_faith_statement: boolean
+          id?: string
+          infringing_material: string
+          material_url: string
+          request_id?: string | null
+          status?: string
+        }
+        Update: {
+          authority_statement?: boolean
+          complainant_name?: string
+          contact_email?: string
+          copyrighted_work?: string
+          created_at?: string
+          good_faith_statement?: boolean
+          id?: string
+          infringing_material?: string
+          material_url?: string
+          request_id?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       genres: {
         Row: {
           created_at: string
@@ -327,6 +399,36 @@ export type Database = {
           id?: number
           name?: string
           slug?: string
+        }
+        Relationships: []
+      }
+      legal_consent_records: {
+        Row: {
+          accepted_at: string
+          acquisition_context: string
+          document_type: string
+          document_version: string
+          id: string
+          request_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          accepted_at?: string
+          acquisition_context: string
+          document_type: string
+          document_version: string
+          id?: string
+          request_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          accepted_at?: string
+          acquisition_context?: string
+          document_type?: string
+          document_version?: string
+          id?: string
+          request_id?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -696,6 +798,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_begin_account_deletion_assist: {
+        Args: { p_request_id?: string; p_target_user_id: string }
+        Returns: string
+      }
       admin_create_manga_with_genres: {
         Args: {
           p_alternative_titles: string[]
@@ -908,6 +1014,10 @@ export type Database = {
         }
         Returns: string
       }
+      begin_own_account_deletion: {
+        Args: { p_request_id?: string }
+        Returns: string
+      }
       chapter_is_publicly_readable: {
         Args: { p_chapter_id: string }
         Returns: boolean
@@ -920,6 +1030,19 @@ export type Database = {
       is_admin_aal2: { Args: never; Returns: boolean }
       is_reserved_username: { Args: { candidate: string }; Returns: boolean }
       manga_is_published: { Args: { p_manga_id: string }; Returns: boolean }
+      mark_account_deletion_completed: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      record_own_legal_consent: {
+        Args: {
+          p_acquisition_context: string
+          p_document_type: string
+          p_document_version: string
+          p_request_id?: string
+        }
+        Returns: string
+      }
       refresh_manga_bookmark_stats: {
         Args: { p_manga_id: string }
         Returns: undefined
@@ -935,6 +1058,19 @@ export type Database = {
       refresh_manga_rating_stats: {
         Args: { p_manga_id: string }
         Returns: undefined
+      }
+      submit_copyright_complaint: {
+        Args: {
+          p_authority: boolean
+          p_complainant_name: string
+          p_contact_email: string
+          p_copyrighted_work: string
+          p_good_faith: boolean
+          p_infringing_material: string
+          p_material_url: string
+          p_request_id?: string
+        }
+        Returns: string
       }
     }
     Enums: {
