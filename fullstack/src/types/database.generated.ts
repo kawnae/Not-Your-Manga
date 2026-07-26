@@ -724,7 +724,7 @@ export type Database = {
       }
       admin_finalize_chapter_page_upload: {
         Args: {
-          p_checksum_sha256: string
+          p_checksum_sha256?: string
           p_etag: string
           p_file_size_bytes: number
           p_final_object_key: string
@@ -759,8 +759,8 @@ export type Database = {
       }
       admin_finalize_cover_upload: {
         Args: {
-          p_activate: boolean
-          p_checksum_sha256: string
+          p_activate?: boolean
+          p_checksum_sha256?: string
           p_cover_id: string
           p_etag: string
           p_file_size_bytes: number
