@@ -1,4 +1,4 @@
-import { getRequestIP } from "@tanstack/react-start/server";
+import { getRequestIP, setResponseHeader } from "@tanstack/react-start/server";
 
 type Bucket = {
   count: number;
@@ -22,8 +22,8 @@ function prune(now: number) {
  *
  * IMPORTANT — not production-grade on Cloudflare Workers / multi-instance deploys:
  * this Map is process-local and resets on isolate recycle. Keep it as a secondary
- * defence only. Rely on Supabase Auth endpoint rate limits as the primary control.
- * Do not describe this as distributed rate limiting.
+ * defence only. Rely on Supabase Auth endpoint rate limits + Turnstile as primary
+ * controls. Do not describe this as distributed rate limiting.
  */
 export function assertAuthRateLimit(scope: string, subject: string): void {
   const now = Date.now();
@@ -46,6 +46,15 @@ export function assertAuthRateLimit(scope: string, subject: string): void {
 
   existing.count += 1;
   if (existing.count > MAX_ATTEMPTS) {
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((existing.resetAt - now) / 1000),
+    );
+    try {
+      setResponseHeader("Retry-After", String(retryAfterSec));
+    } catch {
+      // Outside a request context (unit tests) — ignore.
+    }
     throw new Error("RATE_LIMITED");
   }
 }

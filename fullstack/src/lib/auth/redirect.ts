@@ -17,6 +17,15 @@ export function safeInternalPath(
     return fallback;
   }
 
+  const lowered = candidate.trim().toLowerCase();
+  if (
+    lowered.startsWith("javascript:") ||
+    lowered.startsWith("data:") ||
+    lowered.startsWith("vbscript:")
+  ) {
+    return fallback;
+  }
+
   if (!candidate.startsWith("/") || candidate.startsWith("//")) {
     return fallback;
   }
@@ -31,14 +40,18 @@ export function safeInternalPath(
       return fallback;
     }
 
-    let decodedPathname: string;
-    try {
-      decodedPathname = decodeURIComponent(resolved.pathname);
-    } catch {
-      return fallback;
+    let decodedPathname = resolved.pathname;
+    // Decode repeatedly to catch nested encoding (/%252f%252f…).
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        const next = decodeURIComponent(decodedPathname);
+        if (next === decodedPathname) break;
+        decodedPathname = next;
+      } catch {
+        return fallback;
+      }
     }
 
-    // Reject protocol-relative results after decoding (e.g. /%2f%2fevil.com).
     if (!decodedPathname.startsWith("/") || decodedPathname.startsWith("//")) {
       return fallback;
     }

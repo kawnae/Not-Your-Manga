@@ -36,6 +36,15 @@ export default defineConfig(({ command, mode }): UserConfig => {
             "@/lib/auth/authorize.server",
             "@/lib/auth/rate-limit.server",
             "@/lib/auth/resolve-username.server",
+            "@/lib/security/csp.server",
+            "@/lib/security/csrf.server",
+            "@/lib/security/create-security-middleware.server",
+            "@/lib/security/logger.server",
+            "@/lib/security/media-response.server",
+            "@/lib/security/request-context.server",
+            "@/lib/security/security-config.server",
+            "@/lib/security/security-headers.server",
+            "@/lib/security/turnstile.server",
             "@/features/admin/catalogue/catalogue.repository.server",
             "@/features/admin/chapters/chapter.repository.server",
             "@/features/media/media.repository.server",
@@ -54,6 +63,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
       nitro({
         compatibilityDate: "2026-07-25",
         defaultPreset: "cloudflare-module",
+        sourcemap: false,
         // Do not edge-cache identity-dependent HTML or server functions.
         // Hashed /assets/* remain cacheable by default.
         routeRules: {
@@ -88,6 +98,46 @@ export default defineConfig(({ command, mode }): UserConfig => {
             },
           },
           "/auth/callback": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/auth/mfa": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/auth/update-password": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/forgot-password": {
+            cache: false,
+            headers: {
+              "cache-control":
+                "private, no-cache, no-store, must-revalidate, max-age=0",
+              pragma: "no-cache",
+              expires: "0",
+              vary: "Cookie, Authorization",
+            },
+          },
+          "/settings/**": {
             cache: false,
             headers: {
               "cache-control":
@@ -157,6 +207,10 @@ export default defineConfig(({ command, mode }): UserConfig => {
   const config: UserConfig = {
     define: envDefine,
     css: { transformer: "lightningcss" },
+    build: {
+      // Do not publish browser source maps publicly.
+      sourcemap: false,
+    },
     resolve: {
       tsconfigPaths: true,
       dedupe: [
