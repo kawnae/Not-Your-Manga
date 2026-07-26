@@ -38,4 +38,17 @@ export const STAGING_PAGE_PREFIX = "staging/pages";
 export const FINAL_COVER_PREFIX = "covers";
 export const FINAL_PAGE_PREFIX = "chapters";
 
-export const MEDIA_MAGIC_HEADER_BYTES = 96;
+/**
+ * Initial ranged read for magic-byte sniffing and PNG/WebP dimensions.
+ * PNG IHDR and WebP VP8* headers fit well under this; JPEG only needs SOI here.
+ */
+export const MEDIA_IMAGE_HEADER_BYTES = 64;
+
+/** Additional JPEG metadata bytes fetched per incremental R2 range. */
+export const MEDIA_JPEG_SCAN_CHUNK_BYTES = 16 * 1024;
+
+/**
+ * Hard cap on JPEG header/metadata scanning before SOF.
+ * Covers large EXIF/ICC APP segments without downloading the full object.
+ */
+export const MEDIA_JPEG_MAX_METADATA_SCAN_BYTES = 512 * 1024;

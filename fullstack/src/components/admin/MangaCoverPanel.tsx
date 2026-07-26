@@ -306,10 +306,7 @@ export function MangaCoverPanel({
 
       {enabled ? (
         <>
-          <section
-            className="space-y-3"
-            aria-labelledby="cover-image-heading"
-          >
+          <section className="space-y-3" aria-labelledby="cover-image-heading">
             <h3
               id="cover-image-heading"
               className="font-display text-base font-medium text-foreground"
