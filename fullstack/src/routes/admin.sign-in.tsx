@@ -9,11 +9,13 @@ import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock, LogOut, Shield } from "lucide-react";
 
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import type { AdminPortalAccess } from "@/lib/admin/access.logic";
 import { signIn, signOut } from "@/lib/auth.functions";
 import { safeReturnPath } from "@/lib/auth/route-access";
 import type { AuthUser } from "@/lib/auth";
+import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 
 export const Route = createFileRoute("/admin/sign-in")({
   ssr: true,
@@ -51,9 +53,12 @@ function AdminSignInPage() {
     authError ? "Could not complete sign-in. Please try again." : null,
   );
   const [pending, setPending] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const turnstileSiteKey = getPublicTurnstileSiteKey();
   const postAuthDestination = safeReturnPath(redirectParam, "/admin");
 
   const showDenied =
@@ -83,12 +88,21 @@ function AdminSignInPage() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!identifier || !password || pending) return;
+    if (!turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
     setPending(true);
     setError(null);
 
     try {
       const result = await signIn({
-        data: { identifier, password },
+        data: {
+          identifier,
+          password,
+          turnstileToken,
+          turnstileAction: "admin_sign_in",
+        },
       });
       if (!result.ok) {
         setError(result.error);
@@ -131,6 +145,8 @@ function AdminSignInPage() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setTurnstileToken(null);
+      setTurnstileReset((value) => value + 1);
     }
   }
 
@@ -226,9 +242,16 @@ function AdminSignInPage() {
               </p>
             ) : null}
 
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              action="admin_sign_in"
+              onToken={setTurnstileToken}
+              resetSignal={turnstileReset}
+            />
+
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || !turnstileToken}
               className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
             >
               {pending ? "Signing in…" : "Sign in"}

@@ -8,7 +8,10 @@
   "vars": {
     "APP_URL": "https://app.notyourmanga.workers.dev",
     "R2_ACCOUNT_ID": "ddba740d51f8c72e75640e937e74bb72",
-    "R2_BUCKET_NAME": "not-your-manga-media"
+    "R2_BUCKET_NAME": "not-your-manga-media",
+    "CSP_MODE": "enforce",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAD-QhTUDjLMyzxjT",
+    "TURNSTILE_HOSTNAMES": "app.notyourmanga.workers.dev"
   },
   "r2_buckets": [
     {

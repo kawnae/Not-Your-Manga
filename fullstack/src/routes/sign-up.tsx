@@ -10,10 +10,12 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
+import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -56,9 +58,16 @@ function SignUpPage() {
   const [usernameHint, setUsernameHint] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [resendTurnstileToken, setResendTurnstileToken] = useState<
+    string | null
+  >(null);
+  const [resendTurnstileReset, setResendTurnstileReset] = useState(0);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const turnstileSiteKey = getPublicTurnstileSiteKey();
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -85,12 +94,20 @@ function SignUpPage() {
 
   async function handleResendConfirmation() {
     if (pending || resendCooldown > 0 || !email.trim()) return;
+    if (!resendTurnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
     setPending(true);
     setError(null);
     setResendMessage(null);
     try {
       const result = await resendConfirmationEmail({
-        data: { email },
+        data: {
+          email,
+          turnstileToken: resendTurnstileToken,
+          turnstileAction: "resend_confirmation",
+        },
       });
       if (!result.ok) {
         setError(result.error);
@@ -102,6 +119,8 @@ function SignUpPage() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setResendTurnstileToken(null);
+      setResendTurnstileReset((value) => value + 1);
     }
   }
 
@@ -115,6 +134,10 @@ function SignUpPage() {
       pending
     )
       return;
+    if (!turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
 
     setPending(true);
     setError(null);
@@ -126,6 +149,8 @@ function SignUpPage() {
           displayName,
           email,
           password,
+          turnstileToken,
+          turnstileAction: "sign_up",
         },
       });
 
@@ -149,6 +174,8 @@ function SignUpPage() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setTurnstileToken(null);
+      setTurnstileReset((value) => value + 1);
     }
   }
 
@@ -196,44 +223,54 @@ function SignUpPage() {
                   {error}
                 </p>
               ) : null}
-              <div className="mt-5 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={pending || resendCooldown > 0}
-                  onClick={() => {
-                    void handleResendConfirmation();
-                  }}
-                  className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
-                >
-                  {pending
-                    ? "Sending…"
-                    : resendCooldown > 0
-                      ? `Resend in ${resendCooldown}s`
-                      : "Resend email"}
-                </button>
-                <Link
-                  to="/sign-in"
-                  search={{
-                    redirect: undefined,
-                    error: undefined,
-                    message: undefined,
-                  }}
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                >
-                  Back to sign in
-                </Link>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setNeedsEmailConfirmation(false);
-                    setError(null);
-                    setResendMessage(null);
-                  }}
-                  className="inline-flex h-10 items-center justify-center rounded-md px-4 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
-                >
-                  Use a different email
-                </button>
+              <div className="mt-5 space-y-3">
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="resend_confirmation"
+                  onToken={setResendTurnstileToken}
+                  resetSignal={resendTurnstileReset}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={
+                      pending || resendCooldown > 0 || !resendTurnstileToken
+                    }
+                    onClick={() => {
+                      void handleResendConfirmation();
+                    }}
+                    className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+                  >
+                    {pending
+                      ? "Sending…"
+                      : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : "Resend email"}
+                  </button>
+                  <Link
+                    to="/sign-in"
+                    search={{
+                      redirect: undefined,
+                      error: undefined,
+                      message: undefined,
+                    }}
+                    className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+                  >
+                    Back to sign in
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setNeedsEmailConfirmation(false);
+                      setError(null);
+                      setResendMessage(null);
+                    }}
+                    className="inline-flex h-10 items-center justify-center rounded-md px-4 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+                  >
+                    Use a different email
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -394,9 +431,16 @@ function SignUpPage() {
                 </span>
               </label>
 
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                action="sign_up"
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+
               <button
                 type="submit"
-                disabled={pending}
+                disabled={pending || !turnstileToken}
                 className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
               >
                 {pending ? "Creating account…" : "Create account"}

@@ -3,9 +3,11 @@ import { useState } from "react";
 import { ArrowLeft, Mail } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { requestPasswordReset } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
+import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 
 export const Route = createFileRoute("/forgot-password")({
   beforeLoad: async ({ context }) => {
@@ -34,10 +36,17 @@ function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const turnstileSiteKey = getPublicTurnstileSiteKey();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim() || pending) return;
+    if (!turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
 
     setPending(true);
     setError(null);
@@ -45,7 +54,11 @@ function ForgotPasswordPage() {
 
     try {
       const result = await requestPasswordReset({
-        data: { email },
+        data: {
+          email,
+          turnstileToken,
+          turnstileAction: "forgot_password",
+        },
       });
 
       if (!result.ok) {
@@ -58,6 +71,8 @@ function ForgotPasswordPage() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setTurnstileToken(null);
+      setTurnstileReset((value) => value + 1);
     }
   }
 
@@ -141,9 +156,16 @@ function ForgotPasswordPage() {
                 </p>
               ) : null}
 
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                action="forgot_password"
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+
               <button
                 type="submit"
-                disabled={pending}
+                disabled={pending || !turnstileToken}
                 className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
               >
                 {pending ? "Sending…" : "Send reset link"}

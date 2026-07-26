@@ -10,12 +10,14 @@ import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { signIn } from "@/lib/auth.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import {
   safeReturnPath,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
+import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -54,9 +56,12 @@ function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const turnstileSiteKey = getPublicTurnstileSiteKey();
   const {
     redirect: redirectParam,
     error: authError,
@@ -66,13 +71,22 @@ function SignInPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!identifier || !password || pending) return;
+    if (!turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
 
     setPending(true);
     setError(null);
 
     try {
       const result = await signIn({
-        data: { identifier, password },
+        data: {
+          identifier,
+          password,
+          turnstileToken,
+          turnstileAction: "user_sign_in",
+        },
       });
 
       if (!result.ok) {
@@ -120,6 +134,8 @@ function SignInPage() {
       setError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
+      setTurnstileToken(null);
+      setTurnstileReset((value) => value + 1);
     }
   }
 
@@ -239,9 +255,16 @@ function SignInPage() {
               Keep me signed in
             </label>
 
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              action="user_sign_in"
+              onToken={setTurnstileToken}
+              resetSignal={turnstileReset}
+            />
+
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || !turnstileToken}
               className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
             >
               {pending ? "Signing in…" : "Sign in"}

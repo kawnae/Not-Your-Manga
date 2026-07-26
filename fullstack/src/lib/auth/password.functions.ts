@@ -17,6 +17,8 @@ import {
   GENERIC_PASSWORD_RESET_SENT,
   publicAuthError,
 } from "@/lib/auth/types";
+import { publicTurnstileError } from "@/lib/security/turnstile.errors";
+import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 import { getAppUrl } from "@/lib/supabase/env.server";
 import { createClient } from "@/lib/supabase/server.server";
 
@@ -37,6 +39,15 @@ export const resendConfirmationEmail = createServerFn({ method: "POST" })
         assertAuthRateLimit("confirm-resend", email);
       } catch {
         return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      try {
+        await verifyTurnstileToken({
+          token: data.turnstileToken,
+          action: data.turnstileAction,
+        });
+      } catch (error) {
+        return { ok: false, error: publicTurnstileError(error) };
       }
 
       const supabase = createClient();
@@ -71,6 +82,15 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
         assertAuthRateLimit("forgot-password", email);
       } catch {
         return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      try {
+        await verifyTurnstileToken({
+          token: data.turnstileToken,
+          action: data.turnstileAction,
+        });
+      } catch (error) {
+        return { ok: false, error: publicTurnstileError(error) };
       }
 
       const supabase = createClient();

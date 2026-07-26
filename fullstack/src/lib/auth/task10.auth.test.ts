@@ -25,22 +25,34 @@ import {
 describe("auth schemas", () => {
   it("normalizes emails and rejects unknown fields", () => {
     assert.equal(
-      resendConfirmationSchema.parse({ email: "  Ada@Example.COM " }).email,
+      resendConfirmationSchema.parse({
+        email: "  Ada@Example.COM ",
+        turnstileToken: "token",
+        turnstileAction: "resend_confirmation",
+      }).email,
       "ada@example.com",
     );
     assert.equal(
-      forgotPasswordSchema.parse({ email: "Reader@Example.com" }).email,
+      forgotPasswordSchema.parse({
+        email: "Reader@Example.com",
+        turnstileToken: "token",
+        turnstileAction: "forgot_password",
+      }).email,
       "reader@example.com",
     );
     assert.throws(() =>
       forgotPasswordSchema.parse({
         email: "a@b.com",
+        turnstileToken: "token",
+        turnstileAction: "forgot_password",
         userId: "nope",
       }),
     );
     assert.throws(() =>
       resendConfirmationSchema.parse({
         email: "a@b.com",
+        turnstileToken: "token",
+        turnstileAction: "resend_confirmation",
         role: "admin",
       }),
     );

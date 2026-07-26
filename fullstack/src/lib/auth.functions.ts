@@ -29,6 +29,9 @@ import {
   normalizeUsername,
   parseUsername,
 } from "@/lib/auth/username";
+import { publicTurnstileError } from "@/lib/security/turnstile.errors";
+import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
+import { turnstileTokenSchema } from "@/lib/security/turnstile.schemas";
 import { getAppUrl } from "@/lib/supabase/env.server";
 import { createClient } from "@/lib/supabase/server.server";
 
@@ -55,17 +58,25 @@ const displayNameField = z
   .max(50, "Display name must be at most 50 characters.")
   .refine(isValidDisplayName, "Display name must be 1–50 characters.");
 
-const signInSchema = z.object({
-  identifier: z.string().trim().min(1, "Username or email is required."),
-  password: z.string().min(1, "Password is required."),
-});
+const signInSchema = z
+  .object({
+    identifier: z.string().trim().min(1, "Username or email is required."),
+    password: z.string().min(1, "Password is required."),
+    turnstileToken: turnstileTokenSchema,
+    turnstileAction: z.enum(["user_sign_in", "admin_sign_in"]),
+  })
+  .strict();
 
-const signUpSchema = z.object({
-  email: z.string().email("Enter a valid email address."),
-  username: usernameField,
-  displayName: displayNameField,
-  password: z.string().min(8, "Password must be at least 8 characters."),
-});
+const signUpSchema = z
+  .object({
+    email: z.string().email("Enter a valid email address."),
+    username: usernameField,
+    displayName: displayNameField,
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    turnstileToken: turnstileTokenSchema,
+    turnstileAction: z.literal("sign_up"),
+  })
+  .strict();
 
 const profileSchema = z.object({
   username: usernameField,
@@ -183,6 +194,15 @@ export const signIn = createServerFn({ method: "POST" })
         return { ok: false, error: RATE_LIMIT_ERROR };
       }
 
+      try {
+        await verifyTurnstileToken({
+          token: data.turnstileToken,
+          action: data.turnstileAction,
+        });
+      } catch (error) {
+        return { ok: false, error: publicTurnstileError(error) };
+      }
+
       let email: string | null = null;
 
       if (looksLikeEmail(identifier)) {
@@ -244,6 +264,15 @@ export const signUp = createServerFn({ method: "POST" })
         assertAuthRateLimit("sign-up", data.email.toLowerCase());
       } catch {
         return { ok: false, error: RATE_LIMIT_ERROR };
+      }
+
+      try {
+        await verifyTurnstileToken({
+          token: data.turnstileToken,
+          action: data.turnstileAction,
+        });
+      } catch (error) {
+        return { ok: false, error: publicTurnstileError(error) };
       }
 
       const supabase = createClient();

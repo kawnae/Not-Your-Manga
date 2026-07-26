@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { turnstileFieldSchema } from "../security/turnstile.schemas.ts";
+
 /** Normalized email — never accept user ID, role, AAL, or tokens. */
 export const emailSchema = z
   .string()
@@ -34,12 +36,16 @@ export const passwordSchema = z
 export const resendConfirmationSchema = z
   .object({
     email: emailSchema,
+    turnstileToken: turnstileFieldSchema.shape.turnstileToken,
+    turnstileAction: z.literal("resend_confirmation"),
   })
   .strict();
 
 export const forgotPasswordSchema = z
   .object({
     email: emailSchema,
+    turnstileToken: turnstileFieldSchema.shape.turnstileToken,
+    turnstileAction: z.literal("forgot_password"),
   })
   .strict();
 
