@@ -12,6 +12,7 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { SiteFooter } from "../components/SiteFooter";
+import { LegalNavLinks } from "../components/legal/LegalNavLinks";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
@@ -156,6 +157,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       {!isReader && !isAdmin && <SiteFooter />}
+      {(isReader || isAdmin) && (
+        <div className="border-t border-border bg-background px-4 py-3 text-xs text-muted-foreground sm:px-6">
+          <LegalNavLinks className="mx-auto flex max-w-7xl flex-wrap gap-4 font-meta" />
+        </div>
+      )}
     </QueryClientProvider>
   );
 }

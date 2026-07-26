@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import {
   createFileRoute,
+  Link,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { SiteHeader } from "@/components/SiteHeader";
+import {
+  PRIVACY_VERSION,
+  TERMS_VERSION,
+} from "@/features/privacy/legal-versions";
+import { recordLegalConsent } from "@/features/privacy/privacy.functions";
 import { useAuth } from "@/lib/auth";
 import {
   checkUsernameAvailability,
@@ -41,6 +47,7 @@ function OnboardingProfilePage() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [availability, setAvailability] = useState<string | null>(null);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -68,10 +75,26 @@ function OnboardingProfilePage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (pending) return;
+    if (!acceptedLegal) {
+      setError("Accept the Terms of Service and Privacy Policy to continue.");
+      return;
+    }
     setPending(true);
     setError(null);
 
     try {
+      const consent = await recordLegalConsent({
+        data: {
+          acquisitionContext: "onboarding",
+          acceptedTermsVersion: TERMS_VERSION,
+          acceptedPrivacyVersion: PRIVACY_VERSION,
+        },
+      });
+      if (!consent.ok) {
+        setError(consent.error);
+        return;
+      }
+
       const result = await updateCurrentUserProfile({
         data: {
           username,
@@ -108,6 +131,7 @@ function OnboardingProfilePage() {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Choose a unique username. Your display name is what others will see.
+          OAuth sign-ups also confirm legal acceptance here.
         </p>
 
         <form className="mt-8 space-y-5" onSubmit={onSubmit}>
@@ -158,6 +182,32 @@ function OnboardingProfilePage() {
             />
           </div>
 
+          <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={acceptedLegal}
+              onChange={(e) => setAcceptedLegal(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-border"
+            />
+            <span>
+              I agree to the{" "}
+              <Link
+                to="/terms"
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                Terms
+              </Link>{" "}
+              (v{TERMS_VERSION}) and{" "}
+              <Link
+                to="/privacy"
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                Privacy Policy
+              </Link>{" "}
+              (v{PRIVACY_VERSION}).
+            </span>
+          </label>
+
           {error ? (
             <p className="text-sm text-destructive" role="alert">
               {error}
@@ -166,7 +216,7 @@ function OnboardingProfilePage() {
 
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || !acceptedLegal}
             className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
             {pending ? "Saving…" : "Continue"}

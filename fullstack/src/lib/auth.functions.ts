@@ -29,6 +29,11 @@ import {
   normalizeUsername,
   parseUsername,
 } from "@/lib/auth/username";
+import {
+  PRIVACY_VERSION,
+  TERMS_VERSION,
+} from "@/features/privacy/legal-versions";
+import { recordLegalConsentForUserId } from "@/features/privacy/consent.server";
 import { publicTurnstileError } from "@/lib/security/turnstile.errors";
 import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 import { turnstileTokenSchema } from "@/lib/security/turnstile.schemas";
@@ -73,6 +78,18 @@ const signUpSchema = z
     username: usernameField,
     displayName: displayNameField,
     password: z.string().min(8, "Password must be at least 8 characters."),
+    acceptedTerms: z.literal(true, {
+      errorMap: () => ({
+        message: "You must accept the Terms of Service to create an account.",
+      }),
+    }),
+    acceptedPrivacy: z.literal(true, {
+      errorMap: () => ({
+        message: "You must accept the Privacy Policy to create an account.",
+      }),
+    }),
+    acceptedTermsVersion: z.literal(TERMS_VERSION),
+    acceptedPrivacyVersion: z.literal(PRIVACY_VERSION),
     turnstileToken: turnstileTokenSchema,
     turnstileAction: z.literal("sign_up"),
   })
@@ -317,6 +334,25 @@ export const signUp = createServerFn({ method: "POST" })
         ? await buildAuthUser(signUpData.user)
         : null;
       const needsEmailConfirmation = !signUpData.session;
+
+      if (signUpData.user?.id) {
+        try {
+          await recordLegalConsentForUserId({
+            userId: signUpData.user.id,
+            acquisitionContext: "signup",
+            termsVersion: data.acceptedTermsVersion,
+            privacyVersion: data.acceptedPrivacyVersion,
+          });
+        } catch {
+          // Account exists; consent recording failed. Surface a generic error
+          // so the user can contact support rather than silently lacking records.
+          return {
+            ok: false,
+            error:
+              "Your account was created but legal acceptance could not be recorded. Contact support before signing in.",
+          };
+        }
+      }
 
       return {
         ok: true,

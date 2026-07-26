@@ -1,3 +1,5 @@
+import { LegalNavLinks } from "@/components/legal/LegalNavLinks";
+
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
@@ -5,17 +7,7 @@ export function SiteFooter() {
         <p className="font-meta">
           © 2026 NotYourManga · A minimalist manga reader
         </p>
-        <div className="flex gap-6 font-meta">
-          <a href="#" className="transition hover:text-foreground">
-            About
-          </a>
-          <a href="#" className="transition hover:text-foreground">
-            Terms
-          </a>
-          <a href="#" className="transition hover:text-foreground">
-            Privacy
-          </a>
-        </div>
+        <LegalNavLinks className="flex flex-wrap gap-6 font-meta" />
       </div>
     </footer>
   );

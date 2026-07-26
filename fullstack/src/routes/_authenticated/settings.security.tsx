@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { KeyRound, LogOut, Shield, Smartphone } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AccountPrivacyPanel } from "@/components/AccountPrivacyPanel";
 import { signOut } from "@/lib/auth.functions";
 import {
   beginTotpEnrollment,
@@ -676,6 +677,8 @@ function SecuritySettingsPage() {
                 </div>
               </div>
             </section>
+
+            <AccountPrivacyPanel />
           </div>
         ) : null}
       </main>

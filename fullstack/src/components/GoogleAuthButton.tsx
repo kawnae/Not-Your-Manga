@@ -7,6 +7,7 @@ type GoogleAuthButtonProps = {
   next?: string;
   onError?: (message: string) => void;
   className?: string;
+  disabled?: boolean;
 };
 
 /**
@@ -16,11 +17,12 @@ export function GoogleAuthButton({
   next = "/library",
   onError,
   className,
+  disabled = false,
 }: GoogleAuthButtonProps) {
   const [pending, setPending] = useState(false);
 
   async function handleClick() {
-    if (pending) return;
+    if (pending || disabled) return;
     setPending(true);
 
     try {
@@ -44,7 +46,7 @@ export function GoogleAuthButton({
   return (
     <button
       type="button"
-      disabled={pending}
+      disabled={pending || disabled}
       onClick={() => {
         void handleClick();
       }}

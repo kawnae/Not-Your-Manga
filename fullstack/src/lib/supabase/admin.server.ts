@@ -7,8 +7,10 @@ import { getSecretSupabaseEnv } from "./env.server";
  * Admin Supabase client using the secret key (bypasses RLS).
  * Server-only — never import into browser modules.
  *
- * Auth Task 2.1: used only by the username→email resolver.
- * Must never verify passwords, create sessions, or return Auth users to clients.
+ * Used for username→email login resolution, post-signup consent inserts when
+ * no session exists yet, and Auth user deletion during account closure.
+ * Must never verify passwords for login, create sessions for browsers, or
+ * return Auth users to clients.
  */
 export function createAdminClient() {
   const secret = getSecretSupabaseEnv();
