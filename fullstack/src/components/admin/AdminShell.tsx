@@ -124,6 +124,8 @@ function SidebarFooter({
     <div className="mt-auto space-y-3 border-t border-border p-4">
       <Link
         to="/"
+        target="_blank"
+        rel="noopener noreferrer"
         onClick={onNavigate}
         className="inline-flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition hover:bg-surface hover:text-foreground"
       >
