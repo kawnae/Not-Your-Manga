@@ -5,6 +5,7 @@ import {
   ratingUpsertInputSchema,
   ratingValueSchema,
   readingProgressUpsertInputSchema,
+  bookmarkToggleInputSchema,
 } from "./schema.ts";
 
 describe("ratingValueSchema", () => {
@@ -28,6 +29,12 @@ describe("library input schemas", () => {
       readingProgressUpsertInputSchema.parse({
         chapterId: "00000000-0000-0000-0000-000000000001",
         lastPageNumber: 1,
+        userId: "00000000-0000-0000-0000-000000000002",
+      }),
+    );
+    assert.throws(() =>
+      bookmarkToggleInputSchema.parse({
+        mangaId: "00000000-0000-0000-0000-000000000001",
         userId: "00000000-0000-0000-0000-000000000002",
       }),
     );

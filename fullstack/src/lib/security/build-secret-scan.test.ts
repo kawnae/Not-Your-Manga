@@ -45,7 +45,11 @@ describe("build output secret scan", () => {
     try {
       await stat(publicDir);
     } catch {
-      // Build may not have been run in this test invocation.
+      if (process.env.REQUIRE_BUILD_OUTPUT === "1") {
+        assert.fail(
+          ".output/public is missing — run `npm run build` before release checks",
+        );
+      }
       return;
     }
 

@@ -1,10 +1,12 @@
 # Not Your Manga
 
-**NotYourManga** — a minimalist manga reading app built with TanStack Start (fullstack).
+**NotYourManga** — a minimalist manga reading app built with TanStack Start on Cloudflare Workers.
 
 ```
 not-your-manga/
-└── fullstack/   # React + TanStack Start (UI + server in one app)
+├── fullstack/   # React + TanStack Start full-stack app
+├── supabase/    # PostgreSQL migrations and database tests
+└── docs/        # Operations, security, and release runbooks
 ```
 
 ## Quick start
@@ -16,45 +18,61 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:8080**. See [fullstack/README.md](./fullstack/README.md) for full docs.
+Open **http://localhost:8080**. See [fullstack/README.md](./fullstack/README.md) for app docs.
 
-## Workspaces
+## Architecture
 
-This repo uses [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces). Install once at the root.
-
-| Command | Runs in |
+| Layer | Technology |
 | --- | --- |
-| `npm run dev` | `fullstack` |
-| `npm run build` | `fullstack` |
-| `npm run preview` | `fullstack` |
-| `npm run lint` | `fullstack` |
-| `npm run format` | `fullstack` |
+| UI + server | TanStack Start (React 19, TypeScript, Vite 8, Nitro) |
+| Production host | Cloudflare Workers (`app` → `https://app.notyourmanga.workers.dev`) |
+| Database + auth | Supabase PostgreSQL + Supabase Auth (SSR cookies) |
+| Media | Private Cloudflare R2 bucket `not-your-manga-media` |
 
-Or from the package:
+## Common commands
 
-```bash
-cd fullstack
-npm run dev
-```
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start local development server |
+| `npm run build` | Production build to `fullstack/.output/` |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
+| `npm run test` | Application unit tests |
+| `npm run format` | Format with Prettier |
+| `npm run format:check` | Verify formatting |
+| `npm run db:test` | Local pgTAP database tests |
+| `npm run db:lint` | Supabase schema lint |
+| `npm run db:types` | Regenerate `database.generated.ts` |
+| `npm run deploy:dry-run` | Wrangler bundle validation (no deploy) |
+| `npm run preflight:production` | Production configuration validation |
+| `npm run release:check` | Ordered repository release checks |
 
-## Deployment (Vercel)
+### Production build-time `VITE_*` values
 
-Deploy the **fullstack** app with the [Vercel CLI](https://vercel.com/docs/cli) or Git integration:
+Vite inlines `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_TURNSTILE_SITE_KEY` at **build time**. Supply them through the environment used to run `npm run build` (for example `fullstack/.env.production` locally, or CI/worker build secrets in deployment). Never commit real production values.
 
-1. **Root Directory:** set to `fullstack` in the Vercel project settings.
-2. **Build command:** `npm run build` (usually fine as-is).
-3. **Install command:** run from the repo root so workspaces resolve (e.g. install at root, root directory `fullstack`).
+Server-only secrets (`SUPABASE_SECRET_KEY`, R2 keys, `TURNSTILE_SECRET_KEY`) must use Worker secrets or local `.env.local` and must never use a `VITE_` prefix.
 
-Example:
+## Deployment
 
-```bash
-cd fullstack
-vercel
-```
+Production deploys to **Cloudflare Workers** with Wrangler. See:
+
+- [Production release runbook](./docs/production-release.md)
+- [Production backup and restoration](./docs/production-backup-restore.md)
+- [Custom domain checklist](./docs/custom-domain-checklist.md)
+- [Production smoke-test checklist](./docs/production-smoke-test.md)
+
+Do not deploy until preflight, backups, migration review, and smoke tests are complete.
 
 ## Docs
 
-- [Fullstack](./fullstack/README.md) — app setup, routes, scripts
-- [Route access matrix](./docs/route-access-matrix.md) — user states, categories, redirects, server authz policy
-- [Database schema](./docs/database-schema.md) — catalogue/community tables, RLS, cascades vs R2
-- [Supabase](./supabase/README.md) — migrations and admin bootstrap
+- [Fullstack app](./fullstack/README.md)
+- [Route access matrix](./docs/route-access-matrix.md)
+- [Database schema](./docs/database-schema.md)
+- [Authentication security](./docs/authentication-security.md)
+- [Security hardening](./docs/security-hardening.md)
+- [Cloudflare R2 setup](./docs/cloudflare-r2-setup.md)
+- [Turnstile setup](./docs/turnstile-setup.md)
+- [Community moderation](./docs/community-moderation.md)
+- [Monitoring plan](./docs/production-monitoring.md)
+- [Supabase](./supabase/README.md)

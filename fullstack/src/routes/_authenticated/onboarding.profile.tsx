@@ -12,6 +12,7 @@ import {
   updateCurrentUserProfile,
 } from "@/lib/auth.functions";
 import { safeReturnPath } from "@/lib/auth/route-access";
+import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/_authenticated/onboarding/profile")({
   ssr: true,
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/onboarding/profile")({
         content:
           "Choose a username and display name to finish setting up your account.",
       },
+      { name: "robots", content: NOINDEX_ROBOTS },
     ],
   }),
   component: OnboardingProfilePage,

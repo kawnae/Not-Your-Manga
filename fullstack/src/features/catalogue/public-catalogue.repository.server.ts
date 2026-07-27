@@ -621,6 +621,26 @@ export async function listLibraryForUser(
   return items;
 }
 
+export async function isMangaBookmarked(
+  userId: string,
+  mangaId: string,
+): Promise<boolean> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("bookmarks")
+    .select("manga_id")
+    .eq("user_id", userId)
+    .eq("manga_id", mangaId)
+    .maybeSingle();
+
+  if (error) {
+    throw mapCatalogueDbError(error, "manga");
+  }
+
+  return Boolean(data);
+}
+
 export async function toggleBookmark(
   userId: string,
   mangaId: string,

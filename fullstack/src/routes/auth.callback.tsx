@@ -7,9 +7,13 @@ import {
   decideAuthCallbackDestination,
   safeReturnPath,
 } from "@/lib/auth/route-access";
+import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/auth/callback")({
   ssr: true,
+  head: () => ({
+    meta: [{ name: "robots", content: NOINDEX_ROBOTS }],
+  }),
   validateSearch: (search: Record<string, unknown>) => ({
     code: typeof search.code === "string" ? search.code : undefined,
     next: typeof search.next === "string" ? search.next : undefined,

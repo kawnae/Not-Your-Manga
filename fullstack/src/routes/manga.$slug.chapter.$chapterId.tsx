@@ -1,15 +1,11 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  Bookmark,
-  ChevronLeft,
-  ChevronRight,
-  Settings2,
-} from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Settings2 } from "lucide-react";
+import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
 import { CommentSection } from "@/components/community/CommentSection";
 import { useAuth } from "@/lib/auth";
+import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import {
   getPublishedChapter,
   listPublishedChapters,
@@ -34,11 +30,14 @@ export const Route = createFileRoute("/manga/$slug/chapter/$chapterId")({
       return {
         meta: [
           { title: "Chapter not found — NotYourManga" },
-          { name: "robots", content: "noindex" },
+          { name: "robots", content: NOINDEX_ROBOTS },
         ],
       };
     }
     const { manga, chapter } = loaderData.reader;
+    const canonical = toAbsolutePublicUrl(
+      `/manga/${params.slug}/chapter/${params.chapterId}`,
+    );
     return {
       meta: [
         {
@@ -55,13 +54,14 @@ export const Route = createFileRoute("/manga/$slug/chapter/$chapterId")({
         { property: "og:type", content: "article" },
         {
           property: "og:url",
-          content: `/manga/${params.slug}/chapter/${params.chapterId}`,
+          content: canonical,
         },
+        { name: "robots", content: NOINDEX_ROBOTS },
       ],
       links: [
         {
           rel: "canonical",
-          href: `/manga/${params.slug}/chapter/${params.chapterId}`,
+          href: canonical,
         },
       ],
     };
@@ -193,15 +193,11 @@ function ReaderPage() {
                 </select>
               </div>
             ) : null}
-            <button
-              type="button"
-              disabled
-              title="Bookmarking is coming soon."
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground opacity-60 transition hover:text-foreground"
-              aria-label="Bookmark progress"
-            >
-              <Bookmark className="h-4 w-4" strokeWidth={1.5} />
-            </button>
+            <MangaBookmarkButton
+              mangaId={manga.id}
+              mangaSlug={manga.slug}
+              variant="reader"
+            />
             <button
               type="button"
               onClick={() => setShowSettings((s) => !s)}

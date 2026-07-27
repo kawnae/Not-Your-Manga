@@ -10,11 +10,14 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/lib/security/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts src/features/media/**/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/lib/security/*.test.ts src/lib/release/*.test.ts src/lib/seo/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts src/features/media/**/*.test.ts",
     "db:types": "cd .. && npm run db:types",
     "cf:types": "wrangler types --env-interface CloudflareEnv ./worker-configuration.d.ts",
-    "r2:check": "node --experimental-strip-types ./scripts/r2-check.ts"
+    "r2:check": "node --experimental-strip-types ./scripts/r2-check.ts",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "preflight:production": "node --experimental-strip-types ./scripts/preflight-production.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

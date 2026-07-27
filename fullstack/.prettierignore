@@ -1,0 +1,7 @@
+.output
+.wrangler
+dist
+node_modules
+worker-configuration.d.ts
+src/routeTree.gen.ts
+src/types/database.generated.ts

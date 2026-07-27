@@ -2,6 +2,8 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { buildRobotsTxt } from "./lib/seo/robots.server";
+import { buildSitemapXml } from "./lib/seo/sitemap.server";
 import { safeLog } from "./lib/security/logger.server";
 import { resolveRequestId } from "./lib/security/security-headers.server";
 
@@ -75,10 +77,77 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+async function serveSeoAsset(
+  request: Request,
+  pathname: string,
+): Promise<Response | null> {
+  const requestId = resolveRequestId(request);
+  const baseHeaders = {
+    "x-request-id": requestId,
+    "x-content-type-options": "nosniff",
+  };
+
+  if (pathname === "/robots.txt") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: {
+          ...baseHeaders,
+          allow: "GET, HEAD",
+          "cache-control": "no-store",
+          "content-type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+
+    const body = buildRobotsTxt();
+    return new Response(request.method === "HEAD" ? null : body, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "cache-control": "public, max-age=3600",
+        "content-type": "text/plain; charset=utf-8",
+      },
+    });
+  }
+
+  if (pathname === "/sitemap.xml") {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: {
+          ...baseHeaders,
+          allow: "GET, HEAD",
+          "cache-control": "no-store",
+          "content-type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+
+    const body = await buildSitemapXml();
+    return new Response(request.method === "HEAD" ? null : body, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "cache-control": "public, max-age=3600",
+        "content-type": "application/xml; charset=utf-8",
+      },
+    });
+  }
+
+  return null;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const requestId = resolveRequestId(request);
     try {
+      const seoResponse = await serveSeoAsset(
+        request,
+        new URL(request.url).pathname,
+      );
+      if (seoResponse) return seoResponse;
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(request, response);

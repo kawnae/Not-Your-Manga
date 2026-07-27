@@ -14,11 +14,12 @@ import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
+import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <main id="main-content" className="max-w-md text-center">
         <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
           404
         </p>
@@ -36,7 +37,7 @@ function NotFoundComponent() {
             Go home
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -47,7 +48,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
+      <main id="main-content" className="max-w-md text-center">
         <h1 className="font-display text-xl font-semibold text-foreground">
           This page didn't load
         </h1>
@@ -71,7 +72,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
             Go home
           </a>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -103,10 +104,12 @@ export const Route = createRootRouteWithContext<{
         content: "A minimalist manga reading platform designed for daily use.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: toAbsolutePublicUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "canonical", href: toAbsolutePublicUrl("/") },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
@@ -133,6 +136,12 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-soft focus:outline-none focus:ring-2 focus:ring-accent"
+        >
+          Skip to content
+        </a>
         {children}
         <Scripts />
       </body>

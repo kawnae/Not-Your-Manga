@@ -18,6 +18,7 @@ import {
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
+import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/sign-in")({
         content: "Sign in to your NotYourManga account.",
       },
       { property: "og:type", content: "website" },
+      { name: "robots", content: NOINDEX_ROBOTS },
       { name: "twitter:card", content: "summary" },
     ],
   }),

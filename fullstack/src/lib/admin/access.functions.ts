@@ -73,7 +73,7 @@ export const getAdminPortalBootstrap = createServerFn({ method: "GET" })
         return {
           ok: true,
           notice:
-            "Trusted admin session verified at AAL2. Catalogue CRUD (manga, chapters, genres) is live against Supabase. Uploads and moderation remain deferred.",
+            "Trusted admin session verified at AAL2. Catalogue, media uploads, and community moderation are available.",
         };
       } catch (error) {
         if (isAuthzError(error)) {
