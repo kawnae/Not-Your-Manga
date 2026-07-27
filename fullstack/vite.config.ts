@@ -52,7 +52,6 @@ export default defineConfig(({ command, mode }): UserConfig => {
             "@/features/media/r2-env.server",
             "@/features/media/image-metadata.server",
             "@/features/catalogue/public-catalogue.repository.server",
-            "@/features/privacy/consent.server",
           ],
         },
       },

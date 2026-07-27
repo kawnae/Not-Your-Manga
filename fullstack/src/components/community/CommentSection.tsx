@@ -51,7 +51,6 @@ const REASON_LABELS: Record<ReportReason, string> = {
   sexual_content: "Sexual content",
   violence_or_threat: "Violence or threat",
   personal_information: "Personal information",
-  copyright: "Copyright",
   other: "Other",
 };
 

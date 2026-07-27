@@ -12,14 +12,11 @@
     "CSP_MODE": "enforce",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAD-QhTUDjLMyzxjT",
     "TURNSTILE_HOSTNAMES": "app.notyourmanga.workers.dev",
-    "PUBLIC_SUPPORT_EMAIL": "kanagawoa@outlook.com",
-    "PUBLIC_PRIVACY_EMAIL": "kanagawoa@outlook.com",
-    "PUBLIC_COPYRIGHT_EMAIL": "kanagawoa@outlook.com"
   },
   "r2_buckets": [
     {
       "binding": "MEDIA_BUCKET",
-      "bucket_name": "not-your-manga-media"
-    }
-  ]
+      "bucket_name": "not-your-manga-media",
+    },
+  ],
 }

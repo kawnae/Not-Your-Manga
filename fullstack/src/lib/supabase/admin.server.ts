@@ -7,8 +7,7 @@ import { getSecretSupabaseEnv } from "./env.server";
  * Admin Supabase client using the secret key (bypasses RLS).
  * Server-only — never import into browser modules.
  *
- * Used for username→email login resolution, post-signup consent inserts when
- * no session exists yet, and Auth user deletion during account closure.
+ * Used for username→email login resolution.
  * Must never verify passwords for login, create sessions for browsers, or
  * return Auth users to clients.
  */

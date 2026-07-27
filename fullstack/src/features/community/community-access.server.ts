@@ -3,11 +3,7 @@
  *
  * - requireCommunityAccess: must not be banned or actively suspended
  *   (comments, reports, ratings, bookmarks, reading progress writes).
- * - requireActiveUser: must not be banned. Suspended users remain "active"
- *   for privacy rights (export/deletion) and profile correction.
- *
- * Banned and suspended users may still exercise privacy export/deletion
- * (Task 14 / Task 15 intent) — do not gate privacy.functions on these helpers.
+ * - requireActiveUser: must not be banned.
  */
 
 import { forbiddenError, unauthenticatedError } from "@/lib/auth/errors";
@@ -106,7 +102,6 @@ export async function requireCommunityAccess(): Promise<CommunityAccessSummary> 
 
 /**
  * Require the account is not banned.
- * Suspended users are allowed (privacy / profile correction).
  */
 export async function requireActiveUser(): Promise<CommunityAccessSummary> {
   const summary = await getOwnCommunityAccessSummary();

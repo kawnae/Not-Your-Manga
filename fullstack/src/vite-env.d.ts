@@ -7,9 +7,6 @@ interface ImportMetaEnv {
   readonly VITE_APP_URL?: string;
   /** Public Cloudflare Turnstile site key. */
   readonly VITE_TURNSTILE_SITE_KEY?: string;
-  readonly VITE_PUBLIC_SUPPORT_EMAIL?: string;
-  readonly VITE_PUBLIC_PRIVACY_EMAIL?: string;
-  readonly VITE_PUBLIC_COPYRIGHT_EMAIL?: string;
 }
 
 interface ImportMeta {
@@ -36,12 +33,5 @@ declare namespace NodeJS {
     TURNSTILE_SECRET_KEY?: string;
     /** Server-only. Optional. Never expose to the browser. */
     SUPABASE_SECRET_KEY?: string;
-    /** Public contact emails (not secrets). */
-    PUBLIC_SUPPORT_EMAIL?: string;
-    PUBLIC_PRIVACY_EMAIL?: string;
-    PUBLIC_COPYRIGHT_EMAIL?: string;
-    VITE_PUBLIC_SUPPORT_EMAIL?: string;
-    VITE_PUBLIC_PRIVACY_EMAIL?: string;
-    VITE_PUBLIC_COPYRIGHT_EMAIL?: string;
   }
 }

@@ -16,10 +16,6 @@ import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
-import {
-  PRIVACY_VERSION,
-  TERMS_VERSION,
-} from "@/features/privacy/legal-versions";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -62,7 +58,6 @@ function SignUpPage() {
   const [usernameHint, setUsernameHint] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
-  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [resendTurnstileToken, setResendTurnstileToken] = useState<
@@ -143,10 +138,6 @@ function SignUpPage() {
       setError("Please complete the verification challenge.");
       return;
     }
-    if (!acceptedLegal) {
-      setError("Accept the Terms of Service and Privacy Policy to continue.");
-      return;
-    }
 
     setPending(true);
     setError(null);
@@ -158,10 +149,6 @@ function SignUpPage() {
           displayName,
           email,
           password,
-          acceptedTerms: true,
-          acceptedPrivacy: true,
-          acceptedTermsVersion: TERMS_VERSION,
-          acceptedPrivacyVersion: PRIVACY_VERSION,
           turnstileToken,
           turnstileAction: "sign_up",
         },
@@ -420,32 +407,6 @@ function SignUpPage() {
                 </p>
               ) : null}
 
-              <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={acceptedLegal}
-                  onChange={(e) => setAcceptedLegal(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent/25"
-                />
-                <span>
-                  I agree to the{" "}
-                  <Link
-                    to="/terms"
-                    className="text-foreground underline-offset-4 hover:underline"
-                  >
-                    Terms of Service
-                  </Link>{" "}
-                  (v{TERMS_VERSION}) and{" "}
-                  <Link
-                    to="/privacy"
-                    className="text-foreground underline-offset-4 hover:underline"
-                  >
-                    Privacy Policy
-                  </Link>{" "}
-                  (v{PRIVACY_VERSION}).
-                </span>
-              </label>
-
               <TurnstileWidget
                 siteKey={turnstileSiteKey}
                 action="sign_up"
@@ -455,7 +416,7 @@ function SignUpPage() {
 
               <button
                 type="submit"
-                disabled={pending || !turnstileToken || !acceptedLegal}
+                disabled={pending || !turnstileToken}
                 className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
               >
                 {pending ? "Creating account…" : "Create account"}
@@ -474,14 +435,7 @@ function SignUpPage() {
 
               <GoogleAuthButton
                 next="/library"
-                disabled={!acceptedLegal}
                 onError={(message) => {
-                  if (!acceptedLegal) {
-                    setError(
-                      "Accept the Terms of Service and Privacy Policy before continuing with Google.",
-                    );
-                    return;
-                  }
                   setError(message);
                 }}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"

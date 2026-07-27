@@ -75,10 +75,6 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
     category: "public",
     file: "media/pages.$pageId.ts",
   },
-  { path: "/privacy", category: "public", file: "privacy.tsx" },
-  { path: "/terms", category: "public", file: "terms.tsx" },
-  { path: "/cookies", category: "public", file: "cookies.tsx" },
-  { path: "/copyright", category: "public", file: "copyright.tsx" },
   { path: "/sign-in", category: "guest-only", file: "sign-in.tsx" },
   { path: "/sign-up", category: "guest-only", file: "sign-up.tsx" },
   {

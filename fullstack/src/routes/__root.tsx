@@ -4,15 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
-  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { SiteFooter } from "../components/SiteFooter";
-import { LegalNavLinks } from "../components/legal/LegalNavLinks";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
@@ -145,25 +142,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const { isReader, isAdmin } = useRouterState({
-    select: (s) => ({
-      isReader: s.matches.some(
-        (m) => m.routeId === "/manga/$slug/chapter/$chapterId",
-      ),
-      isAdmin: s.location.pathname.startsWith("/admin"),
-    }),
-  });
 
   return (
     <QueryClientProvider client={queryClient}>
       <Toaster />
       <Outlet />
-      {!isReader && !isAdmin && <SiteFooter />}
-      {(isReader || isAdmin) && (
-        <div className="border-t border-border bg-background px-4 py-3 text-xs text-muted-foreground sm:px-6">
-          <LegalNavLinks className="mx-auto flex max-w-7xl flex-wrap gap-4 font-meta" />
-        </div>
-      )}
     </QueryClientProvider>
   );
 }

@@ -167,12 +167,3 @@ describe("auth-ban adapter", () => {
     assert.equal(result.ok, false);
   });
 });
-
-describe("privacy rights documentation", () => {
-  it("documents that suspended/banned users keep export/deletion", () => {
-    // Privacy server functions intentionally do not call requireCommunityAccess
-    // or requireActiveUser. Suspended users may export/delete; banned users
-    // retain the same data-subject rights (Task 14 / Task 15).
-    assert.ok(true);
-  });
-});

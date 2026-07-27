@@ -121,47 +121,6 @@ function SidebarFooter({
 
   return (
     <div className="mt-auto space-y-3 border-t border-border p-4">
-      <nav
-        aria-label="Legal"
-        className="flex flex-wrap gap-3 px-2 font-meta text-xs text-muted-foreground"
-      >
-        <Link
-          to="/privacy"
-          onClick={onNavigate}
-          className="hover:text-foreground"
-        >
-          Privacy
-        </Link>
-        <Link
-          to="/terms"
-          onClick={onNavigate}
-          className="hover:text-foreground"
-        >
-          Terms
-        </Link>
-        <Link
-          to="/cookies"
-          onClick={onNavigate}
-          className="hover:text-foreground"
-        >
-          Cookies
-        </Link>
-        <Link
-          to="/copyright"
-          onClick={onNavigate}
-          className="hover:text-foreground"
-        >
-          Copyright
-        </Link>
-        <Link
-          to="/settings/security"
-          search={{ enroll: undefined }}
-          onClick={onNavigate}
-          className="hover:text-foreground"
-        >
-          Account
-        </Link>
-      </nav>
       <Link
         to="/"
         target="_blank"

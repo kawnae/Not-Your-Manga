@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 
@@ -6,10 +5,7 @@ import { getOwnCommunityAccess } from "@/features/community/comment.functions";
 import { commentQueryKeys } from "@/features/community/comment.query-keys";
 import { useAuth } from "@/lib/auth";
 
-/**
- * Soft notice for suspended community access.
- * Does not gate privacy export/deletion — those remain available in settings.
- */
+/** Soft notice for suspended or banned community access. */
 export function CommunityStatusBanner({ className }: { className?: string }) {
   const { user } = useAuth();
 
@@ -47,15 +43,7 @@ export function CommunityStatusBanner({ className }: { className?: string }) {
           <p className="font-medium">Community access revoked</p>
           <p className="text-muted-foreground">
             Your account cannot post comments, report content, or update library
-            progress. You can still export or delete your data in{" "}
-            <Link
-              to="/settings/security"
-              search={{ enroll: undefined }}
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              privacy settings
-            </Link>
-            .
+            progress.
           </p>
         </div>
       </div>
@@ -82,7 +70,7 @@ export function CommunityStatusBanner({ className }: { className?: string }) {
           {access.suspendedUntil
             ? ` until ${new Date(access.suspendedUntil).toLocaleString()}`
             : ""}
-          . Profile and privacy tools remain available.
+          .
         </p>
       </div>
     </div>

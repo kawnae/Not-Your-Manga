@@ -22,7 +22,6 @@ export const REPORT_REASONS = [
   "sexual_content",
   "violence_or_threat",
   "personal_information",
-  "copyright",
   "other",
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];

@@ -355,8 +355,7 @@ export function AdminUsersPage() {
             <DialogTitle>Moderate @{selected?.username ?? "user"}</DialogTitle>
             <DialogDescription>
               Product moderation status is the source of truth. Permanent bans
-              also sync Auth ban_duration. Privacy export/deletion remain
-              available to the user.
+              also sync Auth ban_duration.
             </DialogDescription>
           </DialogHeader>
 
