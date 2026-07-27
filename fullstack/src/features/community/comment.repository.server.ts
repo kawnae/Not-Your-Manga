@@ -10,6 +10,8 @@ import {
   commentUnexpected,
   commentValidation,
 } from "./comment.errors.ts";
+import { REPORT_DUPLICATE_MESSAGE } from "./comment.messages.ts";
+import { applyOwnOpenReports } from "./comment-reporting.ts";
 import type {
   CommentCreateInput,
   CommentEditInput,
@@ -67,7 +69,11 @@ function unwrapProfile(
   return Array.isArray(value) ? (value[0] ?? null) : value;
 }
 
-function mapComment(row: CommentRow, viewerId: string | null): PublicComment {
+function mapComment(
+  row: CommentRow,
+  viewerId: string | null,
+  hasOpenReport = false,
+): PublicComment {
   const author = unwrapProfile(row.author);
   return {
     id: row.id,
@@ -85,6 +91,7 @@ function mapComment(row: CommentRow, viewerId: string | null): PublicComment {
       displayName: author?.display_name ?? null,
     },
     isOwn: viewerId != null && row.user_id === viewerId,
+    hasOpenReport,
   };
 }
 
@@ -141,8 +148,33 @@ export async function listComments(
   const hasMore = rows.length > limit;
   const last = page[page.length - 1];
 
+  let openReportByCommentId = new Map<string, boolean>();
+  if (viewerId && page.length > 0) {
+    const commentIds = page.map((row) => row.id);
+    const { data: reportRows, error: reportError } = await communityFrom(
+      supabase,
+      "comment_reports",
+    )
+      .select("comment_id")
+      .eq("reporter_user_id", viewerId)
+      .in("comment_id", commentIds)
+      .in("status", ["open", "reviewing"]);
+
+    if (reportError) {
+      throw commentUnavailable();
+    }
+
+    const openIds =
+      (reportRows as { comment_id: string }[] | null)?.map(
+        (row) => row.comment_id,
+      ) ?? [];
+    openReportByCommentId = applyOwnOpenReports(commentIds, openIds);
+  }
+
   return {
-    items: page.map((row) => mapComment(row, viewerId)),
+    items: page.map((row) =>
+      mapComment(row, viewerId, openReportByCommentId.get(row.id) ?? false),
+    ),
     nextCursor:
       hasMore && last ? { createdAt: last.created_at, id: last.id } : null,
   };
@@ -263,11 +295,8 @@ export async function reportComment(
     .single();
 
   if (error || !data) {
-    const message = (error?.message ?? "").toUpperCase();
-    if (message.includes("DUPLICATE") || error?.code === "23505") {
-      throw commentValidation(
-        "You already have an open report for this comment.",
-      );
+    if (error?.code === "23505") {
+      throw commentValidation(REPORT_DUPLICATE_MESSAGE);
     }
     throw commentUnavailable();
   }

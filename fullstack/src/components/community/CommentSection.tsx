@@ -32,6 +32,10 @@ import {
   reportComment,
   updateOwnComment,
 } from "@/features/community/comment.functions";
+import {
+  REPORT_DUPLICATE_MESSAGE,
+  REPORT_SUCCESS_MESSAGE,
+} from "@/features/community/comment.messages";
 import { commentQueryKeys } from "@/features/community/comment.query-keys";
 import {
   REPORT_REASONS,
@@ -181,6 +185,9 @@ export function CommentSection({
   const reportMutation = useMutation({
     mutationFn: async () => {
       if (!reportTarget) throw new Error("Nothing to report.");
+      if (reportTarget.hasOpenReport) {
+        throw new Error(REPORT_DUPLICATE_MESSAGE);
+      }
       const result = await reportComment({
         data: {
           commentId: reportTarget.id,
@@ -191,12 +198,20 @@ export function CommentSection({
       if (!result.ok) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setReportTarget(null);
       setReportDetails("");
-      toast.success("Report submitted");
+      await queryClient.invalidateQueries({ queryKey: listKey });
+      toast.success(REPORT_SUCCESS_MESSAGE);
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => {
+      if (error.message === REPORT_DUPLICATE_MESSAGE) {
+        setReportTarget(null);
+        setReportDetails("");
+        void queryClient.invalidateQueries({ queryKey: listKey });
+      }
+      toast.error(error.message);
+    },
   });
 
   const communityActive = accessQuery.data?.isCommunityActive ?? true;
@@ -370,19 +385,32 @@ export function CommentSection({
                     </Button>
                   </>
                 ) : user && communityActive ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setReportTarget(comment);
-                      setReportReason("spam");
-                      setReportDetails("");
-                    }}
-                  >
-                    <Flag className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.75} />
-                    Report
-                  </Button>
+                  comment.hasOpenReport ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled
+                      aria-label="You have already reported this comment"
+                    >
+                      <Flag className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.75} />
+                      Reported
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setReportTarget(comment);
+                        setReportReason("spam");
+                        setReportDetails("");
+                      }}
+                    >
+                      <Flag className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.75} />
+                      Report
+                    </Button>
+                  )
                 ) : null}
               </div>
             </li>
@@ -391,7 +419,7 @@ export function CommentSection({
       )}
 
       <Dialog
-        open={reportTarget != null}
+        open={reportTarget != null && !reportTarget.hasOpenReport}
         onOpenChange={(next) => {
           if (!next) setReportTarget(null);
         }}

@@ -22,6 +22,8 @@ export type PublicComment = {
   status: CommentStatus;
   author: CommentAuthor;
   isOwn: boolean;
+  /** True when the authenticated viewer has an open/reviewing report. */
+  hasOpenReport: boolean;
 };
 
 export type CommentListResult = {

@@ -24,7 +24,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Toaster } from "@/components/ui/sonner";
 import { signOut } from "@/lib/auth.functions";
 import type { AuthUser } from "@/lib/auth";
 import { ADMIN_NAV, ADMIN_PAGE_TITLES } from "@/lib/admin/nav";
@@ -306,8 +305,6 @@ export function AdminShell({
           </div>
         </SheetContent>
       </Sheet>
-
-      <Toaster />
     </div>
   );
 }

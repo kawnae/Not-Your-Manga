@@ -13,6 +13,7 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { SiteFooter } from "../components/SiteFooter";
 import { LegalNavLinks } from "../components/legal/LegalNavLinks";
+import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
@@ -155,6 +156,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <Toaster />
       <Outlet />
       {!isReader && !isAdmin && <SiteFooter />}
       {(isReader || isAdmin) && (
