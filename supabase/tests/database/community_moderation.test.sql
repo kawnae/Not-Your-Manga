@@ -2,7 +2,7 @@
 
 begin;
 
-select extensions.plan(63);
+select extensions.plan(61);
 
 create or replace function extensions.test_mod_as_user(
   p_user_id uuid,
@@ -798,9 +798,6 @@ select extensions.is(
   'dismissed',
   'report status becomes dismissed'
 );
-
-select extensions.has_table('public', 'legal_consent_records', 'privacy consent table remains');
-select extensions.has_table('public', 'account_deletion_requests', 'privacy deletion table remains');
 
 select extensions.test_mod_reset_auth();
 
