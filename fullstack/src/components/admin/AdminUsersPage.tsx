@@ -9,6 +9,7 @@ import { AdminErrorState } from "@/components/admin/AdminErrorState";
 import { AdminLoadingSkeleton } from "@/components/admin/AdminLoadingSkeleton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminStatusBadge } from "@/components/admin/AdminStatusBadge";
+import { SuspensionUntilField } from "@/components/admin/SuspensionUntilField";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,6 +40,14 @@ import {
   type UserModerationStatus,
 } from "@/features/community/moderation.schemas";
 import type { AdminUserListItem } from "@/features/community/moderation.types";
+import {
+  createDefaultSuspensionState,
+  formatSuspensionListLabel,
+  formatSuspensionRelative,
+  formatSuspensionTimezoneLabel,
+  type SuspensionDurationPresetId,
+  validateSuspensionLocalDateTime,
+} from "@/features/community/suspension-datetime";
 
 const PAGE_SIZE = 20;
 
@@ -52,10 +61,10 @@ function errorMessage(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
 
-function defaultSuspendUntil() {
-  const date = new Date();
-  date.setDate(date.getDate() + 7);
-  return date.toISOString();
+function formatSuspendedUserSummary(suspendedUntil: string): string {
+  const relative = formatSuspensionRelative(suspendedUntil);
+  const label = formatSuspensionListLabel(suspendedUntil);
+  return relative ? `${label} (${relative})` : label;
 }
 
 export function AdminUsersPage() {
@@ -69,8 +78,20 @@ export function AdminUsersPage() {
   >("suspend");
   const [internalNote, setInternalNote] = useState("");
   const [reasonCode, setReasonCode] = useState("");
-  const [suspendedUntil, setSuspendedUntil] = useState(defaultSuspendUntil());
+  const [suspensionPreset, setSuspensionPreset] =
+    useState<SuspensionDurationPresetId>(createDefaultSuspensionState().preset);
+  const [suspendedUntilLocal, setSuspendedUntilLocal] = useState(
+    createDefaultSuspensionState().localValue,
+  );
   const [banConfirmation, setBanConfirmation] = useState("");
+
+  const suspensionValidation = useMemo(
+    () =>
+      action === "suspend"
+        ? validateSuspensionLocalDateTime(suspendedUntilLocal)
+        : null,
+    [action, suspendedUntilLocal],
+  );
 
   const filters = useMemo(
     () => ({
@@ -115,24 +136,43 @@ export function AdminUsersPage() {
   const moderationMutation = useMutation({
     mutationFn: async () => {
       if (!selected) throw new Error("No user selected.");
+
+      let suspendedUntil: string | null = null;
+      if (action === "suspend") {
+        const validation = validateSuspensionLocalDateTime(suspendedUntilLocal);
+        if (!validation.ok) {
+          throw new Error(validation.message);
+        }
+        suspendedUntil = validation.utcIso;
+      }
+
       const result = await adminSetUserModeration({
         data: {
           targetUserId: selected.id,
           action,
           reasonCode: reasonCode.trim() || null,
           internalNote,
-          suspendedUntil: action === "suspend" ? suspendedUntil : null,
+          suspendedUntil,
           banConfirmation: action === "ban" ? banConfirmation : null,
         },
       });
       if (!result.ok) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: async () => {
-      toast.success("User moderation updated");
+    onSuccess: async (_data, _variables, _context) => {
+      if (action === "suspend" && suspensionValidation?.ok) {
+        toast.success(
+          `${formatSuspensionListLabel(suspensionValidation.utcIso)} · ${formatSuspensionTimezoneLabel()}`,
+        );
+      } else {
+        toast.success("User moderation updated");
+      }
       setInternalNote("");
       setBanConfirmation("");
       setReasonCode("");
+      const defaults = createDefaultSuspensionState();
+      setSuspensionPreset(defaults.preset);
+      setSuspendedUntilLocal(defaults.localValue);
       await queryClient.invalidateQueries({
         queryKey: moderationQueryKeys.all,
       });
@@ -145,6 +185,12 @@ export function AdminUsersPage() {
     1,
     Math.ceil((usersQuery.data?.total ?? 0) / PAGE_SIZE),
   );
+
+  const resetSuspensionFields = () => {
+    const defaults = createDefaultSuspensionState();
+    setSuspensionPreset(defaults.preset);
+    setSuspendedUntilLocal(defaults.localValue);
+  };
 
   return (
     <div className="space-y-6">
@@ -234,9 +280,14 @@ export function AdminUsersPage() {
                       addSuffix: true,
                     })}
                     {user.suspendedUntil
-                      ? ` · suspended until ${new Date(user.suspendedUntil).toLocaleString()}`
+                      ? ` · ${formatSuspendedUserSummary(user.suspendedUntil)}`
                       : ""}
                   </p>
+                  {user.suspendedUntil ? (
+                    <p className="font-meta text-xs text-muted-foreground">
+                      {formatSuspensionTimezoneLabel()}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -256,7 +307,7 @@ export function AdminUsersPage() {
                     );
                     setInternalNote("");
                     setBanConfirmation("");
-                    setSuspendedUntil(defaultSuspendUntil());
+                    resetSuspensionFields();
                   }}
                 >
                   Moderate
@@ -314,9 +365,14 @@ export function AdminUsersPage() {
               <Label>Action</Label>
               <Select
                 value={action}
-                onValueChange={(value) =>
-                  setAction(value as "warn" | "suspend" | "ban" | "reinstate")
-                }
+                onValueChange={(value) => {
+                  const nextAction = value as
+                    "warn" | "suspend" | "ban" | "reinstate";
+                  setAction(nextAction);
+                  if (nextAction === "suspend") {
+                    resetSuspensionFields();
+                  }
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -331,14 +387,12 @@ export function AdminUsersPage() {
             </div>
 
             {action === "suspend" ? (
-              <div className="space-y-2">
-                <Label htmlFor="suspend-until">Suspended until (ISO)</Label>
-                <Input
-                  id="suspend-until"
-                  value={suspendedUntil}
-                  onChange={(event) => setSuspendedUntil(event.target.value)}
-                />
-              </div>
+              <SuspensionUntilField
+                preset={suspensionPreset}
+                localValue={suspendedUntilLocal}
+                onPresetChange={setSuspensionPreset}
+                onLocalValueChange={setSuspendedUntilLocal}
+              />
             ) : null}
 
             {action === "ban" ? (
@@ -418,7 +472,8 @@ export function AdminUsersPage() {
               disabled={
                 moderationMutation.isPending ||
                 internalNote.trim().length < 3 ||
-                (action === "ban" && banConfirmation !== "BAN")
+                (action === "ban" && banConfirmation !== "BAN") ||
+                (action === "suspend" && suspensionValidation?.ok !== true)
               }
               onClick={() => moderationMutation.mutate()}
             >
