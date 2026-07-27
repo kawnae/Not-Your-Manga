@@ -13,6 +13,7 @@ import {
   moderationUnexpected,
   moderationValidation,
 } from "./moderation.errors.ts";
+import { SUSPENSION_ERROR } from "./suspension-datetime.ts";
 import type {
   AdminModerateCommentInput,
   AdminResolveReportInput,
@@ -59,7 +60,7 @@ function mapRpcError(error: { message: string } | null): never {
     );
   }
   if (text.includes("invalid_suspension_window")) {
-    throw moderationValidation("Suspension end time must be in the future.");
+    throw moderationValidation(SUSPENSION_ERROR.past);
   }
   if (text.includes("invalid_action")) {
     throw moderationValidation("Invalid moderation action.");

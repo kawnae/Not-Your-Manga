@@ -5,6 +5,7 @@ import {
   REPORT_REASONS,
   REPORT_STATUSES,
 } from "./comment.schemas.ts";
+import { MAX_SUSPENSION_MS, SUSPENSION_ERROR } from "./suspension-datetime.ts";
 
 export const USER_MODERATION_STATUSES = [
   "active",
@@ -150,13 +151,35 @@ export const adminSetUserModerationInputSchema = z
       if (!value.suspendedUntil) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Suspension end time is required.",
+          message: SUSPENSION_ERROR.missing,
           path: ["suspendedUntil"],
         });
-      } else if (new Date(value.suspendedUntil).getTime() <= Date.now()) {
+        return;
+      }
+
+      const untilMs = new Date(value.suspendedUntil).getTime();
+      if (Number.isNaN(untilMs)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Suspension end time must be in the future.",
+          message: SUSPENSION_ERROR.invalid,
+          path: ["suspendedUntil"],
+        });
+        return;
+      }
+
+      if (untilMs <= Date.now()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: SUSPENSION_ERROR.past,
+          path: ["suspendedUntil"],
+        });
+        return;
+      }
+
+      if (untilMs - Date.now() > MAX_SUSPENSION_MS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: SUSPENSION_ERROR.tooLong,
           path: ["suspendedUntil"],
         });
       }

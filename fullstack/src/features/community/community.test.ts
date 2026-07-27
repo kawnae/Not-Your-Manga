@@ -76,6 +76,16 @@ describe("moderation schemas", () => {
     );
   });
 
+  it("requires a suspension expiry for suspend actions", () => {
+    assert.throws(() =>
+      adminSetUserModerationInputSchema.parse({
+        targetUserId: "00000000-0000-0000-0000-000000000001",
+        action: "suspend",
+        internalNote: "temp mute",
+      }),
+    );
+  });
+
   it("requires internal notes for comment moderation", () => {
     assert.throws(() =>
       adminModerateCommentInputSchema.parse({
