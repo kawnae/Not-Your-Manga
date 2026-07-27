@@ -7,6 +7,8 @@ import {
   type AdminPrincipal,
   type VerifiedUser,
 } from "@/lib/auth/authorize.server";
+import { requireCommunityAccess } from "@/features/community/community-access.server";
+import type { CommunityAccessSummary } from "@/features/community/comment.types";
 
 /**
  * Optional authentication for server functions.
@@ -34,6 +36,25 @@ export const requireAuthMiddleware = createMiddleware({
   return next({
     context: {
       authUser: { id: user.id } satisfies Pick<VerifiedUser, "id">,
+    },
+  });
+});
+
+/**
+ * Required authentication + community write access (not banned/suspended).
+ * Prefer calling requireCommunityAccess inside handlers when you need
+ * finer-grained error mapping; this middleware is for simple write gates.
+ */
+export const requireCommunityMiddleware = createMiddleware({
+  type: "function",
+}).server(async ({ next }) => {
+  const user = await requireUser();
+  const communityAccess: CommunityAccessSummary =
+    await requireCommunityAccess();
+  return next({
+    context: {
+      authUser: { id: user.id } satisfies Pick<VerifiedUser, "id">,
+      communityAccess,
     },
   });
 });

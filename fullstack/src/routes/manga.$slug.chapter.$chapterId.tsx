@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Settings2,
 } from "lucide-react";
+import { CommentSection } from "@/components/community/CommentSection";
 import { useAuth } from "@/lib/auth";
 import {
   getPublishedChapter,
@@ -361,6 +362,14 @@ function ReaderPage() {
           )}
         </div>
       </nav>
+
+      <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
+        <CommentSection
+          chapterId={chapter.id}
+          collapsible
+          title="Chapter comments"
+        />
+      </div>
     </div>
   );
 }

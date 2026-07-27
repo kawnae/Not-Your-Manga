@@ -206,6 +206,7 @@ export type Database = {
           id: string
           reason: string
           reporter_user_id: string
+          resolution_code: string | null
           resolution_note: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -219,6 +220,7 @@ export type Database = {
           id?: string
           reason: string
           reporter_user_id: string
+          resolution_code?: string | null
           resolution_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -232,6 +234,7 @@ export type Database = {
           id?: string
           reason?: string
           reporter_user_id?: string
+          resolution_code?: string | null
           resolution_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -267,6 +270,7 @@ export type Database = {
           body: string
           chapter_id: string | null
           created_at: string
+          deleted_at: string | null
           edited_at: string | null
           id: string
           is_spoiler: boolean
@@ -282,6 +286,7 @@ export type Database = {
           body: string
           chapter_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_spoiler?: boolean
@@ -297,6 +302,7 @@ export type Database = {
           body?: string
           chapter_id?: string | null
           created_at?: string
+          deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_spoiler?: boolean
@@ -640,6 +646,80 @@ export type Database = {
           },
         ]
       }
+      moderation_actions: {
+        Row: {
+          action_type: string
+          actor_user_id: string
+          created_at: string
+          id: string
+          internal_note: string | null
+          previous_state: Json
+          reason_code: string | null
+          request_id: string | null
+          resulting_state: Json
+          target_comment_id: string | null
+          target_report_id: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          actor_user_id: string
+          created_at?: string
+          id?: string
+          internal_note?: string | null
+          previous_state?: Json
+          reason_code?: string | null
+          request_id?: string | null
+          resulting_state?: Json
+          target_comment_id?: string | null
+          target_report_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          actor_user_id?: string
+          created_at?: string
+          id?: string
+          internal_note?: string | null
+          previous_state?: Json
+          reason_code?: string | null
+          request_id?: string | null
+          resulting_state?: Json
+          target_comment_id?: string | null
+          target_report_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moderation_actions_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moderation_actions_target_comment_id_fkey"
+            columns: ["target_comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moderation_actions_target_report_id_fkey"
+            columns: ["target_report_id"]
+            isOneToOne: false
+            referencedRelation: "comment_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moderation_actions_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -743,6 +823,54 @@ export type Database = {
             foreignKeyName: "reading_progress_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_moderation_status: {
+        Row: {
+          created_at: string
+          internal_note: string | null
+          reason_code: string | null
+          status: string
+          suspended_until: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          internal_note?: string | null
+          reason_code?: string | null
+          status?: string
+          suspended_until?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          internal_note?: string | null
+          reason_code?: string | null
+          status?: string
+          suspended_until?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_moderation_status_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_moderation_status_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -903,6 +1031,37 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: undefined
       }
+      admin_moderate_comment: {
+        Args: {
+          p_action: string
+          p_comment_id: string
+          p_internal_note: string
+          p_reason_code: string
+          p_request_id?: string
+        }
+        Returns: {
+          body: string
+          chapter_id: string | null
+          created_at: string
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          is_spoiler: boolean
+          manga_id: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "comments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_reorder_chapter_pages: {
         Args: { p_chapter_id: string; p_ordered_page_ids: string[] }
         Returns: {
@@ -995,6 +1154,62 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_resolve_comment_report: {
+        Args: {
+          p_action: string
+          p_comment_action?: string
+          p_internal_note: string
+          p_report_id: string
+          p_request_id?: string
+          p_resolution_code: string
+        }
+        Returns: {
+          comment_id: string
+          created_at: string
+          details: string | null
+          id: string
+          reason: string
+          reporter_user_id: string
+          resolution_code: string | null
+          resolution_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "comment_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_set_user_moderation: {
+        Args: {
+          p_action: string
+          p_internal_note: string
+          p_reason_code: string
+          p_request_id?: string
+          p_suspended_until?: string
+          p_target_user_id: string
+        }
+        Returns: {
+          created_at: string
+          internal_note: string | null
+          reason_code: string | null
+          status: string
+          suspended_until: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_moderation_status"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_update_manga_with_genres: {
         Args: {
           p_alternative_titles: string[]
@@ -1025,6 +1240,14 @@ export type Database = {
       comment_parent_manga_id: {
         Args: { p_chapter_id: string; p_manga_id: string }
         Returns: string
+      }
+      get_own_community_access: {
+        Args: never
+        Returns: {
+          restricted: boolean
+          status: string
+          suspended_until: string
+        }[]
       }
       is_admin: { Args: never; Returns: boolean }
       is_admin_aal2: { Args: never; Returns: boolean }

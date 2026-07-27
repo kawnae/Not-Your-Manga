@@ -57,7 +57,18 @@ Do not invent a CSP nonce that is not attached to scripts.
 
 ## Turnstile
 
-See `docs/turnstile-setup.md`. Protects sign-in, admin sign-in, sign-up, forgot-password, and confirmation resend. Not required for MFA verify, recovery password update, logout, or admin catalogue/media.
+See `docs/turnstile-setup.md`. Protects sign-in, admin sign-in, sign-up, forgot-password, and confirmation resend. Not required for MFA verify, recovery password update, logout, admin catalogue/media, or ordinary authenticated comment/report actions.
+
+## Community moderation (Task 15)
+
+- Public comments are plain text only; XSS payloads stay inert strings.
+- Hidden/removed comments are never returned on public list endpoints.
+- Moderation mutations require `requireAdminAal2()` and append-only `moderation_actions`.
+- Suspensions/bans are enforced in RLS helpers and `requireCommunityAccess()` — not via `user_metadata`.
+- Auth `ban_duration` is secondary; product source of truth is `user_moderation_status`.
+- Safe logger records moderation action types only (no bodies, notes, or reporter identities).
+
+See `docs/community-moderation.md` and `docs/moderation-runbook.md`.
 
 ## Rate limiting
 

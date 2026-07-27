@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { CommunityStatusBanner } from "@/components/community/CommunityStatusBanner";
 import { ContactMailto } from "@/components/legal/LegalPageShell";
 import {
   deleteOwnAccount,
@@ -108,6 +109,7 @@ export function AccountPrivacyPanel() {
 
   return (
     <section className="mt-10 space-y-8 rounded-xl border border-border bg-surface p-5 sm:p-6">
+      <CommunityStatusBanner />
       <div>
         <h2 className="font-display text-xl font-semibold text-foreground">
           Privacy and your data

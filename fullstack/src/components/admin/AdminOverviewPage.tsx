@@ -26,6 +26,8 @@ import type {
   AdminMangaListItem,
   AdminOverviewMetrics,
 } from "@/features/admin/catalogue/catalogue.types";
+import { getOpenReportCount } from "@/features/community/moderation.functions";
+import { moderationQueryKeys } from "@/features/community/comment.query-keys";
 import { getMediaOverviewMetrics } from "@/features/media/media.functions";
 import { mediaQueryKeys } from "@/features/media/media.query-keys";
 import type {
@@ -74,8 +76,21 @@ export function AdminOverviewPage() {
     },
   });
 
-  const loading = overviewQuery.isPending || mediaQuery.isPending;
-  const error = overviewQuery.error ?? mediaQuery.error;
+  const openReportsQuery = useQuery({
+    queryKey: moderationQueryKeys.openReportCount(),
+    queryFn: async () => {
+      const result = await getOpenReportCount();
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data.count;
+    },
+  });
+
+  const loading =
+    overviewQuery.isPending ||
+    mediaQuery.isPending ||
+    openReportsQuery.isPending;
+  const error =
+    overviewQuery.error ?? mediaQuery.error ?? openReportsQuery.error;
 
   return (
     <div className="space-y-8">
@@ -104,10 +119,15 @@ export function AdminOverviewPage() {
           onRetry={() => {
             void overviewQuery.refetch();
             void mediaQuery.refetch();
+            void openReportsQuery.refetch();
           }}
         />
       ) : overviewQuery.data && mediaQuery.data ? (
-        <OverviewContent metrics={overviewQuery.data} media={mediaQuery.data} />
+        <OverviewContent
+          metrics={overviewQuery.data}
+          media={mediaQuery.data}
+          openReportCount={openReportsQuery.data ?? 0}
+        />
       ) : (
         <AdminLoadingSkeleton rows={4} />
       )}
@@ -118,9 +138,11 @@ export function AdminOverviewPage() {
 function OverviewContent({
   metrics,
   media,
+  openReportCount,
 }: {
   metrics: AdminOverviewMetrics;
   media: MediaOverviewMetrics;
+  openReportCount: number;
 }) {
   return (
     <>
@@ -280,7 +302,11 @@ function OverviewContent({
           </div>
           <DeferredSectionBody
             icon={MessageSquare}
-            message="Comment moderation is not available yet."
+            message={
+              openReportCount > 0
+                ? `${openReportCount.toLocaleString()} open report${openReportCount === 1 ? "" : "s"} waiting in the comments queue.`
+                : "No open comment reports right now. Open comments to browse recent activity."
+            }
           />
         </section>
 

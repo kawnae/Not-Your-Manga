@@ -10,6 +10,8 @@ import {
   bookmarkToggleInputSchema,
   readingProgressUpsertInputSchema,
 } from "@/features/library/schema";
+import { requireCommunityAccess } from "@/features/community/community-access.server";
+import { isCommentError } from "@/features/community/comment.errors";
 
 import {
   catalogueFail,
@@ -40,6 +42,9 @@ import * as repository from "./public-catalogue.repository.server";
 function mapHandlerError(error: unknown): CatalogueResult<never> {
   if (isCatalogueError(error)) {
     return catalogueFail(error);
+  }
+  if (isCommentError(error)) {
+    return catalogueFail(catalogueForbidden(error.message));
   }
   if (isAuthzError(error)) {
     if (error.code === "UNAUTHENTICATED") {
@@ -130,9 +135,10 @@ export const toggleLibraryBookmark = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<CatalogueResult<{ bookmarked: boolean }>> =>
-      runPublicCatalogue(() =>
-        repository.toggleBookmark(context.authUser.id, data.mangaId),
-      ),
+      runPublicCatalogue(async () => {
+        await requireCommunityAccess();
+        return repository.toggleBookmark(context.authUser.id, data.mangaId);
+      }),
   );
 
 export const upsertReadingProgress = createServerFn({ method: "POST" })
@@ -149,7 +155,8 @@ export const upsertReadingProgress = createServerFn({ method: "POST" })
         completed: boolean;
       }>
     > =>
-      runPublicCatalogue(() =>
-        repository.upsertReadingProgress(context.authUser.id, data),
-      ),
+      runPublicCatalogue(async () => {
+        await requireCommunityAccess();
+        return repository.upsertReadingProgress(context.authUser.id, data);
+      }),
   );

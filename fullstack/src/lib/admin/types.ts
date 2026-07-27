@@ -13,9 +13,13 @@ export type UploadPhase =
   | "failed";
 
 export type CommentModerationStatus =
-  "reported" | "visible" | "hidden" | "removed";
+  | "visible"
+  | "hidden"
+  | "deleted_by_user"
+  | "removed_by_moderator"
+  | "reported";
 
-export type AccountStatus = "active" | "suspended" | "comment_restricted";
+export type AccountStatus = "active" | "suspended" | "banned";
 
 export type AdminManga = {
   id: string;

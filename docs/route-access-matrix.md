@@ -83,8 +83,11 @@ Root `beforeLoad` loads `getRouteAccessContext()` once per navigation and shares
 | Public | none | Published catalogue reads, `/media/covers/$id`, `/media/pages/$id` for ready published assets |
 | Optional user | `optionalUser()` | Header personalization via route context |
 | Required user | `requireUser()` | Profile update, private library ops |
-| Required admin | `requireAdmin()` / `requireAdminAal2()` | Admin bootstrap, catalogue mutations — trusted `user_roles` **and** AAL2 |
+| Community write | `requireCommunityAccess()` | Comments, reports, ratings/bookmarks/progress writes — denies suspended/banned |
+| Required admin | `requireAdmin()` / `requireAdminAal2()` | Admin bootstrap, catalogue mutations, moderation — trusted `user_roles` **and** AAL2 |
 | Recovery | `requireRecoverySession()` | Password update after email recovery |
+
+Suspended users may still export/delete their account (privacy rights). Banned users are denied community writes via RLS + app checks; privacy export/deletion remains available. See `docs/community-moderation.md`.
 
 Ownership IDs always come from the validated session. Browser-provided `user_id`, role, AAL, or ownership values are ignored.
 

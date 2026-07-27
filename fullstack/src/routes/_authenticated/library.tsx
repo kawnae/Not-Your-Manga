@@ -29,6 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { CommunityStatusBanner } from "@/components/community/CommunityStatusBanner";
 import {
   listLibrary,
   listPublicGenres,
@@ -253,6 +254,9 @@ function LibraryPage() {
       <SiteHeader />
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mb-4">
+          <CommunityStatusBanner />
+        </div>
         {/* Profile banner */}
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">

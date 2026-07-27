@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MangaCard } from "@/components/MangaCard";
+import { CommentSection } from "@/components/community/CommentSection";
 import {
   getPublishedManga,
   getRelatedManga,
@@ -324,6 +325,8 @@ function MangaDetailPage() {
                 </ul>
               )}
             </section>
+
+            <CommentSection mangaId={manga.id} />
 
             {/* Related */}
             {related.length > 0 ? (

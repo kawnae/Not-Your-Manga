@@ -16,6 +16,9 @@ GDPR/CCPA certification, or a guarantee of Australian-law compliance.
 | Bookmarks | User-generated | `bookmarks` | Cascades delete | Yes |
 | Reading progress | Personal | `reading_progress` | Cascades delete | Yes |
 | Comments | User-generated | `comments` | Cascades delete (FK) | Yes |
+| Comment reports | User-generated / operational | `comment_reports` | Cascades with reporter/comment | Own reports not yet in export |
+| User moderation status | Security / operational | `user_moderation_status` | Cascades with profile | No (internal) |
+| Moderation audit actions | Operational | `moderation_actions` | Actor restrict; targets null on delete | No |
 | Notification preferences | N/A | Not implemented | N/A | `null` section |
 | Legal consent records | Operational / legal evidence | `legal_consent_records` | `user_id` set null; row retained | Yes (while account exists) |
 | Auth/security metadata (AMR, AAL, MFA) | Security | Auth | Removed with Auth user | **Never** |
@@ -35,6 +38,8 @@ GDPR/CCPA certification, or a guarantee of Australian-law compliance.
 | Legal consent after deletion | Keep row with `user_id` null as acceptance evidence | Retained; **not yet** scheduled for purge |
 | Account deletion request markers | Keep for retry/audit | Retained; **not yet** scheduled for purge |
 | Copyright complaints | Keep until reviewed + operator policy | Manually reviewed; **not yet** automated purge |
+| Moderation audit actions | Keep for operator review | Retained; **not yet** automated purge |
+| User moderation status | While sanction relevant / account exists | Cascades on account deletion |
 | Application structured logs | Operator-defined log sink retention | Provider/host controlled; **not yet** automated in-app |
 | Upload staging / failed uploads | Existing abandoned-upload cleanup | Automatically deleted by admin cleanup job when run |
 | Supabase / Cloudflare backups | Provider backup windows | **Provider-controlled backup expiry** — not claimed as immediate hard delete |
