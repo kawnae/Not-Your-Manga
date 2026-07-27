@@ -233,7 +233,7 @@ function OverviewContent({
           </div>
           <DeferredSectionBody
             icon={ScrollText}
-            message="Administrative audit activity is not available yet."
+            message="View recent moderation actions on the Users page."
           />
         </section>
 

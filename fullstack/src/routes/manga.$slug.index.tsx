@@ -1,11 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import {
-  BookOpen,
-  Bookmark,
-  PlayCircle,
-  Star,
-  BookmarkPlus,
-} from "lucide-react";
+import { BookOpen, Bookmark, PlayCircle, Star } from "lucide-react";
+import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MangaCard } from "@/components/MangaCard";
 import { CommentSection } from "@/components/community/CommentSection";
@@ -19,6 +14,7 @@ import type {
   PublicGenre,
   PublicMangaCard,
 } from "@/features/catalogue/public-catalogue.types";
+import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/manga/$slug/")({
   loader: async ({ params }) => {
@@ -49,16 +45,24 @@ export const Route = createFileRoute("/manga/$slug/")({
       };
     }
     const m = loaderData.manga;
+    const canonical = toAbsolutePublicUrl(`/manga/${params.slug}`);
+    const meta = [
+      { title: `${m.title} — NotYourManga` },
+      { name: "description", content: m.synopsis.slice(0, 155) },
+      { property: "og:title", content: `${m.title} — NotYourManga` },
+      { property: "og:description", content: m.synopsis.slice(0, 155) },
+      { property: "og:type", content: "article" },
+      { property: "og:url", content: canonical },
+    ];
+    if (m.coverUrl) {
+      meta.push({
+        property: "og:image",
+        content: toAbsolutePublicUrl(m.coverUrl),
+      });
+    }
     return {
-      meta: [
-        { title: `${m.title} — NotYourManga` },
-        { name: "description", content: m.synopsis.slice(0, 155) },
-        { property: "og:title", content: `${m.title} — NotYourManga` },
-        { property: "og:description", content: m.synopsis.slice(0, 155) },
-        { property: "og:type", content: "article" },
-        { property: "og:url", content: `/manga/${params.slug}` },
-      ],
-      links: [{ rel: "canonical", href: `/manga/${params.slug}` }],
+      meta,
+      links: [{ rel: "canonical", href: canonical }],
     };
   },
   component: MangaDetailPage,
@@ -88,7 +92,10 @@ function MangaDetailPage() {
       <SiteHeader />
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[300px_1fr]">
+        <main
+          id="main-content"
+          className="grid gap-10 lg:grid-cols-[300px_1fr]"
+        >
           {/* Cover column */}
           <aside className="space-y-4">
             <div className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
@@ -132,15 +139,7 @@ function MangaDetailPage() {
                   No chapters published yet
                 </p>
               ) : null}
-              <button
-                type="button"
-                disabled
-                title="Library saving is coming soon."
-                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground opacity-60 transition"
-              >
-                <BookmarkPlus className="h-4 w-4" strokeWidth={1.75} />
-                Add to library
-              </button>
+              <MangaBookmarkButton mangaId={manga.id} mangaSlug={manga.slug} />
             </div>
           </aside>
 
@@ -342,7 +341,7 @@ function MangaDetailPage() {
               </section>
             ) : null}
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

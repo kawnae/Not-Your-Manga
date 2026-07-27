@@ -127,6 +127,22 @@ export const listLibrary = createServerFn({ method: "GET" })
     ),
   );
 
+export const getMangaBookmarkStatus = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .validator(bookmarkToggleInputSchema)
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<CatalogueResult<{ bookmarked: boolean }>> =>
+      runPublicCatalogue(async () => ({
+        bookmarked: await repository.isMangaBookmarked(
+          context.authUser.id,
+          data.mangaId,
+        ),
+      })),
+  );
+
 export const toggleLibraryBookmark = createServerFn({ method: "POST" })
   .middleware([requireAuthMiddleware])
   .validator(bookmarkToggleInputSchema)

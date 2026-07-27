@@ -13,16 +13,7 @@ import {
   LayoutGrid,
   List,
   UserRoundPen,
-  Heart,
   BookOpen,
-  CheckCircle2,
-  History,
-  FolderOpen,
-  Rss,
-  Bell,
-  MessageSquare,
-  Upload,
-  ArrowLeftRight,
   Settings,
   Save,
   Menu,
@@ -39,6 +30,7 @@ import type {
   PublicLibraryItem,
 } from "@/features/catalogue/public-catalogue.types";
 import { useAuth } from "@/lib/auth";
+import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import {
   checkUsernameAvailability,
   requireUser,
@@ -90,26 +82,18 @@ export const Route = createFileRoute("/_authenticated/library")({
           "Your personal manga library. Track what you're reading, what you've completed, and what's on your list.",
       },
       { property: "og:title", content: "My Library — NotYourManga" },
+      { name: "robots", content: NOINDEX_ROBOTS },
     ],
-    links: [{ rel: "canonical", href: "/library" }],
+    links: [{ rel: "canonical", href: toAbsolutePublicUrl("/library") }],
   }),
   component: LibraryPage,
 });
 
 const sidebarItems = [
+  { label: "My Library", icon: BookOpen },
   { label: "Edit Profile", icon: UserRoundPen },
-  { label: "Following Titles", icon: Heart, active: true },
-  { label: "Reading", icon: BookOpen },
-  { label: "Completed", icon: CheckCircle2 },
-  { label: "Read History", icon: History },
-  { label: "Collections", icon: FolderOpen },
-  { label: "Feed", icon: Rss },
-  { label: "Notifications", icon: Bell },
-  { label: "Comments", icon: MessageSquare },
-  { label: "Uploaded Chapters", icon: Upload },
-  { label: "Import / Export", icon: ArrowLeftRight },
-  { label: "Settings", icon: Settings },
-];
+  { label: "Security Settings", icon: Settings },
+] as const;
 
 const libraryTabs = ["All", "Reading", "Completed"] as const;
 const sortOptions = [
@@ -123,9 +107,6 @@ function libraryStats(items: PublicLibraryItem[]) {
   return [
     { label: "Titles", value: String(items.length) },
     { label: "In progress", value: String(inProgress) },
-    { label: "Comments", value: "—" },
-    { label: "Collections", value: "—" },
-    { label: "Likes", value: "—" },
   ];
 }
 
@@ -152,7 +133,7 @@ function LibraryPage() {
     useState<(typeof sortOptions)[number]>("Recently updated");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [activeSidebar, setActiveSidebar] = useState(() =>
-    tab === "edit-profile" ? "Edit Profile" : "Following Titles",
+    tab === "edit-profile" ? "Edit Profile" : "My Library",
   );
   const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -167,11 +148,18 @@ function LibraryPage() {
       return;
     }
     setActiveSidebar((current) =>
-      current === "Edit Profile" ? "Following Titles" : current,
+      current === "Edit Profile" ? "My Library" : current,
     );
   }, [tab]);
 
   function selectSidebar(label: string) {
+    if (label === "Security Settings") {
+      void navigate({
+        to: "/settings/security",
+        search: { enroll: undefined },
+      });
+      return;
+    }
     setActiveSidebar(label);
     void navigate({
       search: (prev) => ({
@@ -283,7 +271,7 @@ function LibraryPage() {
               </div>
             </div>
 
-            <dl className="grid grid-cols-3 gap-4 sm:grid-cols-5 sm:gap-6 lg:border-l lg:border-border lg:pl-8">
+            <dl className="grid grid-cols-2 gap-4 sm:gap-6 lg:border-l lg:border-border lg:pl-8">
               {stats.map((s) => (
                 <div key={s.label} className="min-w-0">
                   <dt className="font-meta text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -349,11 +337,11 @@ function LibraryPage() {
           )}
 
           {/* Main */}
-          <main className="min-w-0">
+          <main id="main-content" className="min-w-0">
             <header className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-                  {isEditProfile ? "Edit Profile" : "Following Titles"}
+                  {isEditProfile ? "Edit Profile" : "My Library"}
                 </h2>
                 <p className="mt-1 font-meta text-sm text-muted-foreground">
                   {isEditProfile

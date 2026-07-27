@@ -16,6 +16,7 @@ import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
+import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/sign-up")({
           "Join NotYourManga and start building your personal manga library.",
       },
       { property: "og:type", content: "website" },
+      { name: "robots", content: NOINDEX_ROBOTS },
       { name: "twitter:card", content: "summary" },
     ],
   }),

@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    name: Application
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: https://app.notyourmanga.workers.dev
+      VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      VITE_TURNSTILE_SITE_KEY: 0x4AAAAAADciplaceholder
+      CSP_MODE: enforce
+      NODE_ENV: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        env:
+          REQUIRE_BUILD_OUTPUT: "1"
+        run: npm run test
+
+      - name: Wrangler dry run
+        working-directory: fullstack
+        run: npx wrangler deploy --dry-run
+
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Development dependency advisory review
+        run: |
+          echo "Development-only advisories are reviewed but do not block production readiness."
+          npm audit --audit-level=high || true
+
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start Supabase
+        run: npx supabase start
+
+      - name: Reset local database
+        run: npx supabase db reset
+
+      - name: Database lint
+        run: npx supabase db lint
+
+      - name: pgTAP tests
+        run: npx supabase test db --local
+
+      - name: Regenerate database types
+        run: npm run db:types
+
+      - name: Verify generated types are current
+        run: git diff --exit-code -- fullstack/src/types/database.generated.ts
