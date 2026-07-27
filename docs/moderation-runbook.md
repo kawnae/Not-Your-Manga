@@ -15,7 +15,7 @@ Operational steps for administrators. Not legal advice.
 
 1. Open `/admin/users`, find the account (never the primary admin for practice bans).
 2. Choose **Suspend**, set an expiry, enter an internal note.
-3. Confirm. The user can still sign in, read publicly, export data, and delete their account.
+3. Confirm. The user can still sign in and read publicly.
 4. Community writes (comments, reports, ratings, bookmarks, reading progress) fail closed via RLS + app checks.
 
 ## Permanent ban
@@ -23,7 +23,7 @@ Operational steps for administrators. Not legal advice.
 1. Use a **disposable test account** in non-production validation.
 2. Choose **Ban**, type `BAN`, enter an internal note.
 3. Product state updates `user_moderation_status`; Auth `ban_duration` is set to `876000h` as a secondary signal.
-4. Do not delete accounts as a substitute for bans (Task 14 controls deletion).
+4. Do not delete accounts as a substitute for bans.
 
 ## Reinstatement
 
@@ -34,7 +34,7 @@ Operational steps for administrators. Not legal advice.
 
 ## Manual appeal / contact
 
-There is no in-app appeals dashboard. Users contact the public support/privacy email from legal pages. Operators review audit history, then reinstate, shorten suspension, or leave the sanction.
+There is no in-app appeals dashboard. Operators review audit history, then reinstate, shorten suspension, or leave the sanction.
 
 ## Incident escalation
 

@@ -1,4 +1,4 @@
-# Email and communications classification (Task 14)
+# Email and communications classification
 
 Technical inventory only. Marketing campaigns are **not** implemented.
 
@@ -9,7 +9,6 @@ Technical inventory only. Marketing campaigns are **not** implemented.
 | Security / MFA related | In-app only today | Security | No separate security email templates in-repo |
 | Chapter notifications | Not implemented | — | UI stub only; must not be confused with marketing |
 | Marketing / newsletters | Not implemented | Promotional | Must require an explicit separate opt-in before any send |
-| Copyright / privacy replies | Operator mailbox | Transactional / support | Manual; uses public contact env vars |
 
 ## Rules
 

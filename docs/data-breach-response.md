@@ -1,4 +1,4 @@
-# Data-breach response checklist (Task 14)
+# Data-breach response checklist
 
 Operational readiness only. This is **not** automated OAIC reporting, legal
 advice, or a guarantee of regulatory compliance.
@@ -55,7 +55,6 @@ advice, or a guarantee of regulatory compliance.
 
 ## 9. Notify (when required)
 
-- Use configured public privacy/support contacts.
 - Give clear, non-alarmist facts: what happened, what data, what users should do.
 
 ## 10. Document decisions

@@ -35,7 +35,6 @@ Controlled values (labels are not executable logic):
 - `sexual_content`
 - `violence_or_threat`
 - `personal_information`
-- `copyright`
 - `other`
 
 Rules:
@@ -64,11 +63,11 @@ Every state-changing admin action writes `moderation_actions` and requires an in
 
 Source of truth: `public.user_moderation_status`.
 
-| Status | Community writes | Privacy export/delete | Public read |
-| --- | --- | --- | --- |
-| `active` | Allowed | Allowed | Allowed |
-| `suspended` (until future timestamp) | Denied | Allowed | Allowed |
-| `banned` | Denied | Allowed | Anonymous public read only |
+| Status | Community writes | Public read |
+| --- | --- | --- |
+| `active` | Allowed | Allowed |
+| `suspended` (until future timestamp) | Denied | Allowed |
+| `banned` | Denied | Anonymous public read only |
 
 Expired suspensions are treated as inactive **without** a scheduled job rewriting the row.
 

@@ -87,8 +87,6 @@ Root `beforeLoad` loads `getRouteAccessContext()` once per navigation and shares
 | Required admin | `requireAdmin()` / `requireAdminAal2()` | Admin bootstrap, catalogue mutations, moderation — trusted `user_roles` **and** AAL2 |
 | Recovery | `requireRecoverySession()` | Password update after email recovery |
 
-Suspended users may still export/delete their account (privacy rights). Banned users are denied community writes via RLS + app checks; privacy export/deletion remains available. See `docs/community-moderation.md`.
-
 Ownership IDs always come from the validated session. Browser-provided `user_id`, role, AAL, or ownership values are ignored.
 
 ## Cache / session
