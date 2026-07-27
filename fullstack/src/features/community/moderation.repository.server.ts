@@ -658,7 +658,11 @@ export async function listModerationAudit(
 
 export async function moderateComment(
   input: AdminModerateCommentInput,
-): Promise<{ id: string; status: CommentStatus }> {
+): Promise<{
+  id: string;
+  status: CommentStatus;
+  relatedReportsActioned: number;
+}> {
   const supabase = createClient();
   const requestId = getRequestId() ?? null;
   const { data, error } = await communityRpc(supabase)(
@@ -674,18 +678,31 @@ export async function moderateComment(
 
   if (error) mapRpcError(error);
 
-  const row = data as { id: string; status: string };
+  const row = data as {
+    id: string;
+    status: string;
+    related_reports_actioned?: number;
+  };
   safeLog("info", {
     event: "admin_moderate_comment",
     requestId: requestId ?? undefined,
     stage: input.action,
+    count: row.related_reports_actioned ?? 0,
   });
-  return { id: row.id, status: row.status as CommentStatus };
+  return {
+    id: row.id,
+    status: row.status as CommentStatus,
+    relatedReportsActioned: row.related_reports_actioned ?? 0,
+  };
 }
 
 export async function resolveCommentReport(
   input: AdminResolveReportInput,
-): Promise<{ id: string; status: ReportStatus }> {
+): Promise<{
+  id: string;
+  status: ReportStatus;
+  relatedReportsActioned: number;
+}> {
   const supabase = createClient();
   const requestId = getRequestId() ?? null;
   const { data, error } = await communityRpc(supabase)(
@@ -702,13 +719,22 @@ export async function resolveCommentReport(
 
   if (error) mapRpcError(error);
 
-  const row = data as { id: string; status: string };
+  const row = data as {
+    id: string;
+    status: string;
+    related_reports_actioned?: number;
+  };
   safeLog("info", {
     event: "admin_resolve_report",
     requestId: requestId ?? undefined,
     stage: input.action,
+    count: row.related_reports_actioned ?? 0,
   });
-  return { id: row.id, status: row.status as ReportStatus };
+  return {
+    id: row.id,
+    status: row.status as ReportStatus,
+    relatedReportsActioned: row.related_reports_actioned ?? 0,
+  };
 }
 
 export async function setUserModeration(

@@ -1039,28 +1039,7 @@ export type Database = {
           p_reason_code: string
           p_request_id?: string
         }
-        Returns: {
-          body: string
-          chapter_id: string | null
-          created_at: string
-          deleted_at: string | null
-          edited_at: string | null
-          id: string
-          is_spoiler: boolean
-          manga_id: string | null
-          moderated_at: string | null
-          moderated_by: string | null
-          moderation_reason: string | null
-          status: string
-          updated_at: string
-          user_id: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "comments"
-          isOneToOne: true
-          isSetofReturn: false
-        }
+        Returns: Json
       }
       admin_reorder_chapter_pages: {
         Args: { p_chapter_id: string; p_ordered_page_ids: string[] }
@@ -1163,26 +1142,7 @@ export type Database = {
           p_request_id?: string
           p_resolution_code: string
         }
-        Returns: {
-          comment_id: string
-          created_at: string
-          details: string | null
-          id: string
-          reason: string
-          reporter_user_id: string
-          resolution_code: string | null
-          resolution_note: string | null
-          reviewed_at: string | null
-          reviewed_by: string | null
-          status: string
-          updated_at: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "comment_reports"
-          isOneToOne: true
-          isSetofReturn: false
-        }
+        Returns: Json
       }
       admin_set_user_moderation: {
         Args: {

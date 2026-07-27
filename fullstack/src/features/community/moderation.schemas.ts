@@ -32,6 +32,8 @@ export const RESOLUTION_CODES = [
   "warning_issued",
   "content_hidden",
   "content_removed",
+  "comment_hidden",
+  "comment_removed",
   "user_suspended",
   "user_banned",
   "duplicate",

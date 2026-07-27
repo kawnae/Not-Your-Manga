@@ -131,7 +131,13 @@ export const adminModerateComment = createServerFn({ method: "POST" })
     async ({
       data,
       context,
-    }): Promise<ModerationResult<{ id: string; status: CommentStatus }>> =>
+    }): Promise<
+      ModerationResult<{
+        id: string;
+        status: CommentStatus;
+        relatedReportsActioned: number;
+      }>
+    > =>
       runModeration(async () => {
         assertAdminModerationRate(context.admin.id);
         return repository.moderateComment(data);
@@ -145,7 +151,13 @@ export const adminResolveCommentReport = createServerFn({ method: "POST" })
     async ({
       data,
       context,
-    }): Promise<ModerationResult<{ id: string; status: ReportStatus }>> =>
+    }): Promise<
+      ModerationResult<{
+        id: string;
+        status: ReportStatus;
+        relatedReportsActioned: number;
+      }>
+    > =>
       runModeration(async () => {
         assertAdminModerationRate(context.admin.id);
         return repository.resolveCommentReport(data);

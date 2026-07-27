@@ -39,6 +39,10 @@ import {
 } from "@/features/community/moderation.functions";
 import { moderationQueryKeys } from "@/features/community/comment.query-keys";
 import {
+  moderateCommentSuccessMessage,
+  resolveReportSuccessMessage,
+} from "@/features/community/moderation.messages";
+import {
   COMMENT_STATUSES,
   REPORT_REASONS,
   REPORT_STATUSES,
@@ -176,10 +180,12 @@ export function AdminCommentsPage() {
       if (!result.ok) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       setResolveTarget(null);
       setInternalNote("");
-      toast.success("Report updated");
+      toast.success(
+        resolveReportSuccessMessage(resolveAction, data.relatedReportsActioned),
+      );
       await invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -199,10 +205,10 @@ export function AdminCommentsPage() {
       if (!result.ok) throw new Error(result.error.message);
       return result.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       setModerateTarget(null);
       setInternalNote("");
-      toast.success("Comment moderated");
+      toast.success(moderateCommentSuccessMessage(data.relatedReportsActioned));
       await invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
