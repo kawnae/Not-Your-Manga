@@ -14,6 +14,22 @@ export const publicCatalogueQueryKeys = {
   genres: () => [...publicCatalogueQueryKeys.all, "genres"] as const,
   library: (userId: string) =>
     [...publicCatalogueQueryKeys.all, "library", userId] as const,
+  chapterProgress: (userId: string, chapterId: string) =>
+    [
+      ...publicCatalogueQueryKeys.all,
+      "progress",
+      "chapter",
+      userId,
+      chapterId,
+    ] as const,
+  mangaProgress: (userId: string, mangaId: string) =>
+    [
+      ...publicCatalogueQueryKeys.all,
+      "progress",
+      "manga",
+      userId,
+      mangaId,
+    ] as const,
 };
 
 /** Pure helpers for tests — which keys a mutation should touch. */
@@ -27,6 +43,8 @@ export function keysInvalidatedByBookmarkToggle() {
 export function keysInvalidatedByReadingProgress() {
   return {
     library: true,
+    mangaProgress: true,
+    chapterProgress: true,
     mangaDetail: false,
     chapter: false,
   } as const;

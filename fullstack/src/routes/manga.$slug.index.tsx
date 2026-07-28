@@ -1,19 +1,24 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Bookmark, PlayCircle, Star } from "lucide-react";
 import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MangaCard } from "@/components/MangaCard";
 import { CommentSection } from "@/components/community/CommentSection";
 import {
+  getLatestMangaReadingProgress,
   getPublishedManga,
   getRelatedManga,
   listPublishedChapters,
 } from "@/features/catalogue/public-catalogue.functions";
+import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
 import type {
   PublicChapterSummary,
   PublicGenre,
   PublicMangaCard,
 } from "@/features/catalogue/public-catalogue.types";
+import { continueReadingLabel } from "@/features/library/reading-progress.position";
+import { useAuth } from "@/lib/auth";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/manga/$slug/")({
@@ -83,9 +88,28 @@ const mangaTypeLabel: Record<string, string> = {
 
 function MangaDetailPage() {
   const { manga, chapters, related } = Route.useLoaderData();
+  const { user } = useAuth();
+
+  const progressQuery = useQuery({
+    queryKey: publicCatalogueQueryKeys.mangaProgress(user?.id ?? "", manga.id),
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const result = await getLatestMangaReadingProgress({
+        data: { mangaId: manga.id },
+      });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
 
   const latestChapter = chapters[0] ?? null;
   const firstChapter = chapters[chapters.length - 1] ?? null;
+  const continueProgress = progressQuery.data ?? null;
+  const continueChapter =
+    continueProgress &&
+    chapters.some((chapter) => chapter.id === continueProgress.chapterId)
+      ? continueProgress
+      : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -114,7 +138,19 @@ function MangaDetailPage() {
               )}
             </div>
             <div className="space-y-2">
-              {latestChapter ? (
+              {continueChapter ? (
+                <Link
+                  to="/manga/$slug/chapter/$chapterId"
+                  params={{
+                    slug: manga.slug,
+                    chapterId: continueChapter.chapterId,
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                >
+                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
+                  {continueReadingLabel(continueChapter.chapterNumber)}
+                </Link>
+              ) : latestChapter ? (
                 <Link
                   to="/manga/$slug/chapter/$chapterId"
                   params={{ slug: manga.slug, chapterId: latestChapter.id }}

@@ -53,6 +53,7 @@ export const updateReadingProgressInputSchema = z
   .object({
     chapterId: z.string().uuid(),
     pageNumber: z.number().int().positive(),
+    pageOffsetRatio: z.number().min(0).max(1).optional().default(0),
     completed: z.boolean().optional().default(false),
   })
   .strict();

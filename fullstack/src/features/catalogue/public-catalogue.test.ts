@@ -170,6 +170,8 @@ describe("public catalogue query keys", () => {
     });
     assert.deepEqual(keysInvalidatedByReadingProgress(), {
       library: true,
+      mangaProgress: true,
+      chapterProgress: true,
       mangaDetail: false,
       chapter: false,
     });

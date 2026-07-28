@@ -8,6 +8,8 @@ import {
 } from "@/lib/auth/middleware";
 import {
   bookmarkToggleInputSchema,
+  chapterProgressLookupInputSchema,
+  mangaProgressLookupInputSchema,
   readingProgressUpsertInputSchema,
 } from "@/features/library/schema";
 import { requireCommunityAccess } from "@/features/community/community-access.server";
@@ -36,6 +38,7 @@ import type {
   PublicMangaCard,
   PublicMangaDetail,
   PublicMangaListResult,
+  PublicReadingProgress,
 } from "./public-catalogue.types";
 import * as repository from "./public-catalogue.repository.server";
 
@@ -168,6 +171,7 @@ export const upsertReadingProgress = createServerFn({ method: "POST" })
       CatalogueResult<{
         chapterId: string;
         lastPageNumber: number;
+        pageOffsetRatio: number;
         completed: boolean;
       }>
     > =>
@@ -175,4 +179,36 @@ export const upsertReadingProgress = createServerFn({ method: "POST" })
         await requireCommunityAccess();
         return repository.upsertReadingProgress(context.authUser.id, data);
       }),
+  );
+
+export const getChapterReadingProgress = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .validator(chapterProgressLookupInputSchema)
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<CatalogueResult<PublicReadingProgress | null>> =>
+      runPublicCatalogue(() =>
+        repository.getReadingProgressForChapter(
+          context.authUser.id,
+          data.chapterId,
+        ),
+      ),
+  );
+
+export const getLatestMangaReadingProgress = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .validator(mangaProgressLookupInputSchema)
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<CatalogueResult<PublicReadingProgress | null>> =>
+      runPublicCatalogue(() =>
+        repository.getLatestReadingProgressForManga(
+          context.authUser.id,
+          data.mangaId,
+        ),
+      ),
   );

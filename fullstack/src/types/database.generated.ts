@@ -688,6 +688,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           last_page_number: number
+          page_offset_ratio: number
           updated_at: string
           user_id: string
         }
@@ -697,6 +698,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           last_page_number: number
+          page_offset_ratio?: number
           updated_at?: string
           user_id: string
         }
@@ -706,6 +708,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           last_page_number?: number
+          page_offset_ratio?: number
           updated_at?: string
           user_id?: string
         }
