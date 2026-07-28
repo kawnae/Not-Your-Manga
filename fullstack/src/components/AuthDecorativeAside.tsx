@@ -1,3 +1,5 @@
+import { BrandLogo } from "./BrandLogo";
+
 type AuthDecorativeAsideProps = {
   headline: string;
   description: string;
@@ -22,13 +24,12 @@ export function AuthDecorativeAside({
         }}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/35 to-transparent" />
+
       <div className="relative flex h-full min-h-[28rem] flex-col justify-between p-10">
-        <div
-          aria-hidden
-          className="font-display text-5xl font-semibold tracking-tight text-foreground/10"
-        >
-          NYM
+        <div aria-hidden className="opacity-10">
+          <BrandLogo size={72} />
         </div>
+
         <div>
           <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
             NotYourManga
