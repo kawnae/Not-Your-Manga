@@ -55,6 +55,9 @@ export type PublicChapterPage = {
   id: string;
   pageNumber: number;
   url: string;
+  /** Intrinsic pixel dimensions when known — used to reduce layout shift. */
+  width: number | null;
+  height: number | null;
 };
 
 export type PublicChapterReader = {
@@ -79,6 +82,16 @@ export type PublicLibraryProgress = {
   chapterId: string;
   chapterNumber: number;
   lastPageNumber: number;
+  pageOffsetRatio: number;
+  completed: boolean;
+  updatedAt: string;
+};
+
+export type PublicReadingProgress = {
+  chapterId: string;
+  chapterNumber: number;
+  lastPageNumber: number;
+  pageOffsetRatio: number;
   completed: boolean;
   updatedAt: string;
 };

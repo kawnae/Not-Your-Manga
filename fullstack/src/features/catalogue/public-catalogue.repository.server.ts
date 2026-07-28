@@ -10,6 +10,10 @@
 import { createClient } from "@/lib/supabase/server.server";
 import type { Database } from "@/types/database.generated";
 import type { ReadingProgressUpsertInput } from "@/features/library/schema";
+import {
+  clampPageOffsetRatio,
+  isReadingPositionComplete,
+} from "@/features/library/reading-progress.position";
 
 import {
   asMangaType,
@@ -25,7 +29,6 @@ import {
   buildPageUrl,
   clampPageNumber,
   findAdjacentChapterIds,
-  isChapterComplete,
 } from "./public-catalogue.mappers.ts";
 import type { ListPublicMangaInput } from "./public-catalogue.schemas.ts";
 import type {
@@ -38,6 +41,7 @@ import type {
   PublicMangaCard,
   PublicMangaDetail,
   PublicMangaListResult,
+  PublicReadingProgress,
 } from "./public-catalogue.types.ts";
 
 type SupabaseClient = ReturnType<typeof createClient>;
@@ -369,7 +373,7 @@ export async function listReadyChapterPages(
 
   const { data, error } = await supabase
     .from("chapter_pages")
-    .select("id, page_number")
+    .select("id, page_number, width, height")
     .eq("chapter_id", chapterId)
     .eq("upload_status", "ready")
     .order("page_number", { ascending: true });
@@ -382,6 +386,9 @@ export async function listReadyChapterPages(
     id: row.id,
     pageNumber: row.page_number,
     url: buildPageUrl(row.id),
+    width: typeof row.width === "number" && row.width > 0 ? row.width : null,
+    height:
+      typeof row.height === "number" && row.height > 0 ? row.height : null,
   }));
 }
 
@@ -580,7 +587,7 @@ export async function listLibraryForUser(
   const { data: progressRows, error: progressError } = await supabase
     .from("reading_progress")
     .select(
-      "chapter_id, last_page_number, completed, updated_at, chapters:chapter_id (chapter_number, manga_id)",
+      "chapter_id, last_page_number, page_offset_ratio, completed, updated_at, chapters:chapter_id (chapter_number, manga_id)",
     )
     .eq("user_id", userId);
 
@@ -601,6 +608,7 @@ export async function listLibraryForUser(
         chapterId: row.chapter_id,
         chapterNumber: chapterRef.chapter_number,
         lastPageNumber: row.last_page_number,
+        pageOffsetRatio: clampPageOffsetRatio(row.page_offset_ratio),
         completed: row.completed,
         updatedAt: row.updated_at,
       });
@@ -686,7 +694,12 @@ export async function toggleBookmark(
 export async function upsertReadingProgress(
   userId: string,
   input: ReadingProgressUpsertInput,
-): Promise<{ chapterId: string; lastPageNumber: number; completed: boolean }> {
+): Promise<{
+  chapterId: string;
+  lastPageNumber: number;
+  pageOffsetRatio: number;
+  completed: boolean;
+}> {
   const supabase = createClient();
 
   const readyPages = await listReadyChapterPages(input.chapterId);
@@ -701,14 +714,21 @@ export async function upsertReadingProgress(
     input.lastPageNumber,
     readyPages.length,
   );
+  const pageOffsetRatio = clampPageOffsetRatio(input.pageOffsetRatio);
   const completed =
-    input.completed || isChapterComplete(lastPageNumber, readyPages.length);
+    input.completed ||
+    isReadingPositionComplete(
+      lastPageNumber,
+      pageOffsetRatio,
+      readyPages.length,
+    );
 
   const { error } = await supabase.from("reading_progress").upsert(
     {
       user_id: userId,
       chapter_id: input.chapterId,
       last_page_number: lastPageNumber,
+      page_offset_ratio: pageOffsetRatio,
       completed,
     },
     { onConflict: "user_id,chapter_id" },
@@ -718,5 +738,113 @@ export async function upsertReadingProgress(
     throw mapCatalogueDbError(error, "chapter");
   }
 
-  return { chapterId: input.chapterId, lastPageNumber, completed };
+  return {
+    chapterId: input.chapterId,
+    lastPageNumber,
+    pageOffsetRatio,
+    completed,
+  };
+}
+
+export async function getReadingProgressForChapter(
+  userId: string,
+  chapterId: string,
+): Promise<PublicReadingProgress | null> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("reading_progress")
+    .select(
+      "chapter_id, last_page_number, page_offset_ratio, completed, updated_at, chapters:chapter_id (chapter_number, manga_id, publication_status)",
+    )
+    .eq("user_id", userId)
+    .eq("chapter_id", chapterId)
+    .maybeSingle();
+
+  if (error) {
+    throw mapCatalogueDbError(error, "chapter");
+  }
+  if (!data) return null;
+
+  const chapterRef = data.chapters as
+    | {
+        chapter_number: number;
+        manga_id: string;
+        publication_status: string;
+      }
+    | {
+        chapter_number: number;
+        manga_id: string;
+        publication_status: string;
+      }[]
+    | null;
+  const chapter = Array.isArray(chapterRef)
+    ? (chapterRef[0] ?? null)
+    : chapterRef;
+  if (!chapter || chapter.publication_status !== "published") {
+    return null;
+  }
+
+  return {
+    chapterId: data.chapter_id,
+    chapterNumber: chapter.chapter_number,
+    lastPageNumber: data.last_page_number,
+    pageOffsetRatio: clampPageOffsetRatio(data.page_offset_ratio),
+    completed: data.completed,
+    updatedAt: data.updated_at,
+  };
+}
+
+export async function getLatestReadingProgressForManga(
+  userId: string,
+  mangaId: string,
+): Promise<PublicReadingProgress | null> {
+  const supabase = createClient();
+
+  const { data: chapterRows, error: chaptersError } = await supabase
+    .from("chapters")
+    .select("id, chapter_number")
+    .eq("manga_id", mangaId)
+    .eq("publication_status", "published");
+
+  if (chaptersError) {
+    throw mapCatalogueDbError(chaptersError, "chapter");
+  }
+
+  const chapters = chapterRows ?? [];
+  if (chapters.length === 0) return null;
+
+  const chapterIds = chapters.map((row) => row.id);
+  const chapterNumberById = new Map(
+    chapters.map((row) => [row.id, row.chapter_number]),
+  );
+
+  const { data: progressRows, error: progressError } = await supabase
+    .from("reading_progress")
+    .select(
+      "chapter_id, last_page_number, page_offset_ratio, completed, updated_at",
+    )
+    .eq("user_id", userId)
+    .in("chapter_id", chapterIds)
+    .order("updated_at", { ascending: false })
+    .limit(1);
+
+  if (progressError) {
+    throw mapCatalogueDbError(progressError, "chapter");
+  }
+
+  const row = progressRows?.[0];
+  if (!row) return null;
+
+  const chapterNumber = chapterNumberById.get(row.chapter_id);
+  if (chapterNumber == null) return null;
+
+  return {
+    chapterId: row.chapter_id,
+    chapterNumber,
+    lastPageNumber: row.last_page_number,
+    pageOffsetRatio: clampPageOffsetRatio(row.page_offset_ratio),
+    completed: row.completed,
+    updatedAt: row.updated_at,
+  };
 }
