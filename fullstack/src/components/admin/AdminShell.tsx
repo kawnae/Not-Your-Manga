@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -79,9 +80,7 @@ function NavLinks({
 function SidebarBrand() {
   return (
     <div className="flex items-center gap-2.5 px-5 py-4">
-      <span className="grid h-8 w-8 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
-        N
-      </span>
+      <BrandLogo size={32} />
       <div className="min-w-0">
         <p className="truncate font-display text-sm font-semibold tracking-tight text-foreground">
           NotYourManga

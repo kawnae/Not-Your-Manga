@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { User } from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
 import { useAuth } from "@/lib/auth";
@@ -11,10 +12,12 @@ export function SiteHeader() {
     <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-4 shrink-0">
-          <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground font-display text-sm font-semibold">
-              N
-            </span>
+          <Link
+            to="/"
+            aria-label="NotYourManga home"
+            className="flex items-center gap-2"
+          >
+            <BrandLogo size={32} />
             <span className="font-display text-lg font-semibold tracking-tight hidden sm:inline">
               NotYourManga
             </span>
