@@ -9,6 +9,8 @@ import { useState } from "react";
 import { ArrowLeft, Eye, EyeOff, Lock, LogOut, Shield } from "lucide-react";
 
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
+import { BrandLogo } from "@/components/BrandLogo";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import type { AdminPortalAccess } from "@/lib/admin/access.logic";
@@ -163,13 +165,9 @@ function AdminSignInPage() {
 
         <div className="mt-8 rounded-lg border border-border bg-card p-6 shadow-soft sm:p-8">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
-              N
-            </span>
+            <BrandLogo size={40} />
             <div>
-              <p className="font-display text-lg font-semibold tracking-tight">
-                NotYourManga
-              </p>
+              <BrandWordmark lockup className="block text-xl text-foreground" />
               <p className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
                 Admin portal
               </p>

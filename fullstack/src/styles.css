@@ -22,6 +22,7 @@
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-meta: "Source Sans 3", "Inter", sans-serif;
+  --font-brand: "Story Script", system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -44,6 +45,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-loader-brand: var(--loader-brand);
+  --color-footer-background: var(--footer-background);
+  --color-footer-foreground: var(--footer-foreground);
+  --color-footer-muted: var(--footer-muted);
+  --color-footer-heading: var(--footer-heading);
+  --color-footer-link-hover: var(--footer-link-hover);
+  --color-footer-ring: var(--footer-ring);
 
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px rgb(0 0 0 / 0.04);
 }
@@ -75,6 +83,15 @@
   --border: oklch(0.9 0.006 160);
   --input: oklch(0.9 0.006 160);
   --ring: oklch(0.63 0.11 170);
+  /* Public document loader fill */
+  --loader-brand: #2f9e7f;
+  /* Public site footer — deep brand green panel */
+  --footer-background: oklch(0.28 0.055 172);
+  --footer-foreground: oklch(0.96 0.01 150);
+  --footer-muted: oklch(0.78 0.02 165);
+  --footer-heading: oklch(0.68 0.03 168);
+  --footer-link-hover: oklch(0.99 0.01 150);
+  --footer-ring: oklch(0.72 0.1 168);
 }
 
 .dark {
@@ -102,6 +119,12 @@
   --border: oklch(0.32 0.012 175);
   --input: oklch(0.32 0.012 175);
   --ring: oklch(0.7 0.1 168);
+  --footer-background: oklch(0.24 0.05 172);
+  --footer-foreground: oklch(0.96 0.01 150);
+  --footer-muted: oklch(0.74 0.02 165);
+  --footer-heading: oklch(0.64 0.03 168);
+  --footer-link-hover: oklch(0.99 0.01 150);
+  --footer-ring: oklch(0.72 0.1 168);
 }
 
 /* Reader forces its own dark palette regardless of app theme */
@@ -125,15 +148,22 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    background-color: var(--color-background);
+    color-scheme: light;
     /* Firefox */
     scrollbar-width: thin;
     scrollbar-color: var(--border) var(--background);
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    min-height: 100%;
   }
 
   /* Chromium / Safari / Edge */
@@ -179,6 +209,55 @@
 @utility font-meta {
   font-family: var(--font-meta);
   font-feature-settings: "tnum";
+}
+
+@utility font-brand {
+  font-family: var(--font-brand);
+  font-weight: 400;
+}
+
+.nym-brand-wordmark {
+  font-family: var(--font-brand);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+/*
+ * Optical nudge for Story Script when paired beside the NYM logo.
+ * Do not apply to standalone wordmarks.
+ */
+.nym-brand-wordmark--lockup {
+  --nym-brand-wordmark-lockup-nudge-y: -3px;
+  transform: translateY(var(--nym-brand-wordmark-lockup-nudge-y));
+}
+
+/*
+ * Extra vertical glyph room so Story Script descenders (e.g. final "g")
+ * stay inside the clip-path reference box during the loader fill.
+ * Negative margin on the mask cancels external layout shift.
+ */
+.nym-loader-word-mask {
+  --nym-loader-word-glyph-pad: 0.28em;
+  position: relative;
+  display: inline-block;
+  margin-block: calc(var(--nym-loader-word-glyph-pad) * -1);
+  overflow: visible;
+}
+
+.nym-loader-word-layer {
+  display: block;
+  box-sizing: border-box;
+  padding-block: var(--nym-loader-word-glyph-pad);
+  line-height: 1.2;
+  overflow: visible;
+}
+
+.nym-loader-word-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 @utility tag-chip {

@@ -212,3 +212,18 @@ export const getLatestMangaReadingProgress = createServerFn({ method: "GET" })
         ),
       ),
   );
+
+export const resolveThisWeekMangaSlug = createServerFn({
+  method: "GET",
+}).handler(async (): Promise<CatalogueResult<{ slug: string | null }>> =>
+  runPublicCatalogue(async () => ({
+    slug: await repository.getLatestPublishedMangaSlug(),
+  })),
+);
+
+export const resolveRandomMangaSlug = createServerFn({ method: "GET" }).handler(
+  async (): Promise<CatalogueResult<{ slug: string | null }>> =>
+    runPublicCatalogue(async () => ({
+      slug: await repository.getRandomPublishedMangaSlug(),
+    })),
+);

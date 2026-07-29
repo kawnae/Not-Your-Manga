@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BrowseRouteImport } from './routes/browse'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HealthzRouteImport } from './routes/healthz'
+import { Route as InformationRouteImport } from './routes/information'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
@@ -27,6 +29,8 @@ import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthMfaRouteImport } from './routes/auth.mfa'
 import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-password'
+import { Route as DiscoverRandomRouteImport } from './routes/discover.random'
+import { Route as DiscoverThisWeekRouteImport } from './routes/discover.this-week'
 import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
 import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings.security'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
@@ -48,6 +52,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrowseRoute = BrowseRouteImport.update({
+  id: '/browse',
+  path: '/browse',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
@@ -56,6 +65,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const HealthzRoute = HealthzRouteImport.update({
   id: '/healthz',
   path: '/healthz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InformationRoute = InformationRouteImport.update({
+  id: '/information',
+  path: '/information',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -123,6 +137,16 @@ const AuthUpdatePasswordRoute = AuthUpdatePasswordRouteImport.update({
   path: '/auth/update-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DiscoverRandomRoute = DiscoverRandomRouteImport.update({
+  id: '/discover/random',
+  path: '/discover/random',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiscoverThisWeekRoute = DiscoverThisWeekRouteImport.update({
+  id: '/discover/this-week',
+  path: '/discover/this-week',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedOnboardingProfileRoute =
   AuthenticatedOnboardingProfileRouteImport.update({
     id: '/onboarding/profile',
@@ -160,8 +184,10 @@ const MangaSlugChapterChapterIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/browse': typeof BrowseRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
+  '/information': typeof InformationRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
@@ -174,6 +200,8 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/mfa': typeof AuthMfaRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/discover/random': typeof DiscoverRandomRoute
+  '/discover/this-week': typeof DiscoverThisWeekRoute
   '/admin/': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
@@ -184,8 +212,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/browse': typeof BrowseRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
+  '/information': typeof InformationRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
@@ -198,6 +228,8 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/mfa': typeof AuthMfaRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/discover/random': typeof DiscoverRandomRoute
+  '/discover/this-week': typeof DiscoverThisWeekRoute
   '/admin': typeof AdminIndexRoute
   '/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
@@ -211,8 +243,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/browse': typeof BrowseRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/healthz': typeof HealthzRoute
+  '/information': typeof InformationRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
@@ -225,6 +259,8 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/mfa': typeof AuthMfaRoute
   '/auth/update-password': typeof AuthUpdatePasswordRoute
+  '/discover/random': typeof DiscoverRandomRoute
+  '/discover/this-week': typeof DiscoverThisWeekRoute
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/onboarding/profile': typeof AuthenticatedOnboardingProfileRoute
   '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
@@ -238,8 +274,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/browse'
     | '/forgot-password'
     | '/healthz'
+    | '/information'
     | '/sign-in'
     | '/sign-up'
     | '/library'
@@ -252,6 +290,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/mfa'
     | '/auth/update-password'
+    | '/discover/random'
+    | '/discover/this-week'
     | '/admin/'
     | '/onboarding/profile'
     | '/settings/security'
@@ -262,8 +302,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/browse'
     | '/forgot-password'
     | '/healthz'
+    | '/information'
     | '/sign-in'
     | '/sign-up'
     | '/library'
@@ -276,6 +318,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/mfa'
     | '/auth/update-password'
+    | '/discover/random'
+    | '/discover/this-week'
     | '/admin'
     | '/onboarding/profile'
     | '/settings/security'
@@ -288,8 +332,10 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/admin'
+    | '/browse'
     | '/forgot-password'
     | '/healthz'
+    | '/information'
     | '/sign-in'
     | '/sign-up'
     | '/_authenticated/library'
@@ -302,6 +348,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/mfa'
     | '/auth/update-password'
+    | '/discover/random'
+    | '/discover/this-week'
     | '/admin/'
     | '/_authenticated/onboarding/profile'
     | '/_authenticated/settings/security'
@@ -315,13 +363,17 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  BrowseRoute: typeof BrowseRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HealthzRoute: typeof HealthzRoute
+  InformationRoute: typeof InformationRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthMfaRoute: typeof AuthMfaRoute
   AuthUpdatePasswordRoute: typeof AuthUpdatePasswordRoute
+  DiscoverRandomRoute: typeof DiscoverRandomRoute
+  DiscoverThisWeekRoute: typeof DiscoverThisWeekRoute
   MediaCoversCoverIdRoute: typeof MediaCoversCoverIdRoute
   MediaPagesPageIdRoute: typeof MediaPagesPageIdRoute
   MangaSlugIndexRoute: typeof MangaSlugIndexRoute
@@ -351,6 +403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/browse': {
+      id: '/browse'
+      path: '/browse'
+      fullPath: '/browse'
+      preLoaderRoute: typeof BrowseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -363,6 +422,13 @@ declare module '@tanstack/react-router' {
       path: '/healthz'
       fullPath: '/healthz'
       preLoaderRoute: typeof HealthzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/information': {
+      id: '/information'
+      path: '/information'
+      fullPath: '/information'
+      preLoaderRoute: typeof InformationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -456,6 +522,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUpdatePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/discover/random': {
+      id: '/discover/random'
+      path: '/discover/random'
+      fullPath: '/discover/random'
+      preLoaderRoute: typeof DiscoverRandomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/discover/this-week': {
+      id: '/discover/this-week'
+      path: '/discover/this-week'
+      fullPath: '/discover/this-week'
+      preLoaderRoute: typeof DiscoverThisWeekRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/onboarding/profile': {
       id: '/_authenticated/onboarding/profile'
       path: '/onboarding/profile'
@@ -543,13 +623,17 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  BrowseRoute: BrowseRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HealthzRoute: HealthzRoute,
+  InformationRoute: InformationRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthMfaRoute: AuthMfaRoute,
   AuthUpdatePasswordRoute: AuthUpdatePasswordRoute,
+  DiscoverRandomRoute: DiscoverRandomRoute,
+  DiscoverThisWeekRoute: DiscoverThisWeekRoute,
   MediaCoversCoverIdRoute: MediaCoversCoverIdRoute,
   MediaPagesPageIdRoute: MediaPagesPageIdRoute,
   MangaSlugIndexRoute: MangaSlugIndexRoute,

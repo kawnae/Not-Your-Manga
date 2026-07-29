@@ -1,4 +1,5 @@
 import { BrandLogo } from "./BrandLogo";
+import { BrandWordmark } from "./BrandWordmark";
 
 type AuthDecorativeAsideProps = {
   headline: string;
@@ -31,9 +32,7 @@ export function AuthDecorativeAside({
         </div>
 
         <div>
-          <span className="font-meta text-xs uppercase tracking-[0.2em] text-accent-soft">
-            NotYourManga
-          </span>
+          <BrandWordmark className="text-xl text-accent-soft" />
           <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-foreground">
             {headline}
           </h2>

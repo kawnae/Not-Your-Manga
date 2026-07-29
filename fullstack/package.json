@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/lib/security/*.test.ts src/lib/release/*.test.ts src/lib/seo/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts src/features/media/**/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/auth/*.test.ts src/lib/supabase/*.test.ts src/lib/admin/*.test.ts src/lib/security/*.test.ts src/lib/release/*.test.ts src/lib/seo/*.test.ts src/lib/*.test.ts src/lib/information/*.test.ts src/features/**/*.test.ts src/features/admin/**/*.test.ts src/features/media/**/*.test.ts src/lib/public-loader.test.ts src/lib/theme.test.ts",
     "db:types": "cd .. && npm run db:types",
     "cf:types": "wrangler types --env-interface CloudflareEnv ./worker-configuration.d.ts",
     "r2:check": "node --experimental-strip-types ./scripts/r2-check.ts",

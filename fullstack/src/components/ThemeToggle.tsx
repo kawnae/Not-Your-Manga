@@ -1,32 +1,24 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
+import { getDocumentTheme, setThemePreference, type Theme } from "@/lib/theme";
+
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<Theme>("light");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // Sync with the pre-paint bootstrap. Do not re-resolve from storage in a
+    // way that could briefly apply the opposite theme after first paint.
+    const applied = getDocumentTheme();
+    setTheme(applied);
     setMounted(true);
-    const stored = (typeof localStorage !== "undefined" &&
-      localStorage.getItem("notyourmanga-theme")) as "light" | "dark" | null;
-    const initial: "light" | "dark" =
-      stored ??
-      (window.matchMedia?.("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light");
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
   }, []);
 
   function toggle() {
-    const next = theme === "dark" ? "light" : "dark";
+    const next: Theme = theme === "dark" ? "light" : "dark";
     setTheme(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    try {
-      localStorage.setItem("notyourmanga-theme", next);
-    } catch {
-      // ignore
-    }
+    setThemePreference(next);
   }
 
   return (

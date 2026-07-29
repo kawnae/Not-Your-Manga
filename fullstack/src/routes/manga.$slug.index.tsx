@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Bookmark, PlayCircle, Star } from "lucide-react";
 import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { MangaCard } from "@/components/MangaCard";
 import { CommentSection } from "@/components/community/CommentSection";
 import {
@@ -112,10 +113,10 @@ function MangaDetailPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
         <main
           id="main-content"
           className="grid gap-10 lg:grid-cols-[300px_1fr]"
@@ -379,6 +380,7 @@ function MangaDetailPage() {
           </div>
         </main>
       </div>
+      <SiteFooter />
     </div>
   );
 }

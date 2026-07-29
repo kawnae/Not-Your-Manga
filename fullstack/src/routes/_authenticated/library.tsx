@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { CommunityStatusBanner } from "@/components/community/CommunityStatusBanner";
 import {
   listLibrary,
@@ -238,10 +239,10 @@ function LibraryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-4">
           <CommunityStatusBanner />
         </div>
@@ -565,6 +566,7 @@ function LibraryPage() {
           </main>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }

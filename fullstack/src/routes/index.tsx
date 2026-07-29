@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, Clock } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { MangaCard } from "@/components/MangaCard";
 import {
   listPublishedManga,
@@ -59,10 +61,10 @@ function HomePage() {
   const genres = genresQuery.data ?? [];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <main id="main-content">
+      <main id="main-content" className="flex-1">
         <section className="border-b border-border">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:px-8 lg:py-20">
             <div className="order-2 lg:order-1">
@@ -111,9 +113,7 @@ function HomePage() {
                 </>
               ) : (
                 <>
-                  <p className="font-meta text-xs uppercase tracking-[0.18em] text-accent">
-                    NotYourManga
-                  </p>
+                  <BrandWordmark className="text-xl text-accent" />
                   <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
                     A calm place to read
                   </h1>
@@ -194,6 +194,7 @@ function HomePage() {
           </section>
         ) : null}
       </main>
+      <SiteFooter />
     </div>
   );
 }
