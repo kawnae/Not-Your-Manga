@@ -4,17 +4,20 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
+import { PublicDocumentLoader } from "@/components/PublicDocumentLoader";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
+import { getSsrNonceForRouter } from "@/lib/security/ssr-nonce-bridge";
 
 function NotFoundComponent() {
   return (
@@ -106,6 +109,7 @@ export const Route = createRootRouteWithContext<{
       { property: "og:type", content: "website" },
       { property: "og:url", content: toAbsolutePublicUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "color-scheme", content: "light dark" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -121,6 +125,10 @@ export const Route = createRootRouteWithContext<{
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap",
       },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Story+Script&text=NotYourManga&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -130,9 +138,25 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  // Same request nonce used by TanStack SSR scripts. Required so this classic
+  // parser-inserted script remains trusted under script-src 'strict-dynamic'.
+  const nonce =
+    typeof document === "undefined"
+      ? getSsrNonceForRouter()
+      : (document
+          .querySelector('meta[property="csp-nonce"]')
+          ?.getAttribute("content") ?? undefined);
+
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/*
+          Sync classic script (no async/defer). React may hoist stylesheets above
+          this tag via resource precedence; the script still blocks parsing and
+          runs before body paint so the theme is applied before the first frame.
+          Nonce is required under script-src 'strict-dynamic'.
+        */}
+        <script src="/theme-bootstrap.js" nonce={nonce} />
         <HeadContent />
       </head>
       <body>
@@ -151,9 +175,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
+      <PublicDocumentLoader pathname={pathname} />
       <Toaster />
       <Outlet />
     </QueryClientProvider>

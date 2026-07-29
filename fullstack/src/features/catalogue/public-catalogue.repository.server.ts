@@ -848,3 +848,57 @@ export async function getLatestReadingProgressForManga(
     updatedAt: row.updated_at,
   };
 }
+
+/** Latest published manga by manga `published_at`, then `created_at`. */
+export async function getLatestPublishedMangaSlug(): Promise<string | null> {
+  const supabase = createClient();
+
+  const { data, error } = await supabase
+    .from("manga")
+    .select("slug")
+    .eq("publication_status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw mapCatalogueDbError(error, "manga");
+  }
+
+  return data?.slug ?? null;
+}
+
+/** One random published manga slug using a server-side offset into a stable ordering. */
+export async function getRandomPublishedMangaSlug(): Promise<string | null> {
+  const supabase = createClient();
+
+  const { count, error: countError } = await supabase
+    .from("manga")
+    .select("id", { count: "exact", head: true })
+    .eq("publication_status", "published");
+
+  if (countError) {
+    throw mapCatalogueDbError(countError, "manga");
+  }
+
+  if (!count || count < 1) {
+    return null;
+  }
+
+  const offset = Math.floor(Math.random() * count);
+
+  const { data, error } = await supabase
+    .from("manga")
+    .select("slug")
+    .eq("publication_status", "published")
+    .order("id", { ascending: true })
+    .range(offset, offset)
+    .maybeSingle();
+
+  if (error) {
+    throw mapCatalogueDbError(error, "manga");
+  }
+
+  return data?.slug ?? null;
+}

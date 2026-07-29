@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { User } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { BrandWordmark } from "./BrandWordmark";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
 import { useAuth } from "@/lib/auth";
@@ -17,10 +18,12 @@ export function SiteHeader() {
             aria-label="NotYourManga home"
             className="flex items-center gap-2"
           >
-            <BrandLogo size={32} />
-            <span className="font-display text-lg font-semibold tracking-tight hidden sm:inline">
-              NotYourManga
-            </span>
+            <BrandLogo size={36} />
+            <BrandWordmark
+              decorative
+              lockup
+              className="hidden text-[1.5rem] sm:inline"
+            />
           </Link>
         </div>
 
