@@ -14,7 +14,7 @@ export function AuthDecorativeAside({
     <aside className="relative hidden overflow-hidden rounded-2xl border border-border bg-surface lg:block">
       <div
         aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,hsl(var(--accent)/0.35),transparent_42%),radial-gradient(circle_at_85%_10%,hsl(var(--accent)/0.2),transparent_38%),linear-gradient(165deg,hsl(var(--surface)),hsl(var(--background)))]"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,color-mix(in_oklab,var(--accent)_35%,transparent),transparent_42%),radial-gradient(circle_at_85%_10%,color-mix(in_oklab,var(--accent)_20%,transparent),transparent_38%),linear-gradient(165deg,var(--surface),var(--background))]"
       />
       <div
         aria-hidden

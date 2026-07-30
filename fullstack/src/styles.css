@@ -5,9 +5,14 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * NotYourManga design system.
- * Brand: #1F6F5F (primary), #2FA084 (accent), #6FCF97 (accent-soft), #EEEEEE (surface tint)
- * All colors in oklch. Dark mode tuned for accessibility (contrast >= 4.5:1).
+ * NotYourManga design system — canonical palette
+ *
+ * Brand Primary: #2F9E7F (shared)
+ *
+ * Light: #FFFDFA #C5D1CC #99C4B4 #72B89F #4FAB8E #2F9E7F
+ *        #1E7861 #105243 #072B25 #010504
+ * Dark:  #1D1D1D #172D27 #1C3D34 #205244 #266E5A #2B896F
+ *        #499C82 #6DB098 #95BFAF #C1CDC8
  */
 
 @theme inline {
@@ -42,97 +47,197 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-disabled: var(--disabled);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-loader-brand: var(--loader-brand);
+  --color-overlay: rgb(var(--overlay) / 0.8);
   --color-footer-background: var(--footer-background);
   --color-footer-foreground: var(--footer-foreground);
   --color-footer-muted: var(--footer-muted);
   --color-footer-heading: var(--footer-heading);
   --color-footer-link-hover: var(--footer-link-hover);
   --color-footer-ring: var(--footer-ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px rgb(0 0 0 / 0.04);
+  --shadow-soft: var(--elevation-soft);
+  --shadow-nav: var(--nav-shadow);
+  --color-nav: var(--nav-surface);
+
+  /* Shared public/admin content grid — wider than Tailwind's default 80rem */
+  --container-7xl: 90rem;
 }
 
 :root {
   --radius: 0.5rem;
-  /* Warm neutral off-white, easier on the eyes than pure #EEE */
-  --background: oklch(0.985 0.002 120);
-  --foreground: oklch(0.22 0.02 180);
-  --surface: oklch(0.945 0.005 150);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 180);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 180);
-  /* #1F6F5F */
-  --primary: oklch(0.474 0.075 173);
-  --primary-foreground: oklch(0.985 0.002 120);
-  /* #2FA084 */
-  --accent: oklch(0.63 0.11 170);
-  --accent-foreground: oklch(0.99 0.002 120);
-  /* #6FCF97 */
-  --accent-soft: oklch(0.82 0.095 158);
-  --secondary: oklch(0.945 0.005 150);
-  --secondary-foreground: oklch(0.28 0.03 180);
-  --muted: oklch(0.945 0.005 150);
-  --muted-foreground: oklch(0.48 0.015 180);
-  --destructive: oklch(0.58 0.2 25);
-  --destructive-foreground: oklch(0.99 0.002 120);
-  --border: oklch(0.9 0.006 160);
-  --input: oklch(0.9 0.006 160);
-  --ring: oklch(0.63 0.11 170);
-  /* Public document loader fill */
-  --loader-brand: #2f9e7f;
-  /* Public site footer — deep brand green panel */
-  --footer-background: oklch(0.28 0.055 172);
-  --footer-foreground: oklch(0.96 0.01 150);
-  --footer-muted: oklch(0.78 0.02 165);
-  --footer-heading: oklch(0.68 0.03 168);
-  --footer-link-hover: oklch(0.99 0.01 150);
-  --footer-ring: oklch(0.72 0.1 168);
+
+  /* Canonical palette anchors */
+  --nym-primary: #2f9e7f;
+  --nym-deepest: #010504;
+  --nym-light-background: #fffdfa;
+  --nym-light-surface: #c5d1cc;
+  --nym-light-muted: #99c4b4;
+  --nym-light-secondary: #72b89f;
+  --nym-light-accent: #4fab8e;
+  --nym-light-active: #1e7861;
+  --nym-light-strong: #105243;
+  --nym-light-deep: #072b25;
+  --nym-dark-background: #1d1d1d;
+  --nym-dark-surface: #172d27;
+  --nym-dark-elevated: #1c3d34;
+  --nym-dark-border: #205244;
+  --nym-dark-disabled: #266e5a;
+  --nym-dark-secondary: #2b896f;
+  --nym-dark-accent: #499c82;
+  --nym-dark-soft: #6db098;
+  --nym-dark-muted-text: #95bfaf;
+  --nym-dark-text: #c1cdc8;
+
+  /* Light semantic tokens */
+  --background: var(--nym-light-background);
+  --foreground: var(--nym-deepest);
+  --surface: var(--nym-light-surface);
+  --card: var(--nym-light-surface);
+  --card-foreground: var(--nym-deepest);
+  --popover: var(--nym-light-surface);
+  --popover-foreground: var(--nym-deepest);
+
+  --primary: var(--nym-primary);
+  --primary-foreground: var(--nym-deepest);
+  --accent: var(--nym-light-accent);
+  --accent-foreground: var(--nym-deepest);
+  --accent-soft: var(--nym-light-muted);
+  --secondary: var(--nym-light-secondary);
+  --secondary-foreground: var(--nym-deepest);
+
+  --muted: var(--nym-light-muted);
+  --muted-foreground: var(--nym-light-strong);
+  --disabled: var(--nym-light-muted);
+
+  /* Palette-only destructive: deep inverse surface + light text */
+  --destructive: var(--nym-light-deep);
+  --destructive-foreground: var(--nym-light-background);
+  --border: var(--nym-light-muted);
+  --input: var(--nym-light-surface);
+  --ring: var(--nym-light-active);
+  --overlay: 1 5 4;
+
+  --footer-background: #000;
+  --footer-foreground: #fff;
+  --footer-muted: rgb(255 255 255 / 0.65);
+  --footer-heading: var(--nym-light-secondary);
+  --footer-link-hover: var(--nym-primary);
+  --footer-ring: var(--nym-primary);
+
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--nym-light-muted);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.05), 0 4px 12px rgb(1 5 4 / 0.07);
+  --nav-surface: rgb(255 255 255 / 0.62);
+  --nav-foreground: #010504;
+  --nav-search: #f0f0f0;
+  --nav-search-dropdown: #fff;
+  --nav-search-skeleton: #f0f0f0;
+  --nav-search-text: #000;
+  --nav-search-muted: #737373;
+  --nav-search-row-hover: #f0f0f0;
+  --nav-search-row-active: #e8e8e8;
+  --nav-control-hover: rgb(1 5 4 / 0.06);
+  --nav-control-border: rgb(1 5 4 / 0.12);
+  --nav-shadow: 0 10px 28px rgb(1 5 4 / 0.14), 0 24px 55px rgb(1 5 4 / 0.12);
+  --nav-blur: 12px;
+  --nav-border: transparent;
+  /* Outer nav is rounded-2xl (16px); py-2 inset is 8px → concentric control radius */
+  --nav-control-radius: 8px;
+  --scrollbar-thumb: #c4c4c4;
+  --scrollbar-thumb-hover: #a3a3a3;
 }
 
 .dark {
-  --background: oklch(0.18 0.012 175);
-  --foreground: oklch(0.955 0.005 150);
-  --surface: oklch(0.225 0.014 175);
-  --card: oklch(0.225 0.014 175);
-  --card-foreground: oklch(0.955 0.005 150);
-  --popover: oklch(0.225 0.014 175);
-  --popover-foreground: oklch(0.955 0.005 150);
-  /* Lighter primary in dark for readable text-on-dark */
-  --primary: oklch(0.82 0.09 165);
-  --primary-foreground: oklch(0.18 0.012 175);
-  /* Slightly desaturated accent so it doesn't glow */
-  --accent: oklch(0.7 0.1 168);
-  --accent-foreground: oklch(0.15 0.01 175);
-  --accent-soft: oklch(0.6 0.07 160);
-  --secondary: oklch(0.27 0.015 175);
-  --secondary-foreground: oklch(0.955 0.005 150);
-  --muted: oklch(0.27 0.015 175);
-  /* AA contrast against --background */
-  --muted-foreground: oklch(0.75 0.012 170);
-  --destructive: oklch(0.68 0.19 25);
-  --destructive-foreground: oklch(0.99 0.002 120);
-  --border: oklch(0.32 0.012 175);
-  --input: oklch(0.32 0.012 175);
-  --ring: oklch(0.7 0.1 168);
-  --footer-background: oklch(0.24 0.05 172);
-  --footer-foreground: oklch(0.96 0.01 150);
-  --footer-muted: oklch(0.74 0.02 165);
-  --footer-heading: oklch(0.64 0.03 168);
-  --footer-link-hover: oklch(0.99 0.01 150);
-  --footer-ring: oklch(0.72 0.1 168);
+  --background: var(--nym-dark-background);
+  --foreground: var(--nym-dark-text);
+  --surface: var(--nym-dark-surface);
+  --card: var(--nym-dark-surface);
+  --card-foreground: var(--nym-dark-text);
+  --popover: var(--nym-dark-elevated);
+  --popover-foreground: var(--nym-dark-text);
+
+  --primary: var(--nym-primary);
+  --primary-foreground: var(--nym-deepest);
+  --accent: var(--nym-dark-accent);
+  --accent-foreground: var(--nym-deepest);
+  --accent-soft: var(--nym-dark-soft);
+  --secondary: var(--nym-dark-border);
+  --secondary-foreground: var(--nym-dark-text);
+
+  --muted: var(--nym-dark-elevated);
+  --muted-foreground: var(--nym-dark-muted-text);
+  --disabled: var(--nym-dark-disabled);
+
+  --destructive: var(--nym-deepest);
+  --destructive-foreground: var(--nym-dark-text);
+  --border: var(--nym-dark-border);
+  --input: var(--nym-dark-surface);
+  --ring: var(--nym-dark-soft);
+  --overlay: 1 5 4;
+
+  --footer-background: #000;
+  --footer-foreground: #fff;
+  --footer-muted: rgb(255 255 255 / 0.65);
+  --footer-heading: var(--nym-light-secondary);
+  --footer-link-hover: var(--nym-primary);
+  --footer-ring: var(--nym-primary);
+
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--nym-dark-elevated);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.4), 0 4px 14px rgb(1 5 4 / 0.5);
+  --nav-surface: rgb(0 0 0 / 0.62);
+  --nav-foreground: #fffdfa;
+  --nav-search: #2a2a2a;
+  --nav-search-dropdown: #2a2a2a;
+  --nav-search-skeleton: #454545;
+  --nav-search-text: #fff;
+  --nav-search-muted: #a3a3a3;
+  --nav-search-row-hover: #353535;
+  --nav-search-row-active: #3f3f3f;
+  --nav-control-hover: rgb(255 255 255 / 0.1);
+  --nav-control-border: rgb(255 255 255 / 0.2);
+  --nav-shadow: 0 10px 30px rgb(1 5 4 / 0.4), 0 24px 60px rgb(1 5 4 / 0.28);
+  --nav-blur: 12px;
+  --nav-border: transparent;
+  --scrollbar-thumb: #5a5a5a;
+  --scrollbar-thumb-hover: #737373;
 }
 
-/* Reader forces its own dark palette regardless of app theme */
+/* Reader chrome uses deepest palette values; manga panels are unchanged */
 .reader-scope {
-  --background: oklch(0.16 0.008 175);
-  --foreground: oklch(0.95 0.005 150);
-  --muted-foreground: oklch(0.72 0.012 170);
-  --border: oklch(0.28 0.012 175);
+  --background: var(--nym-deepest);
+  --foreground: var(--nym-dark-text);
+  --muted-foreground: var(--nym-dark-muted-text);
+  --border: var(--nym-dark-border);
+  --surface: var(--nym-dark-surface);
+  --card: var(--nym-dark-surface);
+  --popover: var(--nym-dark-elevated);
   color: var(--foreground);
   background-color: var(--background);
 }
@@ -141,7 +246,7 @@
   * {
     border-color: var(--color-border);
     scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
   html {
@@ -150,13 +255,39 @@
     text-rendering: optimizeLegibility;
     background-color: var(--color-background);
     color-scheme: light;
+    overscroll-behavior: none;
     /* Firefox */
     scrollbar-width: thin;
-    scrollbar-color: var(--border) var(--background);
+    scrollbar-color: var(--scrollbar-thumb) var(--background);
   }
 
   html.dark {
     color-scheme: dark;
+  }
+
+  /*
+   * Circular theme expand (from light-dark-effect blender).
+   * View Transitions animate a growing clip from the toggle origin.
+   */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-old(root) {
+    z-index: 1;
+  }
+
+  ::view-transition-new(root) {
+    z-index: 2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none !important;
+    }
   }
 
   body {
@@ -164,6 +295,12 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     min-height: 100%;
+    overscroll-behavior: none;
+  }
+
+  ::selection {
+    background-color: var(--nym-primary);
+    color: var(--nym-deepest);
   }
 
   /* Chromium / Safari / Edge */
@@ -177,14 +314,14 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: var(--border);
+    background-color: var(--scrollbar-thumb);
     border-radius: 999px;
     border: 2px solid var(--background);
     background-clip: padding-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: var(--muted-foreground);
+    background-color: var(--scrollbar-thumb-hover);
   }
 
   *::-webkit-scrollbar-corner {
@@ -233,31 +370,69 @@
   transform: translateY(var(--nym-brand-wordmark-lockup-nudge-y));
 }
 
-/*
- * Extra vertical glyph room so Story Script descenders (e.g. final "g")
- * stay inside the clip-path reference box during the loader fill.
- * Negative margin on the mask cancels external layout shift.
- */
-.nym-loader-word-mask {
-  --nym-loader-word-glyph-pad: 0.28em;
-  position: relative;
-  display: inline-block;
-  margin-block: calc(var(--nym-loader-word-glyph-pad) * -1);
-  overflow: visible;
+/* Floating site navigation shell — theme tokens drive surface, blur, shadow, edge */
+.nym-floating-nav {
+  background-color: var(--nav-surface);
+  color: var(--nav-foreground);
+  box-shadow: var(--nav-shadow);
+  border: 1px solid var(--nav-border);
+  -webkit-backdrop-filter: blur(var(--nav-blur));
+  backdrop-filter: blur(var(--nav-blur));
 }
 
-.nym-loader-word-layer {
-  display: block;
+/* Nav Sign-in — scraped hover slide; height/radius match theme toggle */
+.nym-nav-sign-in {
+  display: inline-flex;
   box-sizing: border-box;
-  padding-block: var(--nym-loader-word-glyph-pad);
-  line-height: 1.2;
+  align-items: center;
+  justify-content: center;
+  width: 110px;
+  height: 2.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--nav-control-radius);
+  background-color: var(--primary);
+  color: #fff;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.5s;
   overflow: visible;
 }
 
-.nym-loader-word-fill {
+.nym-nav-sign-in:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--nav-surface),
+    0 0 0 4px var(--ring);
+}
+
+.nym-nav-sign-in span {
+  cursor: pointer;
+  display: inline-block;
+  position: relative;
+  transition: 0.5s;
+}
+
+.nym-nav-sign-in span::after {
+  content: "»";
   position: absolute;
-  inset: 0;
-  pointer-events: none;
+  opacity: 0;
+  top: 0;
+  right: -12px;
+  transition: 0.5s;
+}
+
+.nym-nav-sign-in:hover span {
+  padding-right: 12px;
+}
+
+.nym-nav-sign-in:hover span::after {
+  opacity: 1;
+  right: 0;
 }
 
 @utility tag-chip {

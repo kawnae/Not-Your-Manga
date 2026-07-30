@@ -311,10 +311,57 @@ describe("theme bootstrap shell contracts", () => {
     assert.doesNotMatch(toggle, /resolveTheme/);
     assert.doesNotMatch(toggle, /document\.documentElement\.classList\.toggle/);
   });
+});
 
-  it("preserves home-only public loader gating", () => {
-    const helper = readSrc("lib/public-loader.ts");
-    assert.match(helper, /pathname === "\/"/);
-    assert.doesNotMatch(helper, /pathname !== "\/admin"/);
+describe("NotYourManga colour system tokens", () => {
+  const styles = readSrc("styles.css");
+  const lightLogo = readPublic("brand/nym-logo-light.svg");
+  const darkLogo = readPublic("brand/nym-logo-dark.svg");
+
+  it("uses the canonical brand primary in both themes", () => {
+    assert.match(styles, /--nym-primary:\s*#2f9e7f/i);
+    assert.match(styles, /--primary:\s*var\(--nym-primary\)/);
+    assert.match(styles, /--primary-foreground:\s*var\(--nym-deepest\)/);
+    assert.match(lightLogo, /fill="#2F9E7F"/);
+    assert.match(darkLogo, /fill="#2F9E7F"/);
+  });
+
+  it("maps light semantic surfaces to the new light palette", () => {
+    assert.match(styles, /--nym-light-background:\s*#fffdfa/i);
+    assert.match(styles, /--nym-light-surface:\s*#c5d1cc/i);
+    assert.match(styles, /--nym-deepest:\s*#010504/i);
+    assert.match(
+      styles,
+      /:root\s*\{[\s\S]*--background:\s*var\(--nym-light-background\)/,
+    );
+    assert.match(
+      styles,
+      /:root\s*\{[\s\S]*--foreground:\s*var\(--nym-deepest\)/,
+    );
+  });
+
+  it("maps dark semantic surfaces to the new dark palette", () => {
+    assert.match(styles, /--nym-dark-background:\s*#1d1d1d/i);
+    assert.match(styles, /--nym-dark-surface:\s*#172d27/i);
+    assert.match(styles, /--nym-dark-text:\s*#c1cdc8/i);
+    assert.match(
+      styles,
+      /\.dark\s*\{[\s\S]*--background:\s*var\(--nym-dark-background\)/,
+    );
+    assert.match(
+      styles,
+      /\.dark\s*\{[\s\S]*--foreground:\s*var\(--nym-dark-text\)/,
+    );
+  });
+
+  it("does not keep the previous five-colour palette as active anchors", () => {
+    assert.doesNotMatch(styles, /--nym-text:\s*#f2f8f5/i);
+    assert.doesNotMatch(styles, /--nym-background:\s*#030705/i);
+    assert.doesNotMatch(styles, /--nym-primary:\s*#48ad79/i);
+    assert.doesNotMatch(styles, /--nym-secondary:\s*#29704b/i);
+    assert.doesNotMatch(styles, /--nym-accent:\s*#2d955f/i);
+    assert.doesNotMatch(styles, /#f4faf8/i);
+    assert.doesNotMatch(lightLogo, /#48AD79/i);
+    assert.doesNotMatch(darkLogo, /#48AD79/i);
   });
 });

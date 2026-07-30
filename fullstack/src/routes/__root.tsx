@@ -4,13 +4,11 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
-  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 
-import { PublicDocumentLoader } from "@/components/PublicDocumentLoader";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
@@ -35,7 +33,7 @@ function NotFoundComponent() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
           >
             Go home
           </Link>
@@ -64,7 +62,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
           >
             Try again
           </button>
@@ -110,6 +108,16 @@ export const Route = createRootRouteWithContext<{
       { property: "og:url", content: toAbsolutePublicUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "color-scheme", content: "light dark" },
+      {
+        name: "theme-color",
+        content: "#FFFDFA",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        name: "theme-color",
+        content: "#1D1D1D",
+        media: "(prefers-color-scheme: dark)",
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -175,13 +183,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PublicDocumentLoader pathname={pathname} />
       <Toaster />
       <Outlet />
     </QueryClientProvider>
