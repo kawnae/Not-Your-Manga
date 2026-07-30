@@ -174,7 +174,7 @@ export function AdminShell({
   const title = ADMIN_PAGE_TITLES[pathname] ?? "Admin";
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-transparent text-foreground">
       <div className="flex min-h-screen">
         <aside className="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col border-r border-border bg-card lg:flex">
           <SidebarBrand />
@@ -230,7 +230,7 @@ export function AdminShell({
                 className="grid h-9 w-9 place-items-center rounded-full font-display text-[11px] font-semibold text-primary-foreground"
                 style={{
                   background:
-                    "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+                    "linear-gradient(135deg, var(--primary), var(--accent))",
                 }}
               >
                 {user.initial}

@@ -153,7 +153,7 @@ function AdminSignInPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent">
       <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-12">
         <Link
           to="/"
@@ -301,7 +301,7 @@ function AdminAccessDenied({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-transparent px-4">
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-8 text-center shadow-soft">
         <span className="mx-auto grid h-10 w-10 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
           N

@@ -511,7 +511,7 @@ function SecuritySettingsPage() {
                     <img
                       src={enrollment.qrCode}
                       alt="Authenticator QR code"
-                      className="mx-auto h-48 w-48 rounded-md border border-border bg-white p-2"
+                      className="mx-auto h-48 w-48 rounded-md border border-border bg-background p-2"
                     />
                   ) : null}
                   <div className="space-y-1.5">

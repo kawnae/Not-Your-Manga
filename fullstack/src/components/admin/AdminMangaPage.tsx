@@ -750,7 +750,7 @@ export function AdminMangaPage() {
         }}
       >
         <DialogContent
-          overlayClassName="bg-black/50"
+          overlayClassName="bg-[rgb(var(--overlay)/0.5)]"
           className="flex max-h-[100dvh] w-full max-w-[min(880px,100vw)] flex-col gap-0 overflow-hidden p-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[90vh]"
         >
           <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-6 py-5 text-left">

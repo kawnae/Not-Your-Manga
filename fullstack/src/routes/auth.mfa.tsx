@@ -145,7 +145,7 @@ function MfaChallengePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent">
       <SiteHeader />
 
       <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
@@ -193,7 +193,7 @@ function MfaChallengePage() {
                         value={factor.id}
                         checked={selected?.id === factor.id}
                         onChange={() => setSelectedFactorId(factor.id)}
-                        className="h-4 w-4 border-border text-accent focus:ring-accent/25"
+                        className="h-4 w-4 border-border text-primary focus:ring-primary/25"
                       />
                       <span className="truncate">
                         {factor.friendlyName || "Authenticator"}

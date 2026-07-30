@@ -593,7 +593,7 @@ function ReaderPage() {
         {/* Progress bar */}
         <div className="h-0.5 w-full bg-border">
           <div
-            className="h-full bg-accent transition-[width] duration-150"
+            className="h-full bg-primary transition-[width] duration-150"
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         </div>
@@ -624,7 +624,7 @@ function ReaderPage() {
                     min={40}
                     max={100}
                     defaultValue={90}
-                    className="mt-2 w-full accent-[color:var(--accent)]"
+                    className="mt-2 w-full accent-primary"
                   />
                 </div>
               </div>
@@ -659,7 +659,7 @@ function ReaderPage() {
                 width={page.width ?? undefined}
                 height={page.height ?? undefined}
                 decoding="async"
-                className="mx-auto block w-full max-w-full rounded-sm bg-black/20"
+                className="mx-auto block w-full max-w-full rounded-sm bg-[rgb(var(--overlay)/0.2)]"
                 style={
                   page.width && page.height
                     ? { aspectRatio: `${page.width} / ${page.height}` }
@@ -696,7 +696,7 @@ function ReaderPage() {
                 to="/manga/$slug/chapter/$chapterId"
                 params={{ slug: manga.slug, chapterId: nextChapterId }}
                 onClick={() => flushSave()}
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
               >
                 Next chapter
                 <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
@@ -742,7 +742,7 @@ function ReaderPage() {
               to="/manga/$slug/chapter/$chapterId"
               params={{ slug: manga.slug, chapterId: nextChapterId }}
               onClick={() => flushSave()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
             >
               Next
               <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
@@ -787,7 +787,7 @@ function SettingGroup({
             className={
               "rounded px-3 py-1 text-xs transition " +
               (o === active
-                ? "bg-accent text-accent-foreground"
+                ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground")
             }
           >

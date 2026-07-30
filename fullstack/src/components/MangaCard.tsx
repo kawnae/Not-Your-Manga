@@ -37,14 +37,14 @@ export function MangaCard({
         {progress !== null && (
           <div className="h-1 w-full bg-surface">
             <div
-              className="h-full bg-accent"
+              className="h-full bg-primary"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
         )}
       </div>
       <div className="mt-3 space-y-1">
-        <h3 className="font-display text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-accent">
+        <h3 className="font-display text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-secondary">
           {manga.title}
         </h3>
         <p className="font-meta text-xs text-muted-foreground">

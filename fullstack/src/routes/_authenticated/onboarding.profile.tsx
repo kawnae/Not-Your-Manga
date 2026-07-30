@@ -102,7 +102,7 @@ function OnboardingProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent">
       <SiteHeader />
       <main className="mx-auto max-w-md px-4 py-12 sm:px-6">
         <h1 className="font-display text-3xl font-semibold tracking-tight">

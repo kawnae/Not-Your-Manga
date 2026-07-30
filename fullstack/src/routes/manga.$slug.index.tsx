@@ -113,7 +113,7 @@ function MangaDetailPage() {
       : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-transparent text-foreground">
       <SiteHeader />
 
       <div className="mx-auto max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
@@ -133,7 +133,7 @@ function MangaDetailPage() {
                   className="aspect-[3/4] w-full object-cover"
                 />
               ) : (
-                <div className="flex aspect-[3/4] w-full items-center justify-center bg-[linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))] px-3 text-center font-meta text-xs text-muted-foreground">
+                <div className="flex aspect-[3/4] w-full items-center justify-center bg-[linear-gradient(160deg,var(--surface),var(--background))] px-3 text-center font-meta text-xs text-muted-foreground">
                   No cover
                 </div>
               )}
@@ -146,7 +146,7 @@ function MangaDetailPage() {
                     slug: manga.slug,
                     chapterId: continueChapter.chapterId,
                   }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                 >
                   <BookOpen className="h-4 w-4" strokeWidth={1.75} />
                   {continueReadingLabel(continueChapter.chapterNumber)}
@@ -155,7 +155,7 @@ function MangaDetailPage() {
                 <Link
                   to="/manga/$slug/chapter/$chapterId"
                   params={{ slug: manga.slug, chapterId: latestChapter.id }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                 >
                   <BookOpen className="h-4 w-4" strokeWidth={1.75} />
                   Read now

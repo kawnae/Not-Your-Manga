@@ -275,7 +275,7 @@ function TermsContent() {
             href={FOOTER_GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent underline-offset-4 hover:underline"
+            className="text-secondary underline-offset-4 hover:underline"
           >
             {FOOTER_GITHUB_URL}
           </a>
@@ -398,7 +398,7 @@ function PrivacyContent() {
             href={FOOTER_GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent underline-offset-4 hover:underline"
+            className="text-secondary underline-offset-4 hover:underline"
           >
             {FOOTER_GITHUB_URL}
           </a>

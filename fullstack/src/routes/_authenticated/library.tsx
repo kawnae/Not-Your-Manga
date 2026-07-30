@@ -239,7 +239,7 @@ function LibraryPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-transparent text-foreground">
       <SiteHeader />
 
       <div className="mx-auto max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
@@ -255,7 +255,7 @@ function LibraryPage() {
                 className="grid h-16 w-16 shrink-0 place-items-center rounded-full font-display text-xl font-semibold text-primary-foreground sm:h-20 sm:w-20 sm:text-2xl"
                 style={{
                   background:
-                    "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+                    "linear-gradient(135deg, var(--primary), var(--accent))",
                 }}
               >
                 {(user.displayName ?? user.username ?? user.email ?? "?")
@@ -310,7 +310,7 @@ function LibraryPage() {
           {sidebarOpen && (
             <div className="fixed inset-0 z-40 lg:hidden">
               <div
-                className="absolute inset-0 bg-black/60"
+                className="absolute inset-0 bg-[rgb(var(--overlay)/0.6)]"
                 onClick={() => setSidebarOpen(false)}
               />
               <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] overflow-y-auto border-r border-border bg-card p-3">
@@ -367,7 +367,7 @@ function LibraryPage() {
                         className={
                           "whitespace-nowrap rounded-md px-3.5 py-1.5 font-meta text-sm transition " +
                           (isActive
-                            ? "bg-accent/15 text-accent"
+                            ? "bg-secondary/15 text-secondary"
                             : "text-muted-foreground hover:bg-surface hover:text-foreground")
                         }
                       >
@@ -398,14 +398,14 @@ function LibraryPage() {
                     className={
                       "inline-flex h-10 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition " +
                       (filtersOpen || activeFilterCount > 0
-                        ? "border-accent/50 bg-accent/10 text-accent"
-                        : "border-border bg-surface text-foreground hover:border-accent/40 hover:text-accent")
+                        ? "border-secondary/50 bg-secondary/10 text-secondary"
+                        : "border-border bg-surface text-foreground hover:border-secondary/40 hover:text-secondary")
                     }
                   >
                     <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
                     Advanced filters
                     {activeFilterCount > 0 && (
-                      <span className="ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-foreground">
+                      <span className="ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
                         {activeFilterCount}
                       </span>
                     )}
@@ -432,7 +432,7 @@ function LibraryPage() {
                               className={
                                 "rounded-full border px-3 py-1 font-meta text-xs transition " +
                                 (on
-                                  ? "border-accent/50 bg-accent/15 text-accent"
+                                  ? "border-accent/50 bg-secondary/15 text-secondary"
                                   : "border-border bg-surface text-muted-foreground hover:text-foreground")
                               }
                             >
@@ -454,7 +454,7 @@ function LibraryPage() {
                           step={0.5}
                           value={minRating}
                           onChange={(e) => setMinRating(Number(e.target.value))}
-                          className="w-full accent-[oklch(0.63_0.11_170)]"
+                          className="w-full accent-primary"
                         />
                       </FilterGroup>
                     </div>
@@ -467,7 +467,7 @@ function LibraryPage() {
                       <button
                         type="button"
                         onClick={clearFilters}
-                        className="rounded-md border border-border bg-surface px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-accent/40 hover:text-accent"
+                        className="rounded-md border border-border bg-surface px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
                       >
                         Clear all
                       </button>
@@ -487,7 +487,7 @@ function LibraryPage() {
                           className={
                             "rounded-full border px-3 py-1 font-meta text-xs transition " +
                             (isActive
-                              ? "border-accent/50 bg-accent/10 text-accent"
+                              ? "border-secondary/50 bg-secondary/10 text-secondary"
                               : "border-border bg-surface text-muted-foreground hover:text-foreground")
                           }
                         >
@@ -504,7 +504,7 @@ function LibraryPage() {
                       className={
                         "rounded p-1.5 transition " +
                         (view === "grid"
-                          ? "bg-accent/15 text-accent"
+                          ? "bg-secondary/15 text-secondary"
                           : "text-muted-foreground hover:text-foreground")
                       }
                     >
@@ -516,7 +516,7 @@ function LibraryPage() {
                       className={
                         "rounded p-1.5 transition " +
                         (view === "list"
-                          ? "bg-accent/15 text-accent"
+                          ? "bg-secondary/15 text-secondary"
                           : "text-muted-foreground hover:text-foreground")
                       }
                     >
@@ -538,7 +538,7 @@ function LibraryPage() {
                     {library.length === 0 ? (
                       <Link
                         to="/"
-                        className="mt-4 inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                        className="mt-4 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                       >
                         Browse catalogue
                       </Link>
@@ -590,7 +590,7 @@ function SidebarList({
               className={
                 "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left font-meta text-sm transition " +
                 (isActive
-                  ? "bg-accent/15 text-accent"
+                  ? "bg-secondary/15 text-secondary"
                   : "text-muted-foreground hover:bg-surface hover:text-foreground")
               }
             >
@@ -623,19 +623,19 @@ function LibraryCard({ item }: { item: PublicLibraryItem }) {
               className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))] font-meta text-[10px] text-muted-foreground">
+            <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,var(--surface),var(--background))] font-meta text-[10px] text-muted-foreground">
               No cover
             </div>
           )}
         </div>
         {progress ? (
           <div className="h-0.5 w-full bg-border">
-            <div className="h-full bg-accent" style={{ width: "100%" }} />
+            <div className="h-full bg-primary" style={{ width: "100%" }} />
           </div>
         ) : null}
       </div>
       <div className="mt-2.5 space-y-1">
-        <h3 className="line-clamp-2 font-display text-sm font-medium text-foreground group-hover:text-accent">
+        <h3 className="line-clamp-2 font-display text-sm font-medium text-foreground group-hover:text-secondary">
           {manga.title}
         </h3>
         <p className="font-meta text-[11px] text-muted-foreground">
@@ -673,7 +673,7 @@ function LibraryRow({ item }: { item: PublicLibraryItem }) {
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))] font-meta text-[8px] text-muted-foreground">
+          <div className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,var(--surface),var(--background))] font-meta text-[8px] text-muted-foreground">
             —
           </div>
         )}
@@ -823,7 +823,7 @@ function LibraryProfileEditor() {
           className="grid h-20 w-20 shrink-0 place-items-center rounded-full font-display text-2xl font-semibold text-primary-foreground"
           style={{
             background:
-              "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+              "linear-gradient(135deg, var(--primary), var(--accent))",
           }}
         >
           {([...label][0] || "?").toUpperCase()}
@@ -835,7 +835,7 @@ function LibraryProfileEditor() {
           </p>
           <button
             type="button"
-            className="mt-2 rounded-md border border-border bg-surface px-3 py-1 font-meta text-xs text-foreground transition hover:border-accent/40 hover:text-accent"
+            className="mt-2 rounded-md border border-border bg-surface px-3 py-1 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
           >
             Change avatar
           </button>
@@ -911,7 +911,7 @@ function LibraryProfileEditor() {
           height: 2.5rem;
           width: 100%;
           border-radius: 0.375rem;
-          border: 1px solid hsl(var(--border, 0 0% 90%));
+          border: 1px solid var(--border);
           background: var(--surface, transparent);
           padding-left: 0.75rem;
           padding-right: 0.75rem;
@@ -920,8 +920,8 @@ function LibraryProfileEditor() {
         }
         .input-base:focus {
           outline: none;
-          border-color: oklch(0.63 0.11 170);
-          box-shadow: 0 0 0 2px oklch(0.63 0.11 170 / 0.25);
+          border-color: var(--ring);
+          box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent);
         }
         .input-base:disabled {
           opacity: 0.7;

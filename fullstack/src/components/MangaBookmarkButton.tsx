@@ -110,7 +110,7 @@ export function MangaBookmarkButton({
         ) : (
           <Bookmark
             className={
-              "h-4 w-4 " + (bookmarked ? "fill-current text-accent" : "")
+              "h-4 w-4 " + (bookmarked ? "fill-current text-secondary" : "")
             }
             strokeWidth={1.5}
           />
@@ -131,7 +131,7 @@ export function MangaBookmarkButton({
         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
       ) : bookmarked ? (
         <Bookmark
-          className="h-4 w-4 fill-current text-accent"
+          className="h-4 w-4 fill-current text-secondary"
           strokeWidth={1.75}
         />
       ) : (
