@@ -12,6 +12,9 @@ export const THEME_STORAGE_KEY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
+/** Matches the light-dark expand demo transition timing. */
+export const THEME_TRANSITION_MS = 500;
+
 export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
 }
@@ -69,4 +72,82 @@ export function persistTheme(theme: Theme): void {
 export function setThemePreference(theme: Theme): void {
   applyTheme(theme);
   persistTheme(theme);
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function resolveToggleOrigin(
+  event: Pick<MouseEvent, "clientX" | "clientY" | "currentTarget">,
+): { x: number; y: number } {
+  const target = event.currentTarget;
+  if (target instanceof Element) {
+    const rect = target.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    };
+  }
+  return { x: event.clientX, y: event.clientY };
+}
+
+/**
+ * Apply a theme with a circular expand transition originating from the
+ * toggle control (adapted from the light-dark-effect blender expand).
+ */
+export async function setThemePreferenceWithTransition(
+  theme: Theme,
+  event: Pick<MouseEvent, "clientX" | "clientY" | "currentTarget">,
+): Promise<void> {
+  if (typeof document === "undefined") {
+    setThemePreference(theme);
+    return;
+  }
+
+  if (getDocumentTheme() === theme) return;
+
+  const canTransition =
+    !prefersReducedMotion() &&
+    typeof document.startViewTransition === "function";
+
+  if (!canTransition) {
+    setThemePreference(theme);
+    return;
+  }
+
+  const { x, y } = resolveToggleOrigin(event);
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  const transition = document.startViewTransition(() => {
+    setThemePreference(theme);
+  });
+
+  try {
+    await transition.ready;
+  } catch {
+    return;
+  }
+
+  document.documentElement.animate(
+    {
+      clipPath: [
+        `circle(0px at ${x}px ${y}px)`,
+        `circle(${endRadius}px at ${x}px ${y}px)`,
+      ],
+    },
+    {
+      duration: THEME_TRANSITION_MS,
+      easing: "ease",
+      pseudoElement: "::view-transition-new(root)",
+    },
+  );
 }

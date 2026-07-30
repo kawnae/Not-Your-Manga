@@ -3,6 +3,8 @@ export const publicCatalogueQueryKeys = {
   manga: () => [...publicCatalogueQueryKeys.all, "manga"] as const,
   mangaList: (filters: unknown) =>
     [...publicCatalogueQueryKeys.manga(), "list", filters] as const,
+  liveSearch: (query: string, limit = 6) =>
+    [...publicCatalogueQueryKeys.manga(), "live-search", query, limit] as const,
   mangaDetail: (slug: string) =>
     [...publicCatalogueQueryKeys.manga(), "detail", slug] as const,
   chapters: (slug: string) =>

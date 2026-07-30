@@ -24,8 +24,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth.functions";
 import type { AuthUser } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
-export function UserMenu({ user }: { user: AuthUser }) {
+export function UserMenu({
+  user,
+  className,
+}: {
+  user: AuthUser;
+  className?: string;
+}) {
   const navigate = useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -46,7 +53,10 @@ export function UserMenu({ user }: { user: AuthUser }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2 pr-2.5 text-sm text-foreground transition hover:bg-surface"
+          className={cn(
+            "inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2 pr-2.5 text-sm text-foreground transition hover:bg-surface",
+            className,
+          )}
           aria-label="Open account menu"
         >
           <span
@@ -54,7 +64,7 @@ export function UserMenu({ user }: { user: AuthUser }) {
             className="grid h-6 w-6 place-items-center rounded-full font-display text-[11px] font-semibold text-primary-foreground"
             style={{
               background:
-                "linear-gradient(135deg, oklch(0.474 0.075 173), oklch(0.63 0.11 170))",
+                "linear-gradient(135deg, var(--primary), var(--accent))",
             }}
           >
             {user.initial}

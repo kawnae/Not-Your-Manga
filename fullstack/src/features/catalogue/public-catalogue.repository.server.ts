@@ -29,8 +29,16 @@ import {
   buildPageUrl,
   clampPageNumber,
   findAdjacentChapterIds,
+  formatPublicChapterLabel,
 } from "./public-catalogue.mappers.ts";
-import type { ListPublicMangaInput } from "./public-catalogue.schemas.ts";
+import type {
+  ListPublicMangaInput,
+  LiveSearchPublishedMangaInput,
+} from "./public-catalogue.schemas.ts";
+import {
+  compareMangaSearchRelevance,
+  mangaMatchesSearchQuery,
+} from "./public-catalogue.search.ts";
 import type {
   PublicChapterPage,
   PublicChapterReader,
@@ -41,6 +49,8 @@ import type {
   PublicMangaCard,
   PublicMangaDetail,
   PublicMangaListResult,
+  PublicMangaLiveSearchItem,
+  PublicMangaLiveSearchResult,
   PublicReadingProgress,
 } from "./public-catalogue.types.ts";
 
@@ -179,39 +189,56 @@ async function fetchLatestChapters(
   return latest;
 }
 
+const EMPTY_MANGA_ID = "00000000-0000-0000-0000-000000000000";
+/** Safety cap when ranking/filtering search candidates in memory. */
+const SEARCH_CANDIDATE_LIMIT = 2_000;
+
+function normalizeGenreSlugs(input: ListPublicMangaInput): string[] {
+  const slugs = [
+    ...(input.genreSlug ? [input.genreSlug] : []),
+    ...(input.genreSlugs ?? []),
+  ]
+    .map((slug) => slug.trim())
+    .filter(Boolean);
+  return [...new Set(slugs)];
+}
+
 async function resolveGenreFilterMangaIds(
   supabase: SupabaseClient,
-  genreSlug: string | null | undefined,
+  genreSlugs: string[],
 ): Promise<string[] | null> {
-  if (!genreSlug) return null;
+  if (genreSlugs.length === 0) return null;
 
-  const { data: genre, error: genreError } = await supabase
+  const { data: genres, error: genreError } = await supabase
     .from("genres")
-    .select("id")
-    .eq("slug", genreSlug)
-    .maybeSingle();
+    .select("id, slug")
+    .in("slug", genreSlugs);
 
   if (genreError) {
     throw mapCatalogueDbError(genreError, "genre");
   }
 
-  if (!genre) return [];
+  if (!genres || genres.length === 0) return [];
 
   const { data, error } = await supabase
     .from("manga_genres")
     .select("manga_id")
-    .eq("genre_id", genre.id);
+    .in(
+      "genre_id",
+      genres.map((genre) => genre.id),
+    );
 
   if (error) {
     throw mapCatalogueDbError(error, "genre");
   }
 
-  return (data ?? []).map((row) => row.manga_id);
+  return [...new Set((data ?? []).map((row) => row.manga_id))];
 }
 
-function applyPublicMangaFilters(
-  query: ReturnType<SupabaseClient["from"]>,
-  input: ListPublicMangaInput,
+function applyPublishedScopeFilters(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  input: Pick<ListPublicMangaInput, "seriesStatus">,
   genreMangaIds: string[] | null,
 ) {
   let filtered = query.eq("publication_status", "published");
@@ -219,37 +246,139 @@ function applyPublicMangaFilters(
   if (genreMangaIds !== null) {
     filtered =
       genreMangaIds.length === 0
-        ? filtered.eq("id", "00000000-0000-0000-0000-000000000000")
+        ? filtered.eq("id", EMPTY_MANGA_ID)
         : filtered.in("id", genreMangaIds);
   }
 
-  const trimmed = input.search.trim();
-  if (trimmed) {
-    const pattern = `%${trimmed}%`;
-    filtered = filtered.or(`title.ilike.${pattern},author.ilike.${pattern}`);
+  if (input.seriesStatus) {
+    filtered = filtered.eq("series_status", input.seriesStatus);
   }
 
   return filtered;
 }
 
 function applyPublicMangaSort(
-  query: ReturnType<SupabaseClient["from"]>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
   sort: ListPublicMangaInput["sort"],
 ) {
   switch (sort) {
     case "published_at":
       return query.order("published_at", { ascending: false });
     case "title":
+    case "title_asc":
       return query.order("title", { ascending: true });
+    case "title_desc":
+      return query.order("title", { ascending: false });
     case "rating":
       return query.order("rating_average", {
         ascending: false,
         referencedTable: "manga_statistics",
       });
+    case "relevance":
     case "updated_at":
     default:
       return query.order("updated_at", { ascending: false });
   }
+}
+
+function sortMangaCardRows(
+  rows: MangaCardQueryRow[],
+  sort: ListPublicMangaInput["sort"],
+  search: string,
+): MangaCardQueryRow[] {
+  const sorted = [...rows];
+  switch (sort) {
+    case "relevance":
+      sorted.sort((a, b) =>
+        compareMangaSearchRelevance(
+          {
+            id: a.id,
+            title: a.title,
+            alternativeTitles: a.alternative_titles,
+            author: a.author,
+          },
+          {
+            id: b.id,
+            title: b.title,
+            alternativeTitles: b.alternative_titles,
+            author: b.author,
+          },
+          search,
+        ),
+      );
+      break;
+    case "published_at":
+      sorted.sort((a, b) => {
+        const aTime = a.published_at ? Date.parse(a.published_at) : 0;
+        const bTime = b.published_at ? Date.parse(b.published_at) : 0;
+        return bTime - aTime;
+      });
+      break;
+    case "title_desc":
+      sorted.sort((a, b) =>
+        b.title.localeCompare(a.title, undefined, { sensitivity: "base" }),
+      );
+      break;
+    case "title":
+    case "title_asc":
+      sorted.sort((a, b) =>
+        a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
+      );
+      break;
+    case "rating":
+      sorted.sort((a, b) => {
+        const aRating =
+          unwrapStatistics(a.manga_statistics)?.rating_average ?? 0;
+        const bRating =
+          unwrapStatistics(b.manga_statistics)?.rating_average ?? 0;
+        return bRating - aRating;
+      });
+      break;
+    case "updated_at":
+    default:
+      sorted.sort(
+        (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
+      );
+      break;
+  }
+  return sorted;
+}
+
+function mapLiveSearchItem(card: PublicMangaCard): PublicMangaLiveSearchItem {
+  return {
+    id: card.id,
+    slug: card.slug,
+    title: card.title,
+    coverUrl: card.coverUrl,
+    author: card.author,
+    genres: card.genres.slice(0, 3),
+    latestChapterLabel: card.latestChapter
+      ? formatPublicChapterLabel(
+          card.latestChapter.chapterNumber,
+          card.latestChapter.title,
+        )
+      : null,
+  };
+}
+
+async function fetchPublishedMangaCandidates(
+  supabase: SupabaseClient,
+  input: Pick<ListPublicMangaInput, "seriesStatus">,
+  genreMangaIds: string[] | null,
+): Promise<MangaCardQueryRow[]> {
+  let query = supabase.from("manga").select(MANGA_CARD_SELECT);
+  query = applyPublishedScopeFilters(query, input, genreMangaIds);
+  query = query
+    .order("updated_at", { ascending: false })
+    .limit(SEARCH_CANDIDATE_LIMIT);
+
+  const { data, error } = await query;
+  if (error) {
+    throw mapCatalogueDbError(error, "manga");
+  }
+
+  return (data ?? []) as MangaCardQueryRow[];
 }
 
 export async function listPublishedManga(
@@ -258,8 +387,47 @@ export async function listPublishedManga(
   const supabase = createClient();
   const genreMangaIds = await resolveGenreFilterMangaIds(
     supabase,
-    input.genreSlug,
+    normalizeGenreSlugs(input),
   );
+  const search = input.search.trim();
+  const sort = search && input.sort === "relevance" ? "relevance" : input.sort;
+  const effectiveSort = !search && sort === "relevance" ? "updated_at" : sort;
+
+  // Text search needs alt-title matching + relevance ranking in memory.
+  if (search) {
+    const candidates = await fetchPublishedMangaCandidates(
+      supabase,
+      input,
+      genreMangaIds,
+    );
+    const matched = candidates.filter((row) =>
+      mangaMatchesSearchQuery(
+        {
+          id: row.id,
+          title: row.title,
+          alternativeTitles: row.alternative_titles,
+          author: row.author,
+        },
+        search,
+      ),
+    );
+    const sorted = sortMangaCardRows(matched, effectiveSort, search);
+    const from = (input.page - 1) * input.pageSize;
+    const pageRows = sorted.slice(from, from + input.pageSize);
+    const latestChapters = await fetchLatestChapters(
+      supabase,
+      pageRows.map((row) => row.id),
+    );
+
+    return {
+      items: pageRows.map((row) =>
+        mapMangaCardRow(row, latestChapters.get(row.id) ?? null),
+      ),
+      total: sorted.length,
+      page: input.page,
+      pageSize: input.pageSize,
+    };
+  }
 
   const from = (input.page - 1) * input.pageSize;
   const to = from + input.pageSize - 1;
@@ -267,8 +435,8 @@ export async function listPublishedManga(
   let query = supabase
     .from("manga")
     .select(MANGA_CARD_SELECT, { count: "exact" });
-  query = applyPublicMangaFilters(query, input, genreMangaIds);
-  query = applyPublicMangaSort(query, input.sort);
+  query = applyPublishedScopeFilters(query, input, genreMangaIds);
+  query = applyPublicMangaSort(query, effectiveSort);
 
   const { data, error, count } = await query.range(from, to);
 
@@ -289,6 +457,29 @@ export async function listPublishedManga(
     total: count ?? 0,
     page: input.page,
     pageSize: input.pageSize,
+  };
+}
+
+export async function searchPublishedMangaLive(
+  input: LiveSearchPublishedMangaInput,
+): Promise<PublicMangaLiveSearchResult> {
+  const query = input.query.trim();
+  if (query.length < 2) {
+    return { items: [] };
+  }
+
+  const result = await listPublishedManga({
+    search: query,
+    genreSlug: null,
+    genreSlugs: [],
+    seriesStatus: null,
+    sort: "relevance",
+    page: 1,
+    pageSize: input.limit,
+  });
+
+  return {
+    items: result.items.map(mapLiveSearchItem),
   };
 }
 

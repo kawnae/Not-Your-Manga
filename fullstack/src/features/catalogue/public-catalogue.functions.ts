@@ -27,6 +27,7 @@ import {
 import {
   getPublishedChapterInputSchema,
   listPublicMangaInputSchema,
+  liveSearchPublishedMangaInputSchema,
   mangaSlugInputSchema,
   relatedMangaInputSchema,
 } from "./public-catalogue.schemas";
@@ -38,6 +39,7 @@ import type {
   PublicMangaCard,
   PublicMangaDetail,
   PublicMangaListResult,
+  PublicMangaLiveSearchResult,
   PublicReadingProgress,
 } from "./public-catalogue.types";
 import * as repository from "./public-catalogue.repository.server";
@@ -85,6 +87,15 @@ export const listPublishedManga = createServerFn({ method: "POST" })
   .validator(listPublicMangaInputSchema)
   .handler(async ({ data }): Promise<CatalogueResult<PublicMangaListResult>> =>
     runPublicCatalogue(() => repository.listPublishedManga(data)),
+  );
+
+/** Public live search for navigation / mobile search overlay. */
+export const searchPublishedMangaLive = createServerFn({ method: "POST" })
+  .middleware([optionalAuthMiddleware])
+  .validator(liveSearchPublishedMangaInputSchema)
+  .handler(
+    async ({ data }): Promise<CatalogueResult<PublicMangaLiveSearchResult>> =>
+      runPublicCatalogue(() => repository.searchPublishedMangaLive(data)),
   );
 
 export const getPublishedManga = createServerFn({ method: "GET" })

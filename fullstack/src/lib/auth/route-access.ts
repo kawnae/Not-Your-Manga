@@ -56,6 +56,7 @@ export type RouteInventoryEntry = {
 export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
   { path: "/", category: "public", file: "index.tsx" },
   { path: "/browse", category: "public", file: "browse.tsx" },
+  { path: "/search", category: "public", file: "search.tsx" },
   {
     path: "/discover/random",
     category: "public",

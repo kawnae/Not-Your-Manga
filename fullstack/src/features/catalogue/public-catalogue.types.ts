@@ -50,6 +50,21 @@ export type PublicMangaListResult = {
   pageSize: number;
 };
 
+/** Compact payload for navigation live-search dropdowns. */
+export type PublicMangaLiveSearchItem = {
+  id: string;
+  slug: string;
+  title: string;
+  coverUrl: string | null;
+  author: string;
+  genres: PublicGenre[];
+  latestChapterLabel: string | null;
+};
+
+export type PublicMangaLiveSearchResult = {
+  items: PublicMangaLiveSearchItem[];
+};
+
 /** Page urls are same-origin media route paths (e.g. `/media/pages/uuid`). */
 export type PublicChapterPage = {
   id: string;

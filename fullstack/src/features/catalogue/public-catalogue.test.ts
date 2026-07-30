@@ -12,9 +12,17 @@ import {
 import {
   getPublishedChapterInputSchema,
   listPublicMangaInputSchema,
+  liveSearchPublishedMangaInputSchema,
   mangaSlugInputSchema,
   relatedMangaInputSchema,
 } from "./public-catalogue.schemas.ts";
+import {
+  buildIlikeOrFilter,
+  compareMangaSearchRelevance,
+  escapeIlikePattern,
+  mangaMatchesSearchQuery,
+  mangaSearchRelevanceRank,
+} from "./public-catalogue.search.ts";
 import {
   keysInvalidatedByBookmarkToggle,
   keysInvalidatedByReadingProgress,
@@ -78,11 +86,79 @@ describe("public catalogue mappers", () => {
   });
 });
 
+describe("public catalogue search ranking", () => {
+  const alma = {
+    id: "1",
+    title: "Alma",
+    alternativeTitles: ["アルマ"],
+    author: "A. Writer",
+  };
+  const almost = {
+    id: "2",
+    title: "Almost Home",
+    alternativeTitles: [],
+    author: "Someone",
+  };
+  const contains = {
+    id: "3",
+    title: "The Alma Chronicles",
+    alternativeTitles: [],
+    author: "Someone",
+  };
+  const altOnly = {
+    id: "4",
+    title: "Other",
+    alternativeTitles: ["Alma Night"],
+    author: "Someone",
+  };
+  const authorOnly = {
+    id: "5",
+    title: "Different",
+    alternativeTitles: [],
+    author: "Alma Sato",
+  };
+
+  it("matches title, alternative titles, and author case-insensitively", () => {
+    assert.equal(mangaMatchesSearchQuery(alma, "alma"), true);
+    assert.equal(mangaMatchesSearchQuery(altOnly, "alma"), true);
+    assert.equal(mangaMatchesSearchQuery(authorOnly, "ALMA"), true);
+    assert.equal(mangaMatchesSearchQuery(almost, "zzz"), false);
+  });
+
+  it("ranks exact, prefix, contains, alt title, then author", () => {
+    assert.equal(mangaSearchRelevanceRank(alma, "alma"), 0);
+    assert.equal(mangaSearchRelevanceRank(almost, "alm"), 1);
+    assert.equal(mangaSearchRelevanceRank(contains, "alma"), 2);
+    assert.equal(mangaSearchRelevanceRank(altOnly, "alma"), 3);
+    assert.equal(mangaSearchRelevanceRank(authorOnly, "alma"), 4);
+  });
+
+  it("sorts candidates by relevance then title", () => {
+    const sorted = [authorOnly, contains, alma, altOnly].sort((a, b) =>
+      compareMangaSearchRelevance(a, b, "alma"),
+    );
+    assert.deepEqual(
+      sorted.map((item) => item.id),
+      ["1", "3", "4", "5"],
+    );
+  });
+
+  it("escapes ILIKE wildcards and builds safe or filters", () => {
+    assert.equal(escapeIlikePattern("100%_off"), "100\\%\\_off");
+    assert.match(
+      buildIlikeOrFilter(["title", "author"], "a,b"),
+      /title\.ilike\."%a,b%",author\.ilike\."%a,b%"/,
+    );
+  });
+});
+
 describe("public catalogue schemas", () => {
   it("defaults list filters and enforces pagination limits", () => {
     const parsed = listPublicMangaInputSchema.parse({});
     assert.equal(parsed.search, "");
     assert.equal(parsed.genreSlug, undefined);
+    assert.deepEqual(parsed.genreSlugs, []);
+    assert.equal(parsed.seriesStatus, undefined);
     assert.equal(parsed.sort, "updated_at");
     assert.equal(parsed.page, 1);
     assert.equal(parsed.pageSize, 24);
@@ -93,6 +169,33 @@ describe("public catalogue schemas", () => {
     );
     assert.equal(
       listPublicMangaInputSchema.safeParse({ userId: "x" }).success,
+      false,
+    );
+    assert.equal(
+      listPublicMangaInputSchema.safeParse({ sort: "relevance" }).success,
+      true,
+    );
+    assert.equal(
+      listPublicMangaInputSchema.safeParse({
+        seriesStatus: "ongoing",
+        genreSlugs: ["action"],
+      }).success,
+      true,
+    );
+  });
+
+  it("validates live search input", () => {
+    assert.equal(
+      liveSearchPublishedMangaInputSchema.parse({ query: "  alma  " }).query,
+      "alma",
+    );
+    assert.equal(
+      liveSearchPublishedMangaInputSchema.parse({ query: "ab" }).limit,
+      6,
+    );
+    assert.equal(
+      liveSearchPublishedMangaInputSchema.safeParse({ query: "x".repeat(201) })
+        .success,
       false,
     );
   });
@@ -147,6 +250,14 @@ describe("public catalogue query keys", () => {
       "public",
       "catalogue",
       "manga",
+    ]);
+    assert.deepEqual(publicCatalogueQueryKeys.liveSearch("alma", 6), [
+      "public",
+      "catalogue",
+      "manga",
+      "live-search",
+      "alma",
+      6,
     ]);
     assert.deepEqual(publicCatalogueQueryKeys.mangaDetail("sakura"), [
       "public",
