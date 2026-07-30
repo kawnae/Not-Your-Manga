@@ -1,15 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, Clock } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { MangaCard } from "@/components/MangaCard";
-import {
-  listPublishedManga,
-  listPublicGenres,
-} from "@/features/catalogue/public-catalogue.functions";
+import { listPublishedManga } from "@/features/catalogue/public-catalogue.functions";
 import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
@@ -41,27 +38,12 @@ function HomePage() {
       return result.data;
     },
   });
-  const genresQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.genres(),
-    queryFn: async () => {
-      const result = await listPublicGenres();
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-  });
 
   const items = mangaQuery.data?.items ?? [];
   const featured = items[0] ?? null;
-  const trending = items;
-  const latest = [...items].sort((a, b) =>
-    (b.latestChapter?.publishedAt ?? "").localeCompare(
-      a.latestChapter?.publishedAt ?? "",
-    ),
-  );
-  const genres = genresQuery.data ?? [];
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-transparent text-foreground">
       <SiteHeader />
 
       <main id="main-content" className="flex-1">
@@ -76,7 +58,7 @@ function HomePage() {
                 </div>
               ) : featured ? (
                 <>
-                  <p className="font-meta text-xs uppercase tracking-[0.18em] text-accent">
+                  <p className="font-meta text-xs uppercase tracking-[0.18em] text-secondary">
                     Featured
                   </p>
                   <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
@@ -96,7 +78,7 @@ function HomePage() {
                     <Link
                       to="/manga/$slug"
                       params={{ slug: featured.slug }}
-                      className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+                      className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                     >
                       <BookOpen className="h-4 w-4" strokeWidth={1.75} />
                       Read now
@@ -113,7 +95,7 @@ function HomePage() {
                 </>
               ) : (
                 <>
-                  <BrandWordmark className="text-xl text-accent" />
+                  <BrandWordmark className="text-xl text-secondary" />
                   <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
                     A calm place to read
                   </h1>
@@ -134,7 +116,7 @@ function HomePage() {
                   />
                 </div>
               ) : (
-                <div className="aspect-[3/4] w-full rounded-md border border-border bg-[radial-gradient(circle_at_20%_20%,hsl(var(--accent)/0.25),transparent_45%),linear-gradient(160deg,hsl(var(--surface)),hsl(var(--background)))]" />
+                <div className="aspect-[3/4] w-full rounded-md border border-border bg-[radial-gradient(circle_at_20%_20%,color-mix(in_oklab,var(--accent)_25%,transparent),transparent_45%),linear-gradient(160deg,var(--surface),var(--background))]" />
               )}
             </div>
           </div>
@@ -146,19 +128,7 @@ function HomePage() {
           </div>
         ) : null}
 
-        {genres.length > 0 ? (
-          <section className="border-b border-border">
-            <div className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 py-6 sm:px-6 lg:px-8">
-              {genres.map((genre) => (
-                <span key={genre.id} className="tag-chip">
-                  {genre.name}
-                </span>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {trending.length > 0 ? (
+        {items.length > 0 ? (
           <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
             <div className="mb-6">
               <p className="font-meta text-xs uppercase tracking-[0.18em] text-muted-foreground">
@@ -169,27 +139,9 @@ function HomePage() {
               </h2>
             </div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {trending.map((manga) => (
+              {items.map((manga) => (
                 <MangaCard key={manga.id} manga={manga} />
               ))}
-            </div>
-          </section>
-        ) : null}
-
-        {latest.length > 0 ? (
-          <section className="border-t border-border">
-            <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-              <div className="mb-6 flex items-center gap-2">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <h2 className="font-display text-2xl font-semibold">
-                  Recently updated
-                </h2>
-              </div>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                {latest.map((manga) => (
-                  <MangaCard key={`latest-${manga.id}`} manga={manga} />
-                ))}
-              </div>
             </div>
           </section>
         ) : null}

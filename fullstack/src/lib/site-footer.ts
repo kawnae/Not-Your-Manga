@@ -1,7 +1,7 @@
 export const FOOTER_BRAND_LINE_ONE = "@ 2026 NotYourManga";
 
 export const FOOTER_BRAND_LINE_TWO =
-  "Explore and read weekly updated mangas \u2014 only the ones I have read";
+  "Explore and read weekly updated mangas \u2014 only the ones I have read.";
 
 export const FOOTER_GITHUB_URL = "https://github.com/kawnae/";
 

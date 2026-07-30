@@ -56,7 +56,10 @@ describe("site footer component contracts", () => {
 
   it("renders exact brand copy lines", () => {
     assert.equal(FOOTER_BRAND_LINE_ONE, "@ 2026 NotYourManga");
-    assert.match(FOOTER_BRAND_LINE_TWO, /only the ones I have read/);
+    assert.equal(
+      FOOTER_BRAND_LINE_TWO,
+      "Explore and read weekly updated mangas \u2014 only the ones I have read.",
+    );
     assert.match(footerSource, /FOOTER_BRAND_LINE_ONE/);
     assert.match(footerSource, /FOOTER_BRAND_LINE_TWO/);
     assert.match(constantsSource, /@ 2026 NotYourManga/);
@@ -140,7 +143,11 @@ describe("public route footer wiring", () => {
       assert.match(readSrc(file), /SiteFooter/);
     }
 
-    for (const file of ["routes/browse.tsx", "routes/information.tsx"]) {
+    for (const file of [
+      "routes/browse.tsx",
+      "routes/information.tsx",
+      "routes/search.tsx",
+    ]) {
       assert.match(readSrc(file), /PublicPageShell/);
     }
   });

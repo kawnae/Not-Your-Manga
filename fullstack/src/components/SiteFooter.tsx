@@ -76,7 +76,7 @@ function FooterNavColumn({
         {title}
       </h2>
       <nav aria-labelledby={headingId} className="mt-4">
-        <ul className="flex flex-col gap-1.5">{children}</ul>
+        <ul className="flex flex-col gap-0.5">{children}</ul>
       </nav>
     </div>
   );
@@ -103,13 +103,13 @@ function FooterInternalLink({ link }: { link: FooterNavLink }) {
 export function SiteFooter() {
   return (
     <footer className="border-t border-footer-heading/20 bg-footer-background text-footer-foreground">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(0,1fr))] lg:gap-8 xl:gap-10">
-          <div className="max-w-xs lg:col-span-1">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
+        <div className="grid gap-10 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-8 xl:gap-10">
+          <div className="flex max-w-xs flex-col gap-3">
             <Link
               to="/"
               aria-label="NotYourManga home"
-              className="inline-flex items-center gap-2.5"
+              className="flex w-fit items-center gap-2.5"
             >
               <BrandLogo size={42} surface="dark-surface" />
               <BrandWordmark
@@ -118,13 +118,15 @@ export function SiteFooter() {
                 className="text-[1.65rem] text-footer-foreground"
               />
             </Link>
-            <p className="mt-5 max-w-[17rem] text-left text-sm leading-relaxed text-footer-muted">
-              <span className="block">{FOOTER_BRAND_LINE_ONE}</span>
-              <span className="mt-2 block">{FOOTER_BRAND_LINE_TWO}</span>
+            <p className="max-w-[17rem] text-left text-sm leading-relaxed text-footer-muted">
+              {FOOTER_BRAND_LINE_ONE}
+            </p>
+            <p className="max-w-[17rem] text-left text-sm leading-relaxed text-footer-muted">
+              {FOOTER_BRAND_LINE_TWO}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-4 lg:gap-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:w-max lg:max-w-full lg:grid-cols-4 lg:justify-self-end lg:gap-8 xl:gap-10">
             <FooterNavColumn headingId="footer-discover" title="Discover">
               {discoverLinks.map((link) => (
                 <FooterInternalLink key={link.label} link={link} />
