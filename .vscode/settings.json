@@ -12,5 +12,10 @@
   "search.exclude": {
     "**/frontend": true,
     "**/backend": true
-  }
+  },
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "css.lint.unknownAtRules": "ignore",
+  "scss.lint.unknownAtRules": "ignore"
 }
