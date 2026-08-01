@@ -146,7 +146,7 @@
   --sidebar-ring: var(--ring);
 
   --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.05), 0 4px 12px rgb(1 5 4 / 0.07);
-  --nav-surface: rgb(255 255 255 / 0.62);
+  --nav-surface: rgb(255 255 255 / 0.88);
   --nav-foreground: #010504;
   --nav-search: #f0f0f0;
   --nav-search-dropdown: #fff;
@@ -157,10 +157,11 @@
   --nav-search-row-active: #e8e8e8;
   --nav-control-hover: rgb(1 5 4 / 0.06);
   --nav-control-border: rgb(1 5 4 / 0.12);
-  --nav-shadow: 0 10px 28px rgb(1 5 4 / 0.14), 0 24px 55px rgb(1 5 4 / 0.12);
+  --nav-shadow: none;
   --nav-blur: 12px;
   --nav-border: transparent;
-  /* Outer nav is rounded-2xl (16px); py-2 inset is 8px → concentric control radius */
+  --nav-glass-fill: color-mix(in srgb, white 42%, transparent);
+  /* Header controls stay slightly rounded; outer header is square */
   --nav-control-radius: 8px;
   --scrollbar-thumb: #c4c4c4;
   --scrollbar-thumb-hover: #a3a3a3;
@@ -211,7 +212,7 @@
   --sidebar-ring: var(--ring);
 
   --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.4), 0 4px 14px rgb(1 5 4 / 0.5);
-  --nav-surface: rgb(0 0 0 / 0.62);
+  --nav-surface: rgb(0 0 0 / 0.88);
   --nav-foreground: #fffdfa;
   --nav-search: #2a2a2a;
   --nav-search-dropdown: #2a2a2a;
@@ -222,9 +223,14 @@
   --nav-search-row-active: #3f3f3f;
   --nav-control-hover: rgb(255 255 255 / 0.1);
   --nav-control-border: rgb(255 255 255 / 0.2);
-  --nav-shadow: 0 10px 30px rgb(1 5 4 / 0.4), 0 24px 60px rgb(1 5 4 / 0.28);
+  --nav-shadow: none;
   --nav-blur: 12px;
   --nav-border: transparent;
+  --nav-glass-fill: color-mix(
+    in srgb,
+    var(--nym-dark-background) 78%,
+    transparent
+  );
   --scrollbar-thumb: #5a5a5a;
   --scrollbar-thumb-hover: #737373;
 }
@@ -256,6 +262,8 @@
     background-color: var(--color-background);
     color-scheme: light;
     overscroll-behavior: none;
+    scroll-padding-top: 4.5rem;
+    scrollbar-gutter: stable;
     /* Firefox */
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) var(--background);
@@ -370,14 +378,420 @@
   transform: translateY(var(--nym-brand-wordmark-lockup-nudge-y));
 }
 
-/* Floating site navigation shell — theme tokens drive surface, blur, shadow, edge */
-.nym-floating-nav {
-  background-color: var(--nav-surface);
+/* Full-width sticky site header — liquid glass always on; blends when empty */
+.nym-site-header {
+  position: sticky;
+  top: 0;
   color: var(--nav-foreground);
-  box-shadow: var(--nav-shadow);
-  border: 1px solid var(--nav-border);
-  -webkit-backdrop-filter: blur(var(--nav-blur));
-  backdrop-filter: blur(var(--nav-blur));
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+  border-bottom: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/*
+ * Liquid glass header backdrop — adapted from liquid-glass-background
+ * LiquidGlassButton specular + rim, using live backdrop-filter so page
+ * content under the sticky header is refracted. No bottom border/edge.
+ */
+.nym-liquid-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nym-liquid-glass__specular {
+  position: absolute;
+  inset: 0;
+  background: var(--nav-glass-fill);
+  background-image: radial-gradient(
+    circle at 50% 0%,
+    rgba(255, 255, 255, 0.08) 0%,
+    transparent 55%
+  );
+  -webkit-backdrop-filter: blur(6px) saturate(130%);
+  backdrop-filter: blur(6px) saturate(130%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 4%, transparent);
+}
+
+.nym-liquid-glass__rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.2;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, white 16%, transparent) 0%,
+    transparent 42%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 1px;
+}
+
+.dark .nym-liquid-glass__specular {
+  background: var(--nav-glass-fill);
+  background-image: none;
+  -webkit-backdrop-filter: blur(6px) saturate(130%);
+  backdrop-filter: blur(6px) saturate(130%);
+  box-shadow: none;
+}
+
+.dark .nym-liquid-glass__rim {
+  opacity: 0;
+  background: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .nym-liquid-glass__specular {
+    background: color-mix(in srgb, white 88%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dark .nym-liquid-glass__specular {
+    background: var(--nym-dark-background);
+    background-image: none;
+  }
+}
+
+/* Auth form shell — no card chrome; inherits page theme */
+.nym-auth-panel {
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Sign-up stepper — layered scaleX progress connector */
+.nym-signup-stepper {
+  --nym-signup-stepper-line-duration: 140ms;
+  --nym-signup-stepper-activate-duration: 140ms;
+}
+
+.nym-signup-stepper__connector {
+  height: 0.125rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nym-signup-stepper__connector-base,
+.nym-signup-stepper__connector-progress {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 9999px;
+}
+
+.nym-signup-stepper__connector-base {
+  background: var(--muted);
+}
+
+.nym-signup-stepper__connector-progress {
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--nym-signup-stepper-line-duration) ease-out;
+}
+
+.nym-signup-stepper__connector-progress[data-state="full"] {
+  transform: scaleX(1);
+}
+
+.nym-signup-stepper__connector-progress[data-direction="backward"] {
+  transition-timing-function: ease-in-out;
+}
+
+.nym-signup-stepper__indicator {
+  transition:
+    background-color var(--nym-signup-stepper-activate-duration) ease-out,
+    color var(--nym-signup-stepper-activate-duration) ease-out,
+    transform var(--nym-signup-stepper-activate-duration) ease-out;
+  transform: scale(1);
+}
+
+.nym-signup-stepper
+  [data-step="2"][data-state="inactive"]
+  .nym-signup-stepper__indicator {
+  transform: scale(0.94);
+}
+
+.nym-signup-stepper
+  [data-step="2"][data-state="active"]
+  .nym-signup-stepper__indicator {
+  transform: scale(1);
+}
+
+.nym-signup-stepper__title {
+  transition: color var(--nym-signup-stepper-activate-duration) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nym-signup-stepper {
+    --nym-signup-stepper-line-duration: 0ms;
+    --nym-signup-stepper-activate-duration: 0ms;
+  }
+
+  .nym-signup-stepper__connector-progress,
+  .nym-signup-stepper__indicator,
+  .nym-signup-stepper__title {
+    transition: none !important;
+  }
+
+  .nym-signup-stepper [data-step="2"] .nym-signup-stepper__indicator {
+    transform: none !important;
+  }
+}
+
+/* Sign-in ↔ Sign-up form route transition (opacity + translateY only) */
+.nym-auth-form-transition {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.nym-auth-form-transition--rest {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 240ms ease-out,
+    transform 240ms ease-out;
+}
+
+.nym-auth-form-transition--enter {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: none;
+}
+
+.nym-auth-form-transition--exit {
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nym-auth-form-transition,
+  .nym-auth-form-transition--rest,
+  .nym-auth-form-transition--enter,
+  .nym-auth-form-transition--exit {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    pointer-events: auto;
+  }
+}
+
+/* Underline auth fields with floating labels */
+.nym-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nym-auth-field-control {
+  position: relative;
+}
+
+.nym-auth-field-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 3.25rem;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid
+    color-mix(in oklab, var(--foreground) 18%, transparent);
+  background: transparent;
+  padding: 1.15rem 0 0.4rem;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: var(--foreground);
+  outline: none;
+  box-shadow: none;
+  transition: border-bottom-color 180ms ease-out;
+}
+
+.nym-auth-field-input--with-toggle {
+  padding-right: 2.5rem;
+}
+
+.nym-auth-field-input::placeholder {
+  color: transparent;
+  opacity: 0;
+}
+
+.dark .nym-auth-field-input {
+  border-bottom-color: color-mix(in oklab, #fff 22%, transparent);
+  color: #fff;
+}
+
+.nym-auth-field-input::-ms-reveal,
+.nym-auth-field-input::-ms-clear {
+  display: none;
+}
+
+.nym-auth-field-input:focus {
+  border-bottom-color: var(--primary);
+}
+
+.nym-auth-field-input[aria-invalid="true"] {
+  border-bottom-color: var(--destructive);
+}
+
+.nym-auth-field-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.nym-auth-field:has(.nym-auth-field-input:disabled) .nym-auth-field-label {
+  opacity: 0.65;
+}
+
+.nym-auth-field-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: color-mix(in oklab, var(--foreground) 45%, transparent);
+  pointer-events: none;
+  transform-origin: left center;
+  transition:
+    top 180ms ease-out,
+    transform 180ms ease-out,
+    font-size 180ms ease-out,
+    color 180ms ease-out;
+}
+
+.nym-auth-field-input--with-toggle ~ .nym-auth-field-label {
+  right: 2.5rem;
+  max-width: calc(100% - 2.5rem);
+}
+
+.dark .nym-auth-field-label {
+  color: color-mix(in oklab, #fff 45%, transparent);
+}
+
+.nym-auth-field-input:focus ~ .nym-auth-field-label,
+.nym-auth-field-input:not(:placeholder-shown) ~ .nym-auth-field-label,
+.nym-auth-field-input[data-filled="true"] ~ .nym-auth-field-label,
+.nym-auth-field-input:-webkit-autofill ~ .nym-auth-field-label {
+  top: 0.1rem;
+  transform: translateY(0);
+  font-size: 0.8125rem;
+}
+
+.nym-auth-field-input:focus ~ .nym-auth-field-label {
+  color: var(--primary);
+}
+
+.nym-auth-field-toggle {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: opacity 160ms ease-out;
+}
+
+.nym-auth-field-toggle:hover {
+  opacity: 0.8;
+}
+
+.nym-auth-field-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dark .nym-auth-field-toggle {
+  color: #fff;
+}
+
+.nym-auth-field-description {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+}
+
+.dark .nym-auth-field-description {
+  color: color-mix(in oklab, #fff 72%, transparent);
+}
+
+.nym-auth-field-input:-webkit-autofill,
+.nym-auth-field-input:-webkit-autofill:hover,
+.nym-auth-field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  transition: background-color 99999s ease-out;
+  box-shadow: none;
+  background-color: transparent !important;
+}
+
+.dark .nym-auth-field-input:-webkit-autofill,
+.dark .nym-auth-field-input:-webkit-autofill:hover,
+.dark .nym-auth-field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nym-auth-field-input,
+  .nym-auth-field-label,
+  .nym-auth-field-toggle {
+    transition: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .nym-auth-field-input {
+    font-size: 0.9375rem;
+  }
+
+  .nym-auth-field-label {
+    font-size: 1rem;
+  }
+
+  .nym-auth-field-input:focus ~ .nym-auth-field-label,
+  .nym-auth-field-input:not(:placeholder-shown) ~ .nym-auth-field-label,
+  .nym-auth-field-input[data-filled="true"] ~ .nym-auth-field-label,
+  .nym-auth-field-input:-webkit-autofill ~ .nym-auth-field-label {
+    font-size: 0.8125rem;
+  }
 }
 
 /* Nav Sign-in — scraped hover slide; height/radius match theme toggle */
@@ -399,7 +813,6 @@
   line-height: 1;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.5s;
   overflow: visible;
 }
 
@@ -414,7 +827,9 @@
   cursor: pointer;
   display: inline-block;
   position: relative;
-  transition: 0.5s;
+  transition:
+    padding-right 0.5s,
+    opacity 0.5s;
 }
 
 .nym-nav-sign-in span::after {
@@ -423,16 +838,36 @@
   opacity: 0;
   top: 0;
   right: -12px;
-  transition: 0.5s;
+  transition:
+    opacity 0.5s,
+    right 0.5s;
 }
 
-.nym-nav-sign-in:hover span {
+/* Prefer the JS hover class so remounts can restore pose without :hover gaps */
+.nym-nav-sign-in--hovered span {
   padding-right: 12px;
 }
 
-.nym-nav-sign-in:hover span::after {
+.nym-nav-sign-in--hovered span::after {
   opacity: 1;
   right: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nym-nav-sign-in:hover span {
+    padding-right: 12px;
+  }
+
+  .nym-nav-sign-in:hover span::after {
+    opacity: 1;
+    right: 0;
+  }
+}
+
+/* Snap to hovered pose after route remount — avoid replaying the enter animation */
+.nym-nav-sign-in--instant span,
+.nym-nav-sign-in--instant span::after {
+  transition: none !important;
 }
 
 @utility tag-chip {
