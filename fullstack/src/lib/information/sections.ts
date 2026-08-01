@@ -63,7 +63,7 @@ export function getInformationSectionMeta(section: InformationSection) {
   );
 }
 
-export const LEGAL_LAST_UPDATED = "29 July 2026";
+export const LEGAL_LAST_UPDATED = "1 August 2026";
 
 export const FAQ_ITEMS = [
   {

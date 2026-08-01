@@ -185,7 +185,16 @@ function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection title="3. Accounts">
+      <LegalSection title="3. Eligibility">
+        <p>
+          You must be at least 16 years old to create an account or use
+          account-based features on NotYourManga. If you are under the age of
+          majority where you live, you must have permission from a parent or
+          legal guardian.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="4. Accounts">
         <p>You are responsible for:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>Providing accurate account information</li>
@@ -202,7 +211,7 @@ function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection title="4. Acceptable use">
+      <LegalSection title="5. Acceptable use">
         <p>You must not:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>Attempt to bypass authentication or authorization</li>
@@ -218,7 +227,7 @@ function TermsContent() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="5. User-submitted content">
+      <LegalSection title="6. User-submitted content">
         <p>
           You remain responsible for comments, ratings, and other content you
           submit. NotYourManga may display, moderate, or remove submitted
@@ -227,7 +236,7 @@ function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection title="6. Content and availability">
+      <LegalSection title="7. Content and availability">
         <p>
           Catalogue information and chapter availability may change. Features
           may be modified, suspended, or removed. Continuous or error-free
@@ -236,7 +245,7 @@ function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Intellectual property">
+      <LegalSection title="8. Intellectual property">
         <p>
           The NotYourManga name, interface, original software, and original
           design elements belong to the project. Third-party manga names,
@@ -246,28 +255,28 @@ function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Suspension and termination">
+      <LegalSection title="9. Suspension and termination">
         <p>
           Access may be restricted or terminated when a user violates these
           terms, abuses the service, or creates security or legal risk.
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Disclaimer">
+      <LegalSection title="10. Disclaimer">
         <p>
           The service is provided on an &ldquo;as available&rdquo; basis.
           Information on the site may contain errors or become outdated.
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Changes to these terms">
+      <LegalSection title="11. Changes to these terms">
         <p>
           These terms may be updated from time to time. The displayed
           last-updated date will change when revisions are made.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Contact">
+      <LegalSection title="12. Contact">
         <p>
           Questions about these terms may be raised through the public
           NotYourManga GitHub profile linked in the footer (
