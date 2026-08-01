@@ -19,9 +19,10 @@ Do not paste either key into chat.
 In `fullstack/.env.local` (gitignored):
 
 ```bash
-# Option 1 — Cloudflare always-pass test keys (documented)
+# Option 1 — Local offline bypass (recommended for UI work)
 TURNSTILE_USE_TEST_KEYS=1
 VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_HOSTNAMES=localhost,127.0.0.1
 CSP_MODE=report-only
 
@@ -30,6 +31,34 @@ CSP_MODE=report-only
 # TURNSTILE_SECRET_KEY=<secret>
 # TURNSTILE_HOSTNAMES=localhost,127.0.0.1
 ```
+
+With Option 1, the auth forms skip the Cloudflare widget and use an offline
+bypass token. Server verification accepts that token only when
+`TURNSTILE_USE_TEST_KEYS=1` and the runtime is development.
+
+Restart `npm run dev` after changing these values — Vite inlines
+`VITE_TURNSTILE_SITE_KEY` at startup.
+
+If the Cloudflare widget still appears on localhost, your shell may be
+exporting the production key (which overrides `.env` files). Check with:
+
+```bash
+printenv VITE_TURNSTILE_SITE_KEY
+```
+
+If it prints a real `0x…` key, clear it and restart:
+
+```bash
+unset VITE_TURNSTILE_SITE_KEY
+npm run dev
+```
+
+In development, `vite.config.ts` also forces `fullstack/.env.local` over
+inherited shell exports so this is less likely to recur.
+
+Do **not** use the production site key (`wrangler.jsonc`) on localhost; it
+only allows `app.notyourmanga.workers.dev` and fails with Turnstile error
+`110200` (domain not authorized).
 
 Test keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
 

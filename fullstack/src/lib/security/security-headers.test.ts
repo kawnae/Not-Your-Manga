@@ -322,6 +322,34 @@ describe("Turnstile verification", () => {
     );
   });
 
+  it("accepts the local bypass token only with TURNSTILE_USE_TEST_KEYS in development", async () => {
+    const { TURNSTILE_LOCAL_DEV_BYPASS_TOKEN } =
+      await import("./turnstile.schemas.ts");
+
+    await verifyTurnstileToken({
+      token: TURNSTILE_LOCAL_DEV_BYPASS_TOKEN,
+      action: "user_sign_in",
+      env: {
+        NODE_ENV: "development",
+        APP_URL: "http://localhost:8080",
+        TURNSTILE_USE_TEST_KEYS: "1",
+      },
+    });
+
+    await assert.rejects(() =>
+      verifyTurnstileToken({
+        token: TURNSTILE_LOCAL_DEV_BYPASS_TOKEN,
+        action: "user_sign_in",
+        env: {
+          NODE_ENV: "production",
+          APP_URL: "https://app.notyourmanga.workers.dev",
+          TURNSTILE_USE_TEST_KEYS: "1",
+          TURNSTILE_SECRET_KEY: "secret",
+        },
+      }),
+    );
+  });
+
   it("validates action and hostname from siteverify", async () => {
     const fetchImpl: typeof fetch = async () =>
       new Response(

@@ -6,6 +6,7 @@ import {
 } from "./security-config.server.ts";
 import { TurnstileError } from "./turnstile.errors.ts";
 import {
+  TURNSTILE_LOCAL_DEV_BYPASS_TOKEN,
   TURNSTILE_TEST_SECRET_PASS,
   type TurnstileAction,
 } from "./turnstile.schemas.ts";
@@ -95,6 +96,15 @@ export async function verifyTurnstileToken(
   const token = input.token?.trim() ?? "";
   if (!token || token.length > 2048) {
     throw new TurnstileError("missing");
+  }
+
+  // Offline local bypass — never available when NODE_ENV/APP_URL look like production.
+  if (
+    isDevelopmentRuntime(env) &&
+    env.TURNSTILE_USE_TEST_KEYS === "1" &&
+    token === TURNSTILE_LOCAL_DEV_BYPASS_TOKEN
+  ) {
+    return;
   }
 
   const secret = getTurnstileSecret(env);

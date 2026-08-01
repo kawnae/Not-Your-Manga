@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -9,8 +12,40 @@ import {
   type UserConfig,
 } from "vite";
 
+/**
+ * In development, prefer `fullstack/.env.local` over inherited shell exports.
+ * Vite/loadEnv otherwise lets process.env win — a stale production
+ * `VITE_TURNSTILE_SITE_KEY` in the shell causes Turnstile 110200 on localhost.
+ */
+function applyDevEnvLocalOverrides(cwd: string): void {
+  const envLocalPath = path.resolve(cwd, ".env.local");
+  if (!fs.existsSync(envLocalPath)) return;
+
+  for (const line of fs.readFileSync(envLocalPath, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    process.env[key] = value;
+  }
+}
+
 export default defineConfig(({ command, mode }): UserConfig => {
-  const loadedEnv = loadEnv(mode, process.cwd(), "VITE_");
+  const cwd = process.cwd();
+  if (mode === "development") {
+    applyDevEnvLocalOverrides(cwd);
+  }
+
+  const loadedEnv = loadEnv(mode, cwd, "VITE_");
   const envDefine: Record<string, string> = {};
 
   for (const [key, value] of Object.entries(loadedEnv)) {
@@ -230,6 +265,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
         "react/jsx-runtime",
         "react/jsx-dev-runtime",
         "react-icons/fa",
+        "react-icons/fc",
       ],
       ignoreOutdatedRequests: true,
     },

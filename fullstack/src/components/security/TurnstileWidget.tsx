@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef } from "react";
 
-import { TURNSTILE_SCRIPT_ORIGIN } from "@/lib/security/turnstile-public";
+import {
+  getLocalTurnstileBypassToken,
+  isTurnstileLocalTestMode,
+  TURNSTILE_SCRIPT_ORIGIN,
+} from "@/lib/security/turnstile-public";
 import type { TurnstileAction } from "@/lib/security/turnstile.schemas";
 
 type TurnstileApi = {
@@ -92,8 +96,20 @@ export function TurnstileWidget({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const reactId = useId();
+  const localBypass = isTurnstileLocalTestMode();
+  const bypassToken = getLocalTurnstileBypassToken();
 
   useEffect(() => {
+    if (!localBypass || !bypassToken) return;
+    onToken(bypassToken);
+    return () => {
+      onToken(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onToken is stable enough via parent
+  }, [localBypass, bypassToken, action, resetSignal]);
+
+  useEffect(() => {
+    if (localBypass) return;
     if (!siteKey || !containerRef.current) return;
     let cancelled = false;
 
@@ -135,15 +151,31 @@ export function TurnstileWidget({
     };
     // Re-render widget when site key / action changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onToken is stable enough via parent
-  }, [siteKey, action, reactId]);
+  }, [siteKey, action, reactId, localBypass]);
 
   useEffect(() => {
     if (!resetSignal) return;
+    if (localBypass && bypassToken) {
+      onToken(bypassToken);
+      return;
+    }
     onToken(null);
     if (widgetIdRef.current && window.turnstile) {
       window.turnstile.reset(widgetIdRef.current);
     }
-  }, [resetSignal, onToken]);
+  }, [resetSignal, onToken, localBypass, bypassToken]);
+
+  if (localBypass) {
+    return (
+      <p
+        className={className ?? "text-sm text-muted-foreground"}
+        data-turnstile-action={action}
+        data-turnstile-local-bypass="1"
+      >
+        Local verification bypass is active.
+      </p>
+    );
+  }
 
   if (!siteKey) {
     return (

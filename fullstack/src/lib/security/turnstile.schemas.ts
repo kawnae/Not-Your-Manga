@@ -29,3 +29,9 @@ export const turnstileFieldSchema = z
 /** Documented Cloudflare test keys for local development only. */
 export const TURNSTILE_TEST_SITE_KEY_PASS = "1x00000000000000000000AA";
 export const TURNSTILE_TEST_SECRET_PASS = "1x0000000000000000000000000000000AA";
+
+/**
+ * Offline local-dev bypass token. Accepted only when
+ * `TURNSTILE_USE_TEST_KEYS=1` in a development runtime — never in production.
+ */
+export const TURNSTILE_LOCAL_DEV_BYPASS_TOKEN = "nym-local-turnstile-bypass";
