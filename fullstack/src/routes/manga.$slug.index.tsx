@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Bookmark, PlayCircle, Star } from "lucide-react";
+import { BookOpen, Bookmark, Star } from "lucide-react";
 import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -103,7 +103,6 @@ function MangaDetailPage() {
     },
   });
 
-  const latestChapter = chapters[0] ?? null;
   const firstChapter = chapters[chapters.length - 1] ?? null;
   const continueProgress = progressQuery.data ?? null;
   const continueChapter =
@@ -151,27 +150,17 @@ function MangaDetailPage() {
                   <BookOpen className="h-4 w-4" strokeWidth={1.75} />
                   {continueReadingLabel(continueChapter.chapterNumber)}
                 </Link>
-              ) : latestChapter ? (
+              ) : firstChapter ? (
                 <Link
                   to="/manga/$slug/chapter/$chapterId"
-                  params={{ slug: manga.slug, chapterId: latestChapter.id }}
+                  params={{ slug: manga.slug, chapterId: firstChapter.id }}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                 >
                   <BookOpen className="h-4 w-4" strokeWidth={1.75} />
                   Read now
                 </Link>
               ) : null}
-              {firstChapter && firstChapter.id !== latestChapter?.id ? (
-                <Link
-                  to="/manga/$slug/chapter/$chapterId"
-                  params={{ slug: manga.slug, chapterId: firstChapter.id }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface"
-                >
-                  <PlayCircle className="h-4 w-4" strokeWidth={1.75} />
-                  Start from Chapter {firstChapter.chapterNumber}
-                </Link>
-              ) : null}
-              {!latestChapter ? (
+              {!firstChapter ? (
                 <p className="rounded-md border border-dashed border-border px-4 py-2.5 text-center text-sm text-muted-foreground">
                   No chapters published yet
                 </p>
