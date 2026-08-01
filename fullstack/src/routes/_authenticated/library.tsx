@@ -301,7 +301,7 @@ function LibraryPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
           {/* Sidebar (desktop) */}
           <aside className="hidden lg:block">
-            <nav className="sticky top-24 rounded-xl border border-border bg-card p-2">
+            <nav className="sticky top-20 rounded-xl border border-border bg-card p-2">
               <SidebarList active={activeSidebar} onSelect={selectSidebar} />
             </nav>
           </aside>
