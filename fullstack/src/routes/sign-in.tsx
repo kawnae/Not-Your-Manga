@@ -6,11 +6,16 @@ import {
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Eye, EyeOff, Mail, Lock, ArrowLeft } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
-import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
+
+import { AuthField } from "@/components/AuthField";
+import {
+  AuthFormTransition,
+  AuthTransitionLink,
+} from "@/components/AuthFormTransition";
+import { AuthPageHeader } from "@/components/AuthPageHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
+import { Checkbox } from "@/components/ui/checkbox";
 import { signIn } from "@/lib/auth.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import {
@@ -53,7 +58,6 @@ export const Route = createFileRoute("/sign-in")({
 });
 
 function SignInPage() {
-  const [showPassword, setShowPassword] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +73,9 @@ function SignInPage() {
     error: authError,
     message: searchMessage,
   } = Route.useSearch();
+
+  const canSubmit =
+    Boolean(identifier.trim()) && Boolean(password) && Boolean(turnstileToken);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -143,101 +150,58 @@ function SignInPage() {
 
   return (
     <div className="min-h-screen bg-transparent">
-      <SiteHeader />
+      <AuthPageHeader />
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
-        <section className="mx-auto w-full max-w-md lg:mx-0 lg:pt-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-            Back to browsing
-          </Link>
-
-          <div className="mt-8">
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              Welcome back
+      <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
+        <AuthFormTransition className="nym-auth-panel relative w-full max-w-[30rem]">
+          <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
+              Sign in to your account
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Sign in to sync your library, bookmarks, and reading progress
-              across devices.
-            </p>
           </div>
 
           <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="identifier"
-                className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Username or email
-              </label>
-              <div className="relative">
-                <Mail
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <input
-                  id="identifier"
-                  type="text"
-                  autoComplete="username"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="reader_01 or you@example.com"
-                  required
-                  className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                />
-              </div>
-            </div>
+            <AuthField
+              id="identifier"
+              label="Username or email address"
+              type="text"
+              autoComplete="username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              required
+            />
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Password
-                </label>
+              <AuthField
+                id="password"
+                label="Your password"
+                type="password"
+                passwordToggle
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-muted-foreground transition hover:text-foreground"
+                  className="nym-auth-field-description cursor-pointer no-underline transition hover:underline hover:underline-offset-2 hover:!text-black dark:hover:!text-white"
                 >
-                  Forgot?
+                  Forgot password?
                 </Link>
-              </div>
-              <div className="relative">
-                <Lock
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  strokeWidth={1.5}
-                />
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground transition hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" strokeWidth={1.5} />
-                  ) : (
-                    <Eye className="h-4 w-4" strokeWidth={1.5} />
-                  )}
-                </button>
               </div>
             </div>
 
+            <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-sm text-foreground dark:text-white">
+              <Checkbox className="size-4 rounded-[4px] border-[#d1d5db] shadow-none data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-white dark:border-[#454545] dark:bg-transparent dark:data-[state=checked]:border-primary dark:data-[state=checked]:bg-primary dark:data-[state=checked]:text-white" />
+              Keep me signed in
+            </label>
+
             {searchMessage === "password-updated" && !error ? (
-              <p className="text-sm text-foreground" role="status">
+              <p
+                className="text-sm text-foreground dark:text-white"
+                role="status"
+              >
                 Your password was updated. Sign in with your new password.
               </p>
             ) : null}
@@ -249,14 +213,6 @@ function SignInPage() {
               </p>
             )}
 
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-border text-primary focus:ring-primary/25"
-              />
-              Keep me signed in
-            </label>
-
             <TurnstileWidget
               siteKey={turnstileSiteKey}
               action="user_sign_in"
@@ -266,45 +222,40 @@ function SignInPage() {
 
             <button
               type="submit"
-              disabled={pending || !turnstileToken}
-              className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+              disabled={pending || !canSubmit}
+              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
             >
               {pending ? "Signing in…" : "Sign in"}
             </button>
-
-            <div className="relative py-1">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-background px-3 font-meta text-xs uppercase tracking-wider text-muted-foreground">
-                  or continue with
-                </span>
-              </div>
-            </div>
-
-            <GoogleAuthButton
-              next={safeReturnPath(redirectParam, "/library")}
-              onError={setError}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
-            />
           </form>
 
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            New to NotYourManga?{" "}
-            <Link
-              to="/sign-up"
-              className="font-medium text-foreground underline-offset-4 hover:underline"
-            >
-              Create an account
-            </Link>
-          </p>
-        </section>
+          <div className="relative my-7">
+            <div className="absolute inset-0 flex items-center" aria-hidden>
+              <span className="w-full border-t border-[#e5e7eb] dark:border-[#333]" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-background px-3 text-xs font-semibold tracking-[0.08em] text-foreground dark:text-white">
+                OR
+              </span>
+            </div>
+          </div>
 
-        <AuthDecorativeAside
-          headline="A quieter place to read manga."
-          description="Pick up where you left off, track new chapters, and keep a personal library — free of noise and clutter."
-        />
+          <GoogleAuthButton
+            next={safeReturnPath(redirectParam, "/library")}
+            onError={setError}
+            label="Continue with Google"
+            className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full border-0 bg-[#000] text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          />
+
+          <p className="mt-8 text-center">
+            <AuthTransitionLink
+              to="/sign-up"
+              className="text-sm font-semibold uppercase tracking-wide text-primary no-underline transition hover:underline hover:underline-offset-2"
+            >
+              Create account
+            </AuthTransitionLink>
+          </p>
+        </AuthFormTransition>
       </main>
     </div>
   );

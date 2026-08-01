@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, Mail } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
-import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
+
+import { AuthField } from "@/components/AuthField";
+import { AuthPageHeader } from "@/components/AuthPageHeader";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { requestPasswordReset } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
+import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/forgot-password")({
   beforeLoad: async ({ context }) => {
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/forgot-password")({
       { property: "og:title", content: "Forgot password — NotYourManga" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex, nofollow" },
+      { name: "robots", content: NOINDEX_ROBOTS },
     ],
   }),
 });
@@ -39,6 +40,8 @@ function ForgotPasswordPage() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const turnstileSiteKey = getPublicTurnstileSiteKey();
+
+  const canSubmit = Boolean(email.trim()) && Boolean(turnstileToken);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,39 +81,24 @@ function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen bg-transparent">
-      <SiteHeader />
+      <AuthPageHeader />
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
-        <section className="mx-auto w-full max-w-md lg:mx-0 lg:pt-8">
-          <Link
-            to="/sign-in"
-            search={{
-              redirect: undefined,
-              error: undefined,
-              message: undefined,
-            }}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-            Back to sign in
-          </Link>
-
-          <div className="mt-8">
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+      <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
+        <section className="nym-auth-panel relative w-full max-w-[30rem]">
+          <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
               Reset your password
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Enter the email for your account. If it exists, we&apos;ll send a
-              reset link.
-            </p>
           </div>
 
           {success ? (
-            <div className="mt-8 rounded-xl border border-border bg-surface p-5">
-              <h2 className="font-display text-lg font-semibold text-foreground">
-                Check your email
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">{success}</p>
+            <div className="mt-8 space-y-5 text-center">
+              <p
+                className="text-sm text-foreground dark:text-white"
+                role="status"
+              >
+                {success}
+              </p>
               <Link
                 to="/sign-in"
                 search={{
@@ -118,83 +106,67 @@ function ForgotPasswordPage() {
                   error: undefined,
                   message: undefined,
                 }}
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-              >
-                Back to sign in
-              </Link>
-            </div>
-          ) : (
-            <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="email"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.5}
-                  />
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                  />
-                </div>
-              </div>
-
-              {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              ) : null}
-
-              <TurnstileWidget
-                siteKey={turnstileSiteKey}
-                action="forgot_password"
-                onToken={setTurnstileToken}
-                resetSignal={turnstileReset}
-              />
-
-              <button
-                type="submit"
-                disabled={pending || !turnstileToken}
-                className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-              >
-                {pending ? "Sending…" : "Send reset link"}
-              </button>
-            </form>
-          )}
-
-          {!success ? (
-            <p className="mt-8 text-center text-sm text-muted-foreground">
-              Remembered your password?{" "}
-              <Link
-                to="/sign-in"
-                search={{
-                  redirect: undefined,
-                  error: undefined,
-                  message: undefined,
-                }}
-                className="font-medium text-foreground underline-offset-4 hover:underline"
+                className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90"
               >
                 Sign in
               </Link>
-            </p>
-          ) : null}
-        </section>
+            </div>
+          ) : (
+            <>
+              <p className="nym-auth-field-description mt-8 text-center">
+                Enter the email for your account. If it exists, we&apos;ll send
+                a reset link.
+              </p>
 
-        <AuthDecorativeAside
-          headline="Get back to reading."
-          description="Reset your password securely, then pick up your library where you left off."
-        />
+              <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                <AuthField
+                  id="email"
+                  label="Email address"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+
+                {error ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  action="forgot_password"
+                  onToken={setTurnstileToken}
+                  resetSignal={turnstileReset}
+                />
+
+                <button
+                  type="submit"
+                  disabled={pending || !canSubmit}
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
+                >
+                  {pending ? "Sending…" : "Send reset link"}
+                </button>
+              </form>
+
+              <p className="mt-8 text-center">
+                <Link
+                  to="/sign-in"
+                  search={{
+                    redirect: undefined,
+                    error: undefined,
+                    message: undefined,
+                  }}
+                  className="text-sm font-semibold uppercase tracking-wide text-primary no-underline transition hover:underline hover:underline-offset-2"
+                >
+                  Sign in
+                </Link>
+              </p>
+            </>
+          )}
+        </section>
       </main>
     </div>
   );

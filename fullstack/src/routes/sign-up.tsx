@@ -5,11 +5,20 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Eye, EyeOff, Mail, Lock, ArrowLeft, User, AtSign } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
-import { AuthDecorativeAside } from "@/components/AuthDecorativeAside";
+import { useEffect, useRef, useState } from "react";
+import { AuthField } from "@/components/AuthField";
+import {
+  AuthFormTransition,
+  AuthTransitionLink,
+} from "@/components/AuthFormTransition";
+import { AuthPageHeader } from "@/components/AuthPageHeader";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
+import {
+  SIGNUP_STEPPER_LINE_MS,
+  SignupStepper,
+  type SignupStepperDirection,
+  type SignupStepperProgress,
+} from "@/components/SignupStepper";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import { resendConfirmationEmail } from "@/lib/auth/password.functions";
@@ -19,6 +28,15 @@ import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 const RESEND_COOLDOWN_SECONDS = 60;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
 
 export const Route = createFileRoute("/sign-up")({
   beforeLoad: async ({ context }) => {
@@ -49,11 +67,17 @@ export const Route = createFileRoute("/sign-up")({
 });
 
 function SignUpPage() {
-  const [showPassword, setShowPassword] = useState(false);
+  const [activeStep, setActiveStep] = useState<1 | 2>(1);
+  const [visualStep, setVisualStep] = useState<1 | 2>(1);
+  const [stepperProgress, setStepperProgress] =
+    useState<SignupStepperProgress>("empty");
+  const [stepperDirection, setStepperDirection] =
+    useState<SignupStepperDirection>(null);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
@@ -70,6 +94,22 @@ function SignUpPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const turnstileSiteKey = getPublicTurnstileSiteKey();
+  const stepperAnimatingRef = useRef(false);
+  const stepperTimerRef = useRef<number | null>(null);
+
+  const passwordsMatch =
+    password.length > 0 &&
+    confirmPassword.length > 0 &&
+    password === confirmPassword;
+
+  const canContinueStep1 =
+    Boolean(email.trim()) && password.length >= 8 && passwordsMatch;
+
+  const canSubmit =
+    canContinueStep1 &&
+    Boolean(username.trim()) &&
+    Boolean(displayName.trim()) &&
+    Boolean(turnstileToken);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -78,6 +118,71 @@ function SignUpPage() {
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    return () => {
+      if (stepperTimerRef.current != null) {
+        window.clearTimeout(stepperTimerRef.current);
+        stepperTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function clearStepperTimer() {
+    if (stepperTimerRef.current != null) {
+      window.clearTimeout(stepperTimerRef.current);
+      stepperTimerRef.current = null;
+    }
+  }
+
+  function advanceToStep2() {
+    if (stepperAnimatingRef.current) return;
+
+    if (prefersReducedMotion()) {
+      setActiveStep(2);
+      setVisualStep(2);
+      setStepperProgress("full");
+      setStepperDirection(null);
+      return;
+    }
+
+    stepperAnimatingRef.current = true;
+    setActiveStep(2);
+    setVisualStep(1);
+    setStepperDirection("forward");
+    setStepperProgress("full");
+    clearStepperTimer();
+    stepperTimerRef.current = window.setTimeout(() => {
+      setVisualStep(2);
+      setStepperDirection(null);
+      stepperAnimatingRef.current = false;
+      stepperTimerRef.current = null;
+    }, SIGNUP_STEPPER_LINE_MS);
+  }
+
+  function returnToStep1() {
+    if (stepperAnimatingRef.current) return;
+
+    if (prefersReducedMotion()) {
+      setActiveStep(1);
+      setVisualStep(1);
+      setStepperProgress("empty");
+      setStepperDirection(null);
+      return;
+    }
+
+    stepperAnimatingRef.current = true;
+    setActiveStep(1);
+    setVisualStep(1);
+    setStepperDirection("backward");
+    setStepperProgress("empty");
+    clearStepperTimer();
+    stepperTimerRef.current = window.setTimeout(() => {
+      setStepperDirection(null);
+      stepperAnimatingRef.current = false;
+      stepperTimerRef.current = null;
+    }, SIGNUP_STEPPER_LINE_MS);
+  }
 
   async function onUsernameBlur() {
     if (!username.trim()) {
@@ -92,6 +197,37 @@ function SignUpPage() {
         ? "Username is available."
         : (result.reason ?? "That username is taken."),
     );
+  }
+
+  function goToStep(step: 1 | 2) {
+    if (stepperAnimatingRef.current) return;
+    if (step === 2 && !canContinueStep1) return;
+    if (step === activeStep && step === visualStep) return;
+    setError(null);
+    if (step === 2) {
+      advanceToStep2();
+    } else {
+      returnToStep1();
+    }
+  }
+
+  function handleContinueToProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (stepperAnimatingRef.current) return;
+    if (!email.trim()) {
+      setError("Enter your email address.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setError(null);
+    advanceToStep2();
   }
 
   async function handleResendConfirmation() {
@@ -128,9 +264,11 @@ function SignUpPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (activeStep !== 2) return;
     if (
       !email ||
       !password ||
+      password !== confirmPassword ||
       !username.trim() ||
       !displayName.trim() ||
       pending
@@ -163,6 +301,7 @@ function SignUpPage() {
 
       if (result.needsEmailConfirmation) {
         setPassword("");
+        setConfirmPassword("");
         setNeedsEmailConfirmation(true);
         setResendMessage(null);
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
@@ -181,42 +320,38 @@ function SignUpPage() {
     }
   }
 
+  const confirmPasswordDescription =
+    confirmPassword.length > 0 && password !== confirmPassword
+      ? "Passwords do not match."
+      : undefined;
+
   return (
     <div className="min-h-screen bg-transparent">
-      <SiteHeader />
+      <AuthPageHeader />
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-0 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-16">
-        <section className="mx-auto w-full max-w-md lg:mx-0 lg:pt-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-            Back to browsing
-          </Link>
-
-          <div className="mt-8">
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              Create your account
+      <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
+        <AuthFormTransition className="nym-auth-panel relative w-full max-w-[30rem]">
+          <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
+              Create an account
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Free forever. Save your place, build a library, and get updates
-              when new chapters arrive.
-            </p>
           </div>
 
           {needsEmailConfirmation ? (
-            <div className="mt-8 rounded-xl border border-border bg-surface p-5">
-              <h2 className="font-display text-lg font-semibold text-foreground">
+            <div className="mt-8 rounded-xl border border-[#e5e7eb] bg-white p-5 dark:border-[#333] dark:bg-[#2a2a2a]">
+              <h2 className="font-display text-lg font-semibold text-foreground dark:text-white">
                 Check your email
               </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-sm text-foreground dark:text-white">
                 We sent a confirmation link to{" "}
-                <span className="text-foreground">{email}</span>. Open it to
-                finish creating your account, then sign in.
+                <span className="font-medium">{email}</span>. Open it to finish
+                creating your account, then sign in.
               </p>
               {resendMessage ? (
-                <p className="mt-3 text-sm text-foreground" role="status">
+                <p
+                  className="mt-3 text-sm text-foreground dark:text-white"
+                  role="status"
+                >
                   {resendMessage}
                 </p>
               ) : null}
@@ -241,7 +376,7 @@ function SignUpPage() {
                     onClick={() => {
                       void handleResendConfirmation();
                     }}
-                    className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-full border border-[#e5e7eb] bg-white px-4 text-sm text-foreground transition hover:bg-black/[0.03] disabled:opacity-60 dark:border-white/15 dark:bg-[#2a2a2a] dark:text-white dark:hover:bg-[#333]"
                   >
                     {pending
                       ? "Sending…"
@@ -249,26 +384,32 @@ function SignUpPage() {
                         ? `Resend in ${resendCooldown}s`
                         : "Resend email"}
                   </button>
-                  <Link
+                  <AuthTransitionLink
                     to="/sign-in"
                     search={{
                       redirect: undefined,
                       error: undefined,
                       message: undefined,
                     }}
-                    className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+                    className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90"
                   >
                     Back to sign in
-                  </Link>
+                  </AuthTransitionLink>
                   <button
                     type="button"
                     disabled={pending}
                     onClick={() => {
                       setNeedsEmailConfirmation(false);
+                      setActiveStep(1);
+                      setVisualStep(1);
+                      setStepperProgress("empty");
+                      setStepperDirection(null);
+                      stepperAnimatingRef.current = false;
+                      clearStepperTimer();
                       setError(null);
                       setResendMessage(null);
                     }}
-                    className="inline-flex h-10 items-center justify-center rounded-md px-4 text-sm text-muted-foreground transition hover:text-foreground disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-full px-4 text-sm text-foreground transition hover:opacity-80 disabled:opacity-60 dark:text-white"
                   >
                     Use a different email
                   </button>
@@ -276,21 +417,81 @@ function SignUpPage() {
               </div>
             </div>
           ) : (
-            <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="username"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
+            <>
+              <div className="mt-8 space-y-8 text-center">
+                <SignupStepper
+                  formStep={activeStep}
+                  visualStep={visualStep}
+                  progress={stepperProgress}
+                  direction={stepperDirection}
+                  canSelectStep2={canContinueStep1}
+                  onSelectStep={goToStep}
+                />
+              </div>
+
+              {activeStep === 1 ? (
+                <form
+                  className="mt-8 space-y-5"
+                  onSubmit={handleContinueToProfile}
                 >
-                  Username
-                </label>
-                <div className="relative">
-                  <AtSign
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.5}
+                  <AuthField
+                    id="email"
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
                   />
-                  <input
+
+                  <AuthField
+                    id="password"
+                    label="Password"
+                    type="password"
+                    passwordToggle
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    description="At least 8 characters. We recommend a passphrase."
+                  />
+
+                  <AuthField
+                    id="confirmPassword"
+                    label="Confirm password"
+                    type="password"
+                    passwordToggle
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    invalid={
+                      confirmPassword.length > 0 && password !== confirmPassword
+                    }
+                    description={confirmPasswordDescription}
+                  />
+
+                  {error ? (
+                    <p className="text-sm text-destructive" role="alert">
+                      {error}
+                    </p>
+                  ) : null}
+
+                  <button
+                    type="submit"
+                    disabled={!canContinueStep1}
+                    className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
+                  >
+                    Continue
+                  </button>
+                </form>
+              ) : (
+                <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                  <AuthField
                     id="username"
+                    label="Username"
                     type="text"
                     autoComplete="username"
                     value={username}
@@ -298,175 +499,119 @@ function SignUpPage() {
                     onBlur={() => {
                       void onUsernameBlur();
                     }}
-                    placeholder="reader_01"
                     required
-                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    description={
+                      usernameHint ??
+                      "3–24 characters · lowercase a–z, 0–9, underscore"
+                    }
                   />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {usernameHint ??
-                    "3–24 characters · lowercase a–z, 0–9, underscore"}
-                </p>
-              </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="displayName"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Display name
-                </label>
-                <div className="relative">
-                  <User
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.5}
-                  />
-                  <input
+                  <AuthField
                     id="displayName"
+                    label="Display name"
                     type="text"
                     autoComplete="nickname"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Reader"
                     required
                     maxLength={50}
-                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                   />
-                </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="email"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.5}
-                  />
-                  <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                  />
-                </div>
-              </div>
+                  {error ? (
+                    <p className="text-sm text-destructive" role="alert">
+                      {error}
+                    </p>
+                  ) : null}
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="password"
-                  className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    strokeWidth={1.5}
+                  <TurnstileWidget
+                    siteKey={turnstileSiteKey}
+                    action="sign_up"
+                    onToken={setTurnstileToken}
+                    resetSignal={turnstileReset}
                   />
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    minLength={8}
-                    className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground transition hover:text-foreground"
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
+
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[#e5e7eb] bg-transparent text-sm font-semibold text-foreground transition hover:bg-black/[0.03] dark:border-[#333] dark:text-white dark:hover:bg-[#2a2a2a]"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pending || !canSubmit}
+                      className="inline-flex h-12 flex-[1.4] items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
+                    >
+                      {pending ? "Creating account…" : "Create account"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="mt-5 space-y-5">
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t border-[#e5e7eb] dark:border-[#333]" />
+                  </div>
+                  <div className="relative flex justify-center">
+                    <span className="bg-background px-3 text-xs font-semibold tracking-[0.08em] text-foreground dark:text-white">
+                      OR
+                    </span>
+                  </div>
+                </div>
+
+                <GoogleAuthButton
+                  next="/library"
+                  onError={(message) => {
+                    setError(message);
+                  }}
+                  label="Continue with Google"
+                  className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full border-0 bg-[#000] text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+
+                <p className="text-center text-sm text-foreground dark:text-white">
+                  Already have an account?{" "}
+                  <AuthTransitionLink
+                    to="/sign-in"
+                    search={{
+                      redirect: undefined,
+                      error: undefined,
+                      message: undefined,
+                    }}
+                    className="font-semibold uppercase tracking-wide text-primary no-underline transition hover:underline hover:underline-offset-2"
                   >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" strokeWidth={1.5} />
-                    ) : (
-                      <Eye className="h-4 w-4" strokeWidth={1.5} />
-                    )}
-                  </button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  At least 8 characters. We recommend a passphrase.
+                    Sign in
+                  </AuthTransitionLink>
+                </p>
+
+                <p className="nym-auth-field-description !mt-12 text-center">
+                  By creating an account you&apos;re agreeing to our{" "}
+                  <Link
+                    to="/information"
+                    search={{ section: "terms" }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline underline-offset-2"
+                  >
+                    Terms of Use
+                  </Link>{" "}
+                  &amp;{" "}
+                  <Link
+                    to="/information"
+                    search={{ section: "privacy" }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline underline-offset-2"
+                  >
+                    Privacy Policy
+                  </Link>{" "}
+                  and confirm that you are at least 16 years old.
                 </p>
               </div>
-
-              {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              ) : null}
-
-              <TurnstileWidget
-                siteKey={turnstileSiteKey}
-                action="sign_up"
-                onToken={setTurnstileToken}
-                resetSignal={turnstileReset}
-              />
-
-              <button
-                type="submit"
-                disabled={pending || !turnstileToken}
-                className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-              >
-                {pending ? "Creating account…" : "Create account"}
-              </button>
-
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-background px-3 font-meta text-xs uppercase tracking-wider text-muted-foreground">
-                    or continue with
-                  </span>
-                </div>
-              </div>
-
-              <GoogleAuthButton
-                next="/library"
-                onError={(message) => {
-                  setError(message);
-                }}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
-              />
-            </form>
+            </>
           )}
-
-          {!needsEmailConfirmation ? (
-            <p className="mt-8 text-center text-sm text-muted-foreground">
-              Already have an account?{" "}
-              <Link
-                to="/sign-in"
-                search={{
-                  redirect: undefined,
-                  error: undefined,
-                  message: undefined,
-                }}
-                className="font-medium text-foreground underline-offset-4 hover:underline"
-              >
-                Sign in
-              </Link>
-            </p>
-          ) : null}
-        </section>
-
-        <AuthDecorativeAside
-          headline="Your manga, your pace."
-          description="Track what you read, save what you love, and never lose your place — across any device."
-        />
+        </AuthFormTransition>
       </main>
     </div>
   );

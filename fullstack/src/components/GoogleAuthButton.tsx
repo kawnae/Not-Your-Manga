@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaGoogle } from "react-icons/fa";
+import { FcGoogle } from "react-icons/fc";
 import { startGoogleOAuth } from "@/lib/auth.functions";
 import { safeReturnPath } from "@/lib/auth/route-access";
 
@@ -8,6 +8,7 @@ type GoogleAuthButtonProps = {
   onError?: (message: string) => void;
   className?: string;
   disabled?: boolean;
+  label?: string;
 };
 
 /**
@@ -18,6 +19,7 @@ export function GoogleAuthButton({
   onError,
   className,
   disabled = false,
+  label = "Google",
 }: GoogleAuthButtonProps) {
   const [pending, setPending] = useState(false);
 
@@ -52,11 +54,11 @@ export function GoogleAuthButton({
       }}
       className={
         className ??
-        "inline-flex h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:opacity-60"
+        "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-background text-sm text-foreground transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
       }
     >
-      <FaGoogle className="h-4 w-4" aria-hidden />
-      {pending ? "Connecting…" : "Google"}
+      <FcGoogle className="h-5 w-5 shrink-0" aria-hidden />
+      {pending ? "Connecting…" : label}
     </button>
   );
 }
