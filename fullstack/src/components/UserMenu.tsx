@@ -5,25 +5,18 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  BookOpen,
-  ChevronDown,
-  LogOut,
-  Settings,
-  Shield,
-  UserRoundPen,
-} from "lucide-react";
+import { BookOpen, LogOut, Settings, Shield, UserRoundPen } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth.functions";
 import type { AuthUser } from "@/lib/auth";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { cn } from "@/lib/utils";
 
 export function UserMenu({
@@ -44,24 +37,25 @@ export function UserMenu({
   async function handleSignOut() {
     await signOut({ data: { scope: "local" } });
     queryClient.clear();
+    invalidateRouteAccessCache();
     await router.invalidate();
     await navigate({ to: "/" });
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
           className={cn(
-            "inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-2 pr-2.5 text-sm text-foreground transition hover:bg-surface",
+            "inline-flex size-8 cursor-pointer items-center justify-center rounded-full p-0 text-foreground outline outline-[1.5px] outline-offset-[3px] outline-[var(--nym-primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-[3px] focus-visible:outline-[var(--nym-primary)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 data-[state=open]:cursor-pointer",
             className,
           )}
           aria-label="Open account menu"
         >
           <span
             aria-hidden
-            className="grid h-6 w-6 place-items-center rounded-full font-display text-[11px] font-semibold text-primary-foreground"
+            className="grid size-full place-items-center rounded-full text-xs font-semibold text-primary-foreground"
             style={{
               background:
                 "linear-gradient(135deg, var(--primary), var(--accent))",
@@ -69,72 +63,66 @@ export function UserMenu({
           >
             {user.initial}
           </span>
-          <span className="hidden max-w-[8rem] truncate sm:inline">
-            {user.displayName || user.username || "Reader"}
-          </span>
-          <ChevronDown
-            className="h-3.5 w-3.5 text-muted-foreground"
-            strokeWidth={1.5}
-            aria-hidden
-          />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <p className="truncate font-display text-sm font-semibold text-foreground">
-            {user.displayName || user.username || "Reader"}
-          </p>
-          <p className="truncate font-meta text-xs text-muted-foreground">
-            {user.username ? `@${user.username}` : user.email}
-          </p>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link
-            to="/library"
-            search={{ tab: undefined }}
-            className="cursor-pointer"
-          >
-            <BookOpen className="h-4 w-4" strokeWidth={1.5} />
+      <DropdownMenuContent
+        align="end"
+        sideOffset={12}
+        className="flex w-52 flex-col gap-0.5 rounded-xl border border-black/10 bg-white p-1.5 text-[13px] text-neutral-900 shadow-[0_10px_40px_rgba(0,0,0,0.10)] dark:border-white/10 dark:bg-[#262626] dark:text-neutral-100 dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
+      >
+        <DropdownMenuItem
+          asChild
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+        >
+          <Link to="/library" search={{ tab: undefined }}>
+            <BookOpen strokeWidth={1.5} />
             My Library
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            to="/library"
-            search={{ tab: "edit-profile" }}
-            className="cursor-pointer"
-          >
-            <UserRoundPen className="h-4 w-4" strokeWidth={1.5} />
+        <DropdownMenuItem
+          asChild
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+        >
+          <Link to="/library" search={{ tab: "edit-profile" }}>
+            <UserRoundPen strokeWidth={1.5} />
             Edit Profile
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            to="/settings/security"
-            search={{ enroll: undefined }}
-            className="cursor-pointer"
-          >
-            <Settings className="h-4 w-4" strokeWidth={1.5} />
-            Security Settings
-          </Link>
+        <DropdownMenuItem
+          asChild
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+        >
+          {admin ? (
+            <Link to="/admin/security" search={{ enroll: undefined }}>
+              <Settings strokeWidth={1.5} />
+              Security Settings
+            </Link>
+          ) : (
+            <Link to="/library" search={{ tab: "security" }}>
+              <Settings strokeWidth={1.5} />
+              Security Settings
+            </Link>
+          )}
         </DropdownMenuItem>
         {admin ? (
-          <DropdownMenuItem asChild>
-            <Link to="/admin" className="cursor-pointer">
-              <Shield className="h-4 w-4" strokeWidth={1.5} />
+          <DropdownMenuItem
+            asChild
+            className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+          >
+            <Link to="/admin">
+              <Shield strokeWidth={1.5} />
               Admin
             </Link>
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className="mx-1 bg-neutral-200 dark:bg-white/10" />
         <DropdownMenuItem
-          className="cursor-pointer"
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
           onSelect={() => {
             void handleSignOut();
           }}
         >
-          <LogOut className="h-4 w-4" strokeWidth={1.5} />
+          <LogOut strokeWidth={1.5} />
           Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

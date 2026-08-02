@@ -10,36 +10,53 @@ import {
 import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { PublicPageShell } from "@/components/PublicPageShell";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
 import { getRouteAccessContext } from "@/lib/auth/route-access.functions";
+import {
+  invalidateRouteAccessCache,
+  readRouteAccessCache,
+  writeRouteAccessCache,
+} from "@/lib/auth/route-access-cache";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import { getSsrNonceForRouter } from "@/lib/security/ssr-nonce-bridge";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <main id="main-content" className="max-w-md text-center">
-        <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
-          404
-        </p>
-        <h1 className="mt-3 font-display text-2xl font-semibold text-foreground">
-          Page not found
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+    <AppProviders>
+      <PublicPageShell>
+        <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-16">
+          <img
+            src="/brand/404-blueprint.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 w-[min(96vw,58rem)] max-w-none -translate-x-1/2 -translate-y-1/2 select-none opacity-70 dark:opacity-25"
+          />
+          <main
+            id="main-content"
+            className="relative z-10 mx-auto max-w-lg text-center"
           >
-            Go home
-          </Link>
+            <h1 className="font-display text-3xl font-semibold text-[var(--nym-light-deep)] dark:text-foreground sm:text-4xl">
+              Page not found.
+            </h1>
+            <p className="mt-4 text-sm leading-relaxed text-[var(--nym-light-deep)]/85 dark:text-muted-foreground sm:text-base">
+              It may have been removed, renamed, or never added to the
+              collection. Head back home and find something worth reading.
+            </p>
+            <div className="mt-8">
+              <Link
+                to="/"
+                className="inline-flex items-center justify-center rounded-md bg-[#18181B] px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90 dark:bg-white dark:text-[#18181B]"
+              >
+                Return home
+              </Link>
+            </div>
+          </main>
         </div>
-      </main>
-    </div>
+      </PublicPageShell>
+    </AppProviders>
   );
 }
 
@@ -59,6 +76,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              invalidateRouteAccessCache();
               router.invalidate();
               reset();
             }}
@@ -83,8 +101,14 @@ export const Route = createRootRouteWithContext<{
   user: AuthUser | null;
   routeAccess: RouteAccessSnapshot;
 }>()({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
+    const cached = readRouteAccessCache(location.pathname);
+    if (cached) {
+      return { routeAccess: cached, user: cached.user };
+    }
+
     const routeAccess = await getRouteAccessContext();
+    writeRouteAccessCache(location.pathname, routeAccess);
     return { routeAccess, user: routeAccess.user };
   },
   head: () => ({
@@ -122,21 +146,13 @@ export const Route = createRootRouteWithContext<{
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "canonical", href: toAbsolutePublicUrl("/") },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
       {
-        rel: "preconnect",
-        href: "https://fonts.gstatic.com",
-        crossOrigin: "anonymous",
+        rel: "icon",
+        href: "/brand/nym-logo-light.svg",
+        type: "image/svg+xml",
       },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Story+Script&text=NotYourManga&display=swap",
-      },
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -182,12 +198,20 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  return (
+    <AppProviders>
+      <Outlet />
+    </AppProviders>
+  );
+}
+
+function AppProviders({ children }: { children: ReactNode }) {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       <Toaster />
-      <Outlet />
+      {children}
     </QueryClientProvider>
   );
 }

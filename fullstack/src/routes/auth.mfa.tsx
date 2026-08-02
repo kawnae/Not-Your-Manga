@@ -20,6 +20,7 @@ import {
   safeMfaReturnPath,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 
 export const Route = createFileRoute("/auth/mfa")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -134,6 +135,7 @@ function MfaChallengePage() {
         return;
       }
 
+      invalidateRouteAccessCache();
       await router.invalidate();
       const destination = safeMfaReturnPath(next, "/library");
       await navigate({ href: destination });
@@ -167,7 +169,7 @@ function MfaChallengePage() {
             <div className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface">
               <Shield className="h-5 w-5 text-foreground" strokeWidth={1.5} />
             </div>
-            <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-4 font-display text-3xl font-semibold sm:text-4xl">
               Authenticator check
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">

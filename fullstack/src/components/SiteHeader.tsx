@@ -52,21 +52,14 @@ export function SiteHeader() {
             <Search className="size-5" />
           </button>
           <ThemeToggle className="text-[var(--nav-foreground)]" />
-          {user ? (
-            <UserMenu
-              user={user}
-              className="h-10 rounded-[var(--nav-control-radius)]"
-            />
-          ) : (
-            <NavSignInLink />
-          )}
+          {user ? <UserMenu user={user} /> : <NavSignInLink />}
         </div>
       </div>
 
       <Dialog open={mobileSearchOpen} onOpenChange={setMobileSearchOpen}>
         <DialogContent className="top-4 max-h-[min(90vh,40rem)] w-[calc(100%-1.5rem)] max-w-lg translate-y-0 gap-3 overflow-y-auto p-4 sm:top-8 sm:rounded-xl">
           <DialogHeader className="pr-8 text-left">
-            <DialogTitle className="font-display text-lg">
+            <DialogTitle className="text-lg font-semibold">
               Search manga
             </DialogTitle>
           </DialogHeader>

@@ -12,6 +12,7 @@ import {
   updateCurrentUserProfile,
 } from "@/lib/auth.functions";
 import { safeReturnPath } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/_authenticated/onboarding/profile")({
@@ -87,6 +88,7 @@ function OnboardingProfilePage() {
       }
 
       await queryClient.invalidateQueries();
+      invalidateRouteAccessCache();
       await router.invalidate();
       const next = safeReturnPath(redirectParam, "/library");
       if (next === "/library") {
@@ -105,7 +107,7 @@ function OnboardingProfilePage() {
     <div className="min-h-screen bg-transparent">
       <SiteHeader />
       <main className="mx-auto max-w-md px-4 py-12 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">
+        <h1 className="font-display text-3xl font-semibold">
           Finish your profile
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">

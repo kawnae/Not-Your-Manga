@@ -17,6 +17,7 @@ import {
   decideRecoveryRouteAccess,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 
 export const Route = createFileRoute("/auth/update-password")({
   beforeLoad: async ({ context }) => {
@@ -80,6 +81,7 @@ function UpdatePasswordPage() {
       }
 
       queryClient.clear();
+      invalidateRouteAccessCache();
       await router.invalidate();
       await navigate({
         to: "/sign-in",
@@ -111,7 +113,7 @@ function UpdatePasswordPage() {
           </Link>
 
           <div className="mt-8">
-            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="font-display text-3xl font-semibold sm:text-4xl">
               Choose a new password
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">

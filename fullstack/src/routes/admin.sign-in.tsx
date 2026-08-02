@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import type { AdminPortalAccess } from "@/lib/admin/access.logic";
 import { signIn, signOut } from "@/lib/auth.functions";
 import { safeReturnPath } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import type { AuthUser } from "@/lib/auth";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 
@@ -73,6 +74,7 @@ function AdminSignInPage() {
         user={adminAccess.user}
         onSignedOut={async () => {
           await queryClient.clear();
+          invalidateRouteAccessCache();
           await router.invalidate();
           await navigate({
             to: "/admin/sign-in",
@@ -112,6 +114,7 @@ function AdminSignInPage() {
       }
 
       await queryClient.invalidateQueries();
+      invalidateRouteAccessCache();
       await router.invalidate();
 
       if (result.mfa === "challenge") {
@@ -303,10 +306,10 @@ function AdminAccessDenied({
   return (
     <div className="flex min-h-screen items-center justify-center bg-transparent px-4">
       <div className="w-full max-w-md rounded-lg border border-border bg-card p-8 text-center shadow-soft">
-        <span className="mx-auto grid h-10 w-10 place-items-center rounded-md bg-primary font-display text-sm font-semibold text-primary-foreground">
+        <span className="mx-auto grid h-10 w-10 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
           N
         </span>
-        <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
+        <h1 className="mt-5 font-display text-2xl font-semibold">
           This account does not have admin access.
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">

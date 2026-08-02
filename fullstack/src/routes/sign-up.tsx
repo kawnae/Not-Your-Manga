@@ -24,6 +24,7 @@ import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
 import { resendConfirmationEmail } from "@/lib/auth/password.functions";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
@@ -309,6 +310,7 @@ function SignUpPage() {
       }
 
       await queryClient.invalidateQueries();
+      invalidateRouteAccessCache();
       await router.invalidate();
       await navigate({ to: "/library", search: { tab: undefined } });
     } catch {
@@ -332,14 +334,14 @@ function SignUpPage() {
       <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
         <AuthFormTransition className="nym-auth-panel relative w-full max-w-[30rem]">
           <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
-            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold text-foreground dark:text-white sm:text-[2rem]">
               Create an account
             </h1>
           </div>
 
           {needsEmailConfirmation ? (
             <div className="mt-8 rounded-xl border border-[#e5e7eb] bg-white p-5 dark:border-[#333] dark:bg-[#2a2a2a]">
-              <h2 className="font-display text-lg font-semibold text-foreground dark:text-white">
+              <h2 className="text-lg font-semibold text-foreground dark:text-white">
                 Check your email
               </h2>
               <p className="mt-2 text-sm text-foreground dark:text-white">
@@ -606,7 +608,7 @@ function SignUpPage() {
                   >
                     Privacy Policy
                   </Link>{" "}
-                  and confirm that you are at least 16 years old.
+                  and confirm that you are at least 13 years old.
                 </p>
               </div>
             </>

@@ -22,6 +22,7 @@ import {
   safeReturnPath,
   SIGNED_OUT_ROUTE_ACCESS,
 } from "@/lib/auth/route-access";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
@@ -104,6 +105,7 @@ function SignInPage() {
       }
 
       await queryClient.invalidateQueries();
+      invalidateRouteAccessCache();
       await router.invalidate();
 
       const next = safeReturnPath(redirectParam, "/");
@@ -155,7 +157,7 @@ function SignInPage() {
       <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
         <AuthFormTransition className="nym-auth-panel relative w-full max-w-[30rem]">
           <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
-            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold text-foreground dark:text-white sm:text-[2rem]">
               Sign in to your account
             </h1>
           </div>

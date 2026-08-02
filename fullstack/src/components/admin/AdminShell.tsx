@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Shield,
   Upload,
   Users,
   ExternalLink,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/sheet";
 import { signOut } from "@/lib/auth.functions";
 import type { AuthUser } from "@/lib/auth";
+import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { ADMIN_NAV, ADMIN_PAGE_TITLES } from "@/lib/admin/nav";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,7 @@ const iconMap = {
   uploads: Upload,
   comments: MessageSquare,
   users: Users,
+  security: Shield,
 } as const;
 
 function NavLinks({
@@ -113,6 +116,7 @@ function SidebarFooter({
     try {
       await signOut({ data: { scope: "local" } });
       queryClient.clear();
+      invalidateRouteAccessCache();
       await router.invalidate();
       await navigate({ to: "/" });
     } finally {
@@ -137,7 +141,7 @@ function SidebarFooter({
         <ThemeToggle />
       </div>
       <div className="rounded-md border border-border bg-background px-3 py-2">
-        <p className="truncate font-display text-sm font-medium text-foreground">
+        <p className="truncate text-sm font-medium text-foreground">
           {user.displayName || user.username || "Reader"}
         </p>
         <p className="truncate font-meta text-xs text-muted-foreground">
@@ -202,7 +206,7 @@ export function AdminShell({
                 <p className="font-meta text-[11px] uppercase tracking-wider text-muted-foreground">
                   Admin portal
                 </p>
-                <h2 className="truncate font-display text-lg font-semibold tracking-tight">
+                <h2 className="truncate text-lg font-semibold tracking-tight">
                   {title}
                 </h2>
               </div>
@@ -227,7 +231,7 @@ export function AdminShell({
               </div>
               <span
                 aria-hidden
-                className="grid h-9 w-9 place-items-center rounded-full font-display text-[11px] font-semibold text-primary-foreground"
+                className="grid h-9 w-9 place-items-center rounded-full text-[11px] font-semibold text-primary-foreground"
                 style={{
                   background:
                     "linear-gradient(135deg, var(--primary), var(--accent))",
