@@ -1,39 +1,81 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import * as AccordionPrimitive from "@radix-ui/react-accordion";
+import {
+  BadgeInfo,
+  MessageCircleQuestion,
+  Minus,
+  Plus,
+  ScrollText,
+  ShieldCheck,
+  Waypoints,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   FAQ_ITEMS,
   INFORMATION_SECTIONS,
-  LEGAL_LAST_UPDATED,
   type InformationSection,
 } from "@/lib/information/sections";
-import { FOOTER_GITHUB_URL } from "@/lib/site-footer";
 import { cn } from "@/lib/utils";
+
+const SECTION_ICONS: Record<InformationSection, LucideIcon> = {
+  about: BadgeInfo,
+  "how-it-works": Waypoints,
+  faq: MessageCircleQuestion,
+  terms: ScrollText,
+  privacy: ShieldCheck,
+};
 
 export function InformationSidebar({
   activeSection,
+  onSelect,
 }: {
   activeSection: InformationSection;
+  onSelect: (section: InformationSection) => void;
 }) {
   return (
-    <nav aria-label="Information sections" className="lg:sticky lg:top-20">
-      <ul className="flex flex-col gap-1 sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-2">
+    <nav
+      aria-label="Information sections"
+      className="lg:sticky lg:top-[calc(var(--site-header-height)+2.5rem)] lg:self-start"
+    >
+      <ul className="flex flex-col gap-0.5 sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-2">
         {INFORMATION_SECTIONS.map((section) => {
           const isActive = section.id === activeSection;
+          const Icon = SECTION_ICONS[section.id];
           return (
             <li key={section.id}>
               <Link
                 to="/information"
                 search={{ section: section.id }}
+                replace
+                onClick={(event) => {
+                  event.preventDefault();
+                  onSelect(section.id);
+                }}
+                data-active={isActive ? "true" : undefined}
                 className={cn(
-                  "flex min-h-10 items-center rounded-md border-l-2 px-3 py-2 text-sm transition-colors",
+                  "nym-info-nav-link group relative flex min-h-11 items-center overflow-hidden px-3 py-2.5 text-sm font-medium",
                   isActive
-                    ? "border-accent bg-accent/10 font-medium text-foreground"
-                    : "border-transparent text-muted-foreground hover:bg-surface hover:text-foreground",
+                    ? "font-bold text-foreground dark:text-white"
+                    : "text-neutral-500 hover:font-bold hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100",
                 )}
                 aria-current={isActive ? "page" : undefined}
               >
-                {section.label}
+                <span
+                  aria-hidden
+                  className="nym-info-nav-link__underline absolute inset-x-0 bottom-0 h-0.5 bg-primary"
+                />
+                <span
+                  aria-hidden
+                  className="nym-info-nav-link__icon relative z-10"
+                >
+                  <Icon
+                    className="nym-info-nav-link__icon-glyph"
+                    strokeWidth={1.75}
+                  />
+                </span>
+                <span className="relative z-10">{section.label}</span>
               </Link>
             </li>
           );
@@ -67,23 +109,23 @@ export function InformationSectionContent({
 function AboutContent() {
   return (
     <article className="space-y-6 text-pretty">
-      <p className="text-base leading-relaxed text-muted-foreground">
+      <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
         NotYourManga is a personal manga reading project built around a
         deliberately small, curated catalogue. Every title on the site is
         something I have read, so the library reflects personal reading rather
         than trying to catalogue everything.
       </p>
-      <p className="text-base leading-relaxed text-muted-foreground">
+      <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
         The aim is to provide a calm and straightforward place to discover a
         title, view its details, and read without unnecessary clutter. New manga
         and chapters are added as the collection grows, with weekly updates when
         possible.
       </p>
       <section className="space-y-3">
-        <h2 className="font-display text-xl font-semibold text-foreground">
+        <h2 className="text-2xl font-semibold text-foreground">
           Why it exists
         </h2>
-        <p className="text-base leading-relaxed text-muted-foreground">
+        <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
           NotYourManga combines a personal manga collection with a full-stack
           software project focused on responsive reading, secure accounts,
           reliable progress tracking, and a clean experience across mobile and
@@ -98,7 +140,7 @@ function HowItWorksContent() {
   const steps = [
     {
       title: "Browse the catalogue",
-      body: "Explore the homepage, open Browse all to see every published title, jump to the latest addition with This week, or try Random when you want a surprise pick.",
+      body: "Explore the homepage, click Advanced on the search bar to find any manga that I read, jump to the latest one I read, or try a random one I read.",
     },
     {
       title: "View manga details",
@@ -122,10 +164,10 @@ function HowItWorksContent() {
     <ol className="space-y-6">
       {steps.map((step, index) => (
         <li key={step.title} className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-foreground">
+          <h2 className="text-xl font-semibold text-foreground">
             {index + 1}. {step.title}
           </h2>
-          <p className="text-base leading-relaxed text-muted-foreground">
+          <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
             {step.body}
           </p>
         </li>
@@ -135,160 +177,198 @@ function HowItWorksContent() {
 }
 
 function FaqContent() {
+  const [openValue, setOpenValue] = useState("");
+  const [exitingValue, setExitingValue] = useState<string | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, []);
+
+  function handleValueChange(next: string) {
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+
+    if (openValue && openValue !== next) {
+      const leaving = openValue;
+      setExitingValue(leaving);
+      exitTimerRef.current = setTimeout(() => {
+        setExitingValue((current) => (current === leaving ? null : current));
+      }, 160);
+    } else {
+      setExitingValue(null);
+    }
+
+    setOpenValue(next);
+  }
+
   return (
-    <div className="space-y-3">
-      {FAQ_ITEMS.map((item) => (
-        <details
-          key={item.question}
-          className="group rounded-md border border-border bg-card px-4 py-3"
-        >
-          <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
-            <span className="flex items-center justify-between gap-4">
-              {item.question}
-              <span
-                aria-hidden
-                className="text-muted-foreground transition group-open:rotate-45"
+    <AccordionPrimitive.Root
+      type="single"
+      collapsible
+      value={openValue}
+      onValueChange={handleValueChange}
+      className="w-full border-t border-black/10 dark:border-white/10"
+    >
+      {FAQ_ITEMS.map((item, index) => {
+        const itemValue = `faq-${index}`;
+        const isOpen = openValue === itemValue;
+        const isExiting = exitingValue === itemValue;
+
+        return (
+          <AccordionPrimitive.Item
+            key={item.question}
+            value={itemValue}
+            className="border-b border-black/10 dark:border-white/10"
+          >
+            <AccordionPrimitive.Header className="flex">
+              <AccordionPrimitive.Trigger
+                className={cn(
+                  "group flex w-full cursor-pointer items-start gap-3 py-5 text-left outline-none transition-colors",
+                  "focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:focus-visible:ring-neutral-500",
+                )}
               >
-                +
-              </span>
-            </span>
-          </summary>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            {item.answer}
-          </p>
-        </details>
-      ))}
-    </div>
+                <span
+                  aria-hidden
+                  className="relative mt-0.5 grid size-5 shrink-0 place-items-center text-foreground"
+                >
+                  <Plus
+                    className="absolute size-4 transition-opacity duration-200 group-data-[state=open]:opacity-0"
+                    strokeWidth={1.75}
+                  />
+                  <Minus
+                    className="absolute size-4 opacity-0 transition-opacity duration-200 group-data-[state=open]:opacity-100"
+                    strokeWidth={1.75}
+                  />
+                </span>
+                <span className="min-w-0 flex-1 text-lg font-bold leading-snug text-foreground">
+                  {item.question}
+                </span>
+              </AccordionPrimitive.Trigger>
+            </AccordionPrimitive.Header>
+            <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+              <p
+                className={cn(
+                  "faq-answer pb-5 pl-8 text-base font-normal leading-relaxed text-neutral-500 dark:text-neutral-400",
+                  isOpen && "faq-answer--enter",
+                  isExiting && "faq-answer--exit",
+                )}
+              >
+                {item.answer}
+              </p>
+            </AccordionPrimitive.Content>
+          </AccordionPrimitive.Item>
+        );
+      })}
+    </AccordionPrimitive.Root>
   );
 }
 
 function TermsContent() {
   return (
     <article className="space-y-8 text-pretty">
-      <p className="font-meta text-sm text-muted-foreground">
-        Last updated: {LEGAL_LAST_UPDATED}
-      </p>
-
-      <LegalSection title="1. Acceptance of these terms">
+      <LegalSection title="1. Ability to Accept Terms of Service">
+        <p>You must be at least 13 years old to use NotYourManga.</p>
         <p>
-          By using NotYourManga, you agree to these Terms of Service. If you do
-          not agree, please do not use the website or related services.
+          By accessing the website, creating an account, or using any of its
+          features, you confirm that you are at least 13 years old and are able
+          to understand and accept these Terms of Service.
         </p>
-      </LegalSection>
-
-      <LegalSection title="2. Purpose of the service">
         <p>
-          NotYourManga provides a curated manga browsing and reading experience.
-          Where available, signed-in users may also access account-based
-          community and reading features such as bookmarks, progress tracking,
-          ratings, and comments.
+          If you are under 13 years old, you must not create an account or use
+          the Service.
         </p>
       </LegalSection>
 
-      <LegalSection title="3. Eligibility">
+      <LegalSection title="2. General Use of the Service">
         <p>
-          You must be at least 16 years old to create an account or use
-          account-based features on NotYourManga. If you are under the age of
-          majority where you live, you must have permission from a parent or
-          legal guardian.
+          NotYourManga allows users to read available manga, manage their
+          reading progress, create bookmarks, submit ratings, and participate in
+          community features such as comments or reviews where available.
         </p>
-      </LegalSection>
-
-      <LegalSection title="4. Accounts">
-        <p>You are responsible for:</p>
-        <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Providing accurate account information</li>
-          <li>Protecting access to your account</li>
-          <li>Activity performed through your account</li>
-          <li>
-            Informing the service when you believe your account has been
-            compromised
-          </li>
-        </ul>
-        <p className="mt-3">
-          Authentication is handled through the project&apos;s identity
-          provider; NotYourManga does not store your password directly.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="5. Acceptable use">
         <p>You must not:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Attempt to bypass authentication or authorization</li>
-          <li>Disrupt the website or its infrastructure</li>
-          <li>Submit malicious code</li>
-          <li>Abuse comments, ratings, or community features</li>
-          <li>Impersonate another person</li>
+          <li>Attempt to access another user&apos;s account.</li>
           <li>
-            Perform automated access that damages or unreasonably burdens the
-            service
+            Share, sell, transfer, or misuse another person&apos;s account.
           </li>
-          <li>Use the service for unlawful activity</li>
+          <li>
+            Attempt to bypass authentication, security measures, access
+            restrictions, or rate limits.
+          </li>
+          <li>
+            Use bots, scripts, scrapers, automated downloaders, or similar tools
+            without my permission.
+          </li>
+          <li>
+            Interfere with the website, its servers, database, storage, or
+            normal operation.
+          </li>
+          <li>
+            Upload or submit malicious code, harmful links, or content intended
+            to damage the Service or another user.
+          </li>
+          <li>
+            Impersonate another person or falsely represent your identity.
+          </li>
+          <li>
+            Use the Service for illegal, abusive, fraudulent, or harmful
+            activities.
+          </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="6. User-submitted content">
+      <LegalSection title="3. Spam & deceptive practices">
         <p>
-          You remain responsible for comments, ratings, and other content you
-          submit. NotYourManga may display, moderate, or remove submitted
-          content when necessary to operate the service or enforce these terms.
-          This does not claim ownership of your original content.
+          Spam, scams, fraud, deceptive links, fake promotions, repeated
+          unwanted messages, and misleading content are not allowed on
+          NotYourManga.
+        </p>
+        <p>
+          You must not use comments, reviews, usernames, profile information, or
+          other website features to advertise unrelated products or services,
+          manipulate other users, collect personal information, or direct users
+          towards unsafe websites.
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Content and availability">
+      <LegalSection title="4. Sensitive or violent content">
         <p>
-          Catalogue information and chapter availability may change. Features
-          may be modified, suspended, or removed. Continuous or error-free
-          access is not guaranteed, and titles may be corrected, reorganised, or
-          removed.
+          Usernames, avatars, comments, reviews, profile information, and other
+          submissions must not contain explicit sexual material or content
+          intended to shock, exploit, threaten, or harass other users.
         </p>
+        <p>
+          Hate speech, threats, harassment, predatory behaviour, graphic
+          violence, malicious attacks, doxxing, and content that encourages
+          self-harm, abuse, illegal activity, or dangerous behaviour are not
+          allowed on NotYourManga.
+        </p>
+        <p>
+          You must not target another person based on characteristics such as
+          race, nationality, ethnicity, religion, disability, sex, gender, or
+          sexual orientation.
+        </p>
+        <p>Accounts involved may be suspended or permanently banned.</p>
       </LegalSection>
 
-      <LegalSection title="8. Intellectual property">
+      <LegalSection title="5. Misinformation">
         <p>
-          The NotYourManga name, interface, original software, and original
-          design elements belong to the project. Third-party manga names,
-          artwork, characters, and related materials remain the property of
-          their respective owners. Nothing in these terms implies ownership of
-          third-party manga content.
+          Content that intentionally deceives, impersonates, defrauds, or
+          creates a serious risk of harm to other users is not allowed on
+          NotYourManga.
         </p>
-      </LegalSection>
-
-      <LegalSection title="9. Suspension and termination">
         <p>
-          Access may be restricted or terminated when a user violates these
-          terms, abuses the service, or creates security or legal risk.
+          This includes false claims intended to scam users, manipulated content
+          presented as genuine, harmful instructions, fraudulent links, fake
+          account information, and misleading statements designed to damage
+          another person.
         </p>
-      </LegalSection>
-
-      <LegalSection title="10. Disclaimer">
         <p>
-          The service is provided on an &ldquo;as available&rdquo; basis.
-          Information on the site may contain errors or become outdated.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="11. Changes to these terms">
-        <p>
-          These terms may be updated from time to time. The displayed
-          last-updated date will change when revisions are made.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="12. Contact">
-        <p>
-          Questions about these terms may be raised through the public
-          NotYourManga GitHub profile linked in the footer (
-          <a
-            href={FOOTER_GITHUB_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-secondary underline-offset-4 hover:underline"
-          >
-            {FOOTER_GITHUB_URL}
-          </a>
-          ).
+          Opinions, interpretations, predictions, and discussions about manga
+          are allowed, provided they are not used to harass, impersonate,
+          defraud, or deliberately harm others.
         </p>
       </LegalSection>
     </article>
@@ -298,120 +378,99 @@ function TermsContent() {
 function PrivacyContent() {
   return (
     <article className="space-y-8 text-pretty">
-      <p className="font-meta text-sm text-muted-foreground">
-        Last updated: {LEGAL_LAST_UPDATED}
-      </p>
-
-      <LegalSection title="1. Information collected">
-        <p>The service may process:</p>
+      <LegalSection title="1. What information NotYourManga collects">
+        <p>
+          When you create an account using Google or Apple, I may receive the
+          following information from your chosen sign-in provider:
+        </p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Account email and authentication identifiers</li>
-          <li>Profile information you provide</li>
-          <li>Bookmarks</li>
-          <li>Ratings</li>
-          <li>Comments</li>
-          <li>Reading progress</li>
-          <li>Account security and operational records</li>
+          <li>Your username and display name</li>
+          <li>Your email address</li>
+          <li>Your profile picture</li>
           <li>
-            Technical information needed to operate and protect the service
+            An account identifier used to connect your Google account to
+            NotYourManga
           </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="2. How information is used">
-        <p>Information is used to:</p>
+      <LegalSection title="2. What information NotYourManga does not collect">
+        <p>
+          I do not collect or store your Google or Apple password. Your sign-in
+          provider — Google OAuth — handles your login credentials.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="3. How NotYourManga uses your information">
+        <p>I use your information to:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Create and secure accounts</li>
-          <li>Provide bookmarks and saved reading progress</li>
-          <li>Display ratings and comments</li>
-          <li>Maintain and improve the website</li>
-          <li>Prevent abuse</li>
-          <li>Diagnose operational problems</li>
-          <li>Meet legal obligations where applicable</li>
-        </ul>
-      </LegalSection>
-
-      <LegalSection title="3. Authentication and local browser storage">
-        <p>
-          The website may use authentication session cookies or equivalent
-          secure session storage. Local browser storage may also be used for
-          preferences such as the light or dark theme. A separate Cookies page
-          is not provided; this notice covers those uses.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="4. Service providers">
-        <p>
-          Trusted service providers may process information for authentication,
-          database hosting, website hosting, media storage and delivery, and
-          security or infrastructure operations. Internal secret configuration
-          is not exposed publicly.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="5. Information sharing">
-        <p>
-          Personal information is not sold. Information may be shared only with
-          service providers needed to operate the website, when required by law,
-          to investigate fraud, abuse, or security incidents, or during a
-          legitimate transfer of the project where applicable.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="6. Data retention">
-        <p>
-          Information is retained only while reasonably required to provide the
-          service, maintain security, resolve disputes, or meet legal
-          obligations.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="7. User choices">
-        <p>You may:</p>
-        <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Update available profile information</li>
           <li>
-            Remove bookmarks or other personal activity where the interface
-            supports it
+            Create and manage your account and allow you to sign in using Google
           </li>
-          <li>Control local browser storage through browser settings</li>
+          <li>
+            Save your profile, bookmarks, ratings, comments, and reading
+            progress
+          </li>
+          <li>
+            Protect accounts and prevent fraud, spam, abuse, and security
+            threats
+          </li>
+          <li>Troubleshoot technical problems</li>
+          <li>
+            Communicate with you about your account or the Service when
+            necessary
+          </li>
         </ul>
       </LegalSection>
 
-      <LegalSection title="8. Security">
+      <LegalSection title="4. How I share the information I collect">
         <p>
-          Reasonable technical and organisational safeguards are used, but no
-          online system can guarantee absolute security.
+          I do not, and never, sell, rent, or trade your personal information.
+        </p>
+        <p>
+          I may disclose information when reasonably necessary to comply with
+          the law, respond to a valid legal request, or protect the rights and
+          safety of users.
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Children’s privacy">
+      <LegalSection title="5. Our use of cookies and tracking">
+        <p>I use strictly necessary cookies and similar browser storage to:</p>
+        <ul className="mt-3 list-disc space-y-2 pl-5">
+          <li>Keep you signed in</li>
+          <li>Maintain your authenticated session</li>
+          <li>Remember essential preferences</li>
+          <li>Protect your account</li>
+          <li>Secure and operate the website</li>
+        </ul>
         <p>
-          The service is not intended for users who cannot legally consent to
-          account and data processing in their location.
+          These cookies are necessary for account authentication and website
+          security. They are not used for advertising, selling, or cross-site
+          tracking.
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Changes to this privacy notice">
+      <LegalSection title="6. The Service is not directed to children under the age of 13">
         <p>
-          This notice may be revised from time to time. The last-updated date
-          will reflect material changes.
+          I do not knowingly collect personal information from people under 13.
+          If I become aware that people under 13 created an account or provided
+          personal information, I will delete that information.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Contact">
+      <LegalSection title="7. About deletion of your personal account">
+        <p>You can delete your account by going to:</p>
+        <p>Security Settings → Delete account</p>
         <p>
-          Privacy questions may be raised through the public NotYourManga GitHub
-          profile linked in the footer (
-          <a
-            href={FOOTER_GITHUB_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-secondary underline-offset-4 hover:underline"
-          >
-            {FOOTER_GITHUB_URL}
-          </a>
-          ).
+          Deleting your account removes the personal information associated,
+          including your profile, authentication information, bookmarks,
+          ratings, reading progress, and other private account data.
+        </p>
+        <p>
+          Comments or other public contributions you previously submitted may
+          remain visible. However, they will not be connected to your deleted
+          account and will instead be associated with a generic deleted or ghost
+          user.
         </p>
       </LegalSection>
     </article>
@@ -427,10 +486,8 @@ function LegalSection({
 }) {
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-lg font-semibold text-foreground">
-        {title}
-      </h2>
-      <div className="space-y-3 text-base leading-relaxed text-muted-foreground">
+      <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+      <div className="space-y-3 text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
         {children}
       </div>
     </section>

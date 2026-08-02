@@ -45,8 +45,8 @@ export const INFORMATION_SECTIONS: {
   },
   {
     id: "privacy",
-    label: "Privacy",
-    title: "Privacy",
+    label: "Privacy Policy",
+    title: "Privacy Policy",
     description: "How NotYourManga handles personal information.",
   },
 ];
@@ -63,7 +63,7 @@ export function getInformationSectionMeta(section: InformationSection) {
   );
 }
 
-export const LEGAL_LAST_UPDATED = "1 August 2026";
+export const LEGAL_LAST_UPDATED = "August 2026";
 
 export const FAQ_ITEMS = [
   {

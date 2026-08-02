@@ -42,7 +42,11 @@ const legalLinks: FooterNavLink[] = [
     to: "/information",
     search: { section: "terms" },
   },
-  { label: "Privacy", to: "/information", search: { section: "privacy" } },
+  {
+    label: "Privacy Policy",
+    to: "/information",
+    search: { section: "privacy" },
+  },
 ];
 
 const socialLinks = [

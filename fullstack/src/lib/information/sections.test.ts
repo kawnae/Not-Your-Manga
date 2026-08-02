@@ -39,14 +39,14 @@ describe("information sections", () => {
   it("keeps the sidebar order exact", () => {
     assert.deepEqual(
       INFORMATION_SECTIONS.map((section) => section.label),
-      ["About", "How it works", "FAQ", "Terms of Service", "Privacy"],
+      ["About", "How it works", "FAQ", "Terms of Service", "Privacy Policy"],
     );
   });
 
   it("includes FAQ questions and legal last-updated date", () => {
     assert.ok(FAQ_ITEMS.length >= 8);
     assert.match(FAQ_ITEMS[0]?.question ?? "", /What is NotYourManga/);
-    assert.equal(LEGAL_LAST_UPDATED, "1 August 2026");
+    assert.equal(LEGAL_LAST_UPDATED, "August 2026");
   });
 });
 
