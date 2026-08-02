@@ -24,6 +24,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminChaptersRouteImport } from './routes/admin.chapters'
 import { Route as AdminCommentsRouteImport } from './routes/admin.comments'
 import { Route as AdminMangaRouteImport } from './routes/admin.manga'
+import { Route as AdminSecurityRouteImport } from './routes/admin.security'
 import { Route as AdminSignInRouteImport } from './routes/admin.sign-in'
 import { Route as AdminUploadsRouteImport } from './routes/admin.uploads'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -111,6 +112,11 @@ const AdminCommentsRoute = AdminCommentsRouteImport.update({
 const AdminMangaRoute = AdminMangaRouteImport.update({
   id: '/manga',
   path: '/manga',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSecurityRoute = AdminSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSignInRoute = AdminSignInRouteImport.update({
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/admin/chapters': typeof AdminChaptersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/manga': typeof AdminMangaRoute
+  '/admin/security': typeof AdminSecurityRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/admin/chapters': typeof AdminChaptersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/manga': typeof AdminMangaRoute
+  '/admin/security': typeof AdminSecurityRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/admin/chapters': typeof AdminChaptersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/manga': typeof AdminMangaRoute
+  '/admin/security': typeof AdminSecurityRoute
   '/admin/sign-in': typeof AdminSignInRoute
   '/admin/uploads': typeof AdminUploadsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -294,6 +303,7 @@ export interface FileRouteTypes {
     | '/admin/chapters'
     | '/admin/comments'
     | '/admin/manga'
+    | '/admin/security'
     | '/admin/sign-in'
     | '/admin/uploads'
     | '/admin/users'
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/admin/chapters'
     | '/admin/comments'
     | '/admin/manga'
+    | '/admin/security'
     | '/admin/sign-in'
     | '/admin/uploads'
     | '/admin/users'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/admin/chapters'
     | '/admin/comments'
     | '/admin/manga'
+    | '/admin/security'
     | '/admin/sign-in'
     | '/admin/uploads'
     | '/admin/users'
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMangaRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/security': {
+      id: '/admin/security'
+      path: '/security'
+      fullPath: '/admin/security'
+      preLoaderRoute: typeof AdminSecurityRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/sign-in': {
       id: '/admin/sign-in'
       path: '/sign-in'
@@ -621,6 +640,7 @@ interface AdminRouteChildren {
   AdminChaptersRoute: typeof AdminChaptersRoute
   AdminCommentsRoute: typeof AdminCommentsRoute
   AdminMangaRoute: typeof AdminMangaRoute
+  AdminSecurityRoute: typeof AdminSecurityRoute
   AdminSignInRoute: typeof AdminSignInRoute
   AdminUploadsRoute: typeof AdminUploadsRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -631,6 +651,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminChaptersRoute: AdminChaptersRoute,
   AdminCommentsRoute: AdminCommentsRoute,
   AdminMangaRoute: AdminMangaRoute,
+  AdminSecurityRoute: AdminSecurityRoute,
   AdminSignInRoute: AdminSignInRoute,
   AdminUploadsRoute: AdminUploadsRoute,
   AdminUsersRoute: AdminUsersRoute,

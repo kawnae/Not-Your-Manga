@@ -199,6 +199,7 @@ describe("route-access matrix — complete_admin", () => {
       "/admin/uploads",
       "/admin/comments",
       "/admin/users",
+      "/admin/security",
     ]) {
       assert.equal(
         decideAdminRouteAccess({ state, pathname: path }).action,

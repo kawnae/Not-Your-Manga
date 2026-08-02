@@ -115,7 +115,15 @@ export type AdminNavItem = {
     | "/admin/chapters"
     | "/admin/uploads"
     | "/admin/comments"
-    | "/admin/users";
+    | "/admin/users"
+    | "/admin/security";
   label: string;
-  icon: "overview" | "manga" | "chapters" | "uploads" | "comments" | "users";
+  icon:
+    | "overview"
+    | "manga"
+    | "chapters"
+    | "uploads"
+    | "comments"
+    | "users"
+    | "security";
 };

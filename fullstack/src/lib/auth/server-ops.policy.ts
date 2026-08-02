@@ -14,6 +14,7 @@
  * - updateCurrentUserProfile
  * - checkUsernameAvailability (rate-limited; no ownership mutation of others)
  * - signOut (session-scoped)
+ * - deleteOwnAccount (recent auth; admins blocked; Auth admin deleteUser)
  *
  * Auth entry (create session; not requireUser)
  * - signIn, signUp, exchangeAuthCode, startGoogleOAuth

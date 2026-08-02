@@ -96,6 +96,15 @@ export const mfaCancelEnrollmentSchema = z
   })
   .strict();
 
+/** Exact confirm phrase required for self-serve account deletion. */
+export const ACCOUNT_DELETE_CONFIRM_PHRASE = "DELETE" as const;
+
+export const deleteOwnAccountSchema = z
+  .object({
+    confirmPhrase: z.literal(ACCOUNT_DELETE_CONFIRM_PHRASE),
+  })
+  .strict();
+
 /** Purpose-specific destinations — not a broad /auth/* allow-list. */
 export const mfaNextPathSchema = z.string().trim().max(512).optional();
 

@@ -150,6 +150,11 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
     file: "admin.comments.tsx",
   },
   { path: "/admin/users", category: "admin-only", file: "admin.users.tsx" },
+  {
+    path: "/admin/security",
+    category: "admin-only",
+    file: "admin.security.tsx",
+  },
 ] as const;
 
 /** Paths that must never be used as post-auth return destinations (loop risk). */
