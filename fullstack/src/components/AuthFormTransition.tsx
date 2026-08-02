@@ -1,22 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useReducedMotion } from "motion/react";
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
   type ReactNode,
 } from "react";
 
+import { BlurFade } from "@/components/ui/blur-fade";
 import { cn } from "@/lib/utils";
 
-const EXIT_MS = 180;
-const EXIT_MS_REDUCED = 0;
-
-type Phase = "rest" | "enter" | "exit";
+const AUTH_BLUR_DURATION_S = 0.18;
 
 type AuthSiblingPath = "/sign-in" | "/sign-up";
 
@@ -51,15 +48,6 @@ function requestAuthFormEnter(): void {
   pendingAuthFormEnter = true;
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-}
-
 function useAuthTransition(): AuthTransitionContextValue {
   const ctx = useContext(AuthTransitionContext);
   if (!ctx) {
@@ -76,109 +64,90 @@ type AuthFormTransitionProps = {
 };
 
 /**
- * Animates the central auth form on enter/exit when switching between
- * `/sign-in` and `/sign-up`. Logo, theme toggle, and page shell stay fixed.
+ * Blur-fades the central auth form when switching between `/sign-in` and
+ * `/sign-up`. Logo, theme toggle, and page shell stay fixed.
  */
 export function AuthFormTransition({
   children,
   className,
 }: AuthFormTransitionProps) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<Phase>("rest");
+  const reduceMotion = useReducedMotion();
+  const [exiting, setExiting] = useState(false);
   const exitingRef = useRef(false);
-  const exitTimerRef = useRef<number | null>(null);
+  const pendingTargetRef = useRef<NavigateTarget | null>(null);
 
-  useLayoutEffect(() => {
-    if (!pendingAuthFormEnter) return;
-    if (prefersReducedMotion()) {
+  const [enterFromHidden] = useState(() => {
+    if (typeof window === "undefined") return false;
+    if (pendingAuthFormEnter) {
       pendingAuthFormEnter = false;
-      return;
-    }
-
-    setPhase("enter");
-
-    let cancelled = false;
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        if (cancelled) return;
-        pendingAuthFormEnter = false;
-        setPhase("rest");
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(raf1);
-      window.cancelAnimationFrame(raf2);
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (exitTimerRef.current != null) {
-        window.clearTimeout(exitTimerRef.current);
-        exitTimerRef.current = null;
+      try {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          return false;
+        }
+      } catch {
+        return false;
       }
-    };
-  }, []);
+      return true;
+    }
+    return false;
+  });
+
+  const go = useCallback(
+    (target: NavigateTarget) => {
+      if (target.to === "/sign-up") {
+        void navigate({ to: "/sign-up" });
+        return;
+      }
+      void navigate({
+        to: "/sign-in",
+        search: target.search ?? EMPTY_SIGN_IN_SEARCH,
+      });
+    },
+    [navigate],
+  );
 
   const navigateWithExit = useCallback(
     (target: NavigateTarget) => {
       if (exitingRef.current) return;
       exitingRef.current = true;
-
-      const reduced = prefersReducedMotion();
-      const delay = reduced ? EXIT_MS_REDUCED : EXIT_MS;
-
       requestAuthFormEnter();
 
-      if (reduced || delay <= 0) {
-        if (target.to === "/sign-up") {
-          void navigate({ to: "/sign-up" });
-        } else {
-          void navigate({
-            to: "/sign-in",
-            search: target.search ?? EMPTY_SIGN_IN_SEARCH,
-          });
-        }
+      if (reduceMotion) {
+        go(target);
         return;
       }
 
-      setPhase("exit");
-      exitTimerRef.current = window.setTimeout(() => {
-        exitTimerRef.current = null;
-        if (target.to === "/sign-up") {
-          void navigate({ to: "/sign-up" });
-        } else {
-          void navigate({
-            to: "/sign-in",
-            search: target.search ?? EMPTY_SIGN_IN_SEARCH,
-          });
-        }
-      }, delay);
+      pendingTargetRef.current = target;
+      setExiting(true);
     },
-    [navigate],
+    [go, reduceMotion],
   );
 
   const value: AuthTransitionContextValue = {
     navigateWithExit,
-    isExiting: phase === "exit",
+    isExiting: exiting,
   };
 
   return (
     <AuthTransitionContext.Provider value={value}>
-      <div
-        className={cn(
-          "nym-auth-form-transition",
-          phase === "enter" && "nym-auth-form-transition--enter",
-          phase === "exit" && "nym-auth-form-transition--exit",
-          phase === "rest" && "nym-auth-form-transition--rest",
-          className,
-        )}
+      <BlurFade
+        direction="up"
+        offset={4}
+        duration={AUTH_BLUR_DURATION_S}
+        delay={0}
+        initial={enterFromHidden ? "hidden" : false}
+        animate={exiting ? "hidden" : "visible"}
+        onAnimationComplete={() => {
+          const target = pendingTargetRef.current;
+          if (!target) return;
+          pendingTargetRef.current = null;
+          go(target);
+        }}
+        className={cn(className)}
       >
         {children}
-      </div>
+      </BlurFade>
     </AuthTransitionContext.Provider>
   );
 }
