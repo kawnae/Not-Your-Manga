@@ -112,8 +112,18 @@ export function publicAuthError(error: {
     return "Choose a stronger password (at least 8 characters).";
   }
 
-  if (message.includes("rate limit") || code.includes("over_request")) {
-    return "Too many attempts. Please wait a moment and try again.";
+  if (
+    message.includes("rate limit") ||
+    code.includes("over_request") ||
+    code.includes("over_email_send_rate_limit")
+  ) {
+    if (
+      message.includes("email") ||
+      code.includes("over_email_send_rate_limit")
+    ) {
+      return "Supabase is temporarily limiting confirmation emails. Wait a few minutes, or disable Confirm email in the Supabase Auth settings for local testing.";
+    }
+    return "The authentication service is temporarily limiting sign-ups. Wait a few minutes and try again.";
   }
 
   if (
@@ -121,6 +131,13 @@ export function publicAuthError(error: {
     (message.includes("challenge") || message.includes("expired"))
   ) {
     return "That verification code expired. Request a new one and try again.";
+  }
+
+  if (
+    message.includes("invalid") &&
+    (message.includes("email") || message.includes("address"))
+  ) {
+    return "Enter a valid email address.";
   }
 
   if (

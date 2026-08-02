@@ -32,6 +32,8 @@ import {
 import { publicTurnstileError } from "@/lib/security/turnstile.errors";
 import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 import { turnstileTokenSchema } from "@/lib/security/turnstile.schemas";
+import { isDevelopmentRuntime } from "@/lib/security/security-config.server";
+import { createAdminClient } from "@/lib/supabase/admin.server";
 import { getAppUrl } from "@/lib/supabase/env.server";
 import { createClient } from "@/lib/supabase/server.server";
 
@@ -281,6 +283,69 @@ export const signUp = createServerFn({ method: "POST" })
       const username = data.username;
       const displayName = normalizeDisplayName(data.displayName);
 
+      // Local/dev with Turnstile test keys: create via Admin API with email
+      // already confirmed so we never hit Supabase's confirmation-email rate
+      // limit while iterating on the signup form.
+      const localSignupBypass =
+        isDevelopmentRuntime() && process.env.TURNSTILE_USE_TEST_KEYS === "1";
+
+      if (localSignupBypass) {
+        try {
+          const admin = createAdminClient();
+          const { error: createError } = await admin.auth.admin.createUser({
+            email: data.email,
+            password: data.password,
+            email_confirm: true,
+            user_metadata: {
+              username,
+              display_name: displayName,
+            },
+          });
+
+          if (createError) {
+            console.error("[signUp] local admin createUser error:", {
+              message: createError.message,
+              code: (createError as { code?: string }).code,
+              status: (createError as { status?: number }).status,
+            });
+            const mapped = publicAuthError(createError);
+            if (
+              mapped.includes("different username") ||
+              createError.message?.toLowerCase().includes("username")
+            ) {
+              return { ok: false, error: GENERIC_SIGNUP_ERROR };
+            }
+            return { ok: false, error: mapped };
+          }
+
+          const { data: sessionData, error: signInError } =
+            await supabase.auth.signInWithPassword({
+              email: data.email,
+              password: data.password,
+            });
+
+          if (signInError || !sessionData.user) {
+            return {
+              ok: false,
+              error:
+                "Account was created, but automatic sign-in failed. Try signing in.",
+            };
+          }
+
+          return {
+            ok: true,
+            user: await buildAuthUser(sessionData.user),
+            needsEmailConfirmation: false,
+          };
+        } catch (error) {
+          console.error("[signUp] local bypass failed:", error);
+          return {
+            ok: false,
+            error: "Could not create your account. Please try again.",
+          };
+        }
+      }
+
       const { data: signUpData, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
@@ -294,6 +359,13 @@ export const signUp = createServerFn({ method: "POST" })
       });
 
       if (error) {
+        if (process.env.NODE_ENV !== "production") {
+          console.error("[signUp] provider error:", {
+            message: error.message,
+            code: (error as { code?: string }).code,
+            status: (error as { status?: number }).status,
+          });
+        }
         const mapped = publicAuthError(error);
         if (
           mapped.includes("different username") ||

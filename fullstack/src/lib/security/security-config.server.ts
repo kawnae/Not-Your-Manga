@@ -77,27 +77,32 @@ function isHttpsProductionAppUrl(raw: string | undefined): boolean {
  *
  * Positive development signals (any one):
  * - Vite `import.meta.env.DEV === true` (local `vite dev`)
+ * - APP_URL / VITE_APP_URL is a localhost URL (wins over NODE_ENV=production —
+ *   Vite/Nitro SSR often sets NODE_ENV=production even during `vite dev`)
  * - `NODE_ENV === "development"`
- * - APP_URL / VITE_APP_URL is a localhost URL
  *
- * Positive production signals that always win:
+ * Positive production signals:
  * - Vite `import.meta.env.PROD === true` (production `vite build` artifact)
- * - `NODE_ENV === "production"`
  * - HTTPS non-localhost APP_URL
+ * - `NODE_ENV === "production"` (only when APP_URL is not local)
  *
  * Uncertain ⇒ production CSP (fail closed; never silently weaken).
  */
 export function isDevelopmentRuntime(env: EnvLike = process.env): boolean {
+  const viteDev = readViteEnvFlag("DEV");
+  if (viteDev === true) return true;
+
+  // Local APP_URL must win over NODE_ENV=production — otherwise local auth
+  // (Turnstile test keys, rate-limit skip) silently behaves like production.
+  if (isLocalAppUrl(env.APP_URL ?? env.VITE_APP_URL)) return true;
+
   const viteProd = readViteEnvFlag("PROD");
   if (viteProd === true) return false;
 
-  if (env.NODE_ENV === "production") return false;
   if (isHttpsProductionAppUrl(env.APP_URL ?? env.VITE_APP_URL)) return false;
+  if (env.NODE_ENV === "production") return false;
 
-  const viteDev = readViteEnvFlag("DEV");
-  if (viteDev === true) return true;
   if (env.NODE_ENV === "development") return true;
-  if (isLocalAppUrl(env.APP_URL ?? env.VITE_APP_URL)) return true;
 
   return false;
 }

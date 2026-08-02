@@ -148,6 +148,14 @@ describe("CSP runtime detection", () => {
       true,
     );
     assert.equal(isDevelopmentRuntime({ NODE_ENV: "production" }), false);
+    // Vite/Nitro often sets NODE_ENV=production during local SSR — localhost wins.
+    assert.equal(
+      isDevelopmentRuntime({
+        NODE_ENV: "production",
+        APP_URL: "http://localhost:8080",
+      }),
+      true,
+    );
   });
 
   it("refuses development CSP when production is forced even if development=true", () => {

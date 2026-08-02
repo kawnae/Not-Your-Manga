@@ -1,5 +1,7 @@
 import { getRequestIP, setResponseHeader } from "@tanstack/react-start/server";
 
+import { isDevelopmentRuntime } from "../security/security-config.server.ts";
+
 type Bucket = {
   count: number;
   resetAt: number;
@@ -26,6 +28,12 @@ function prune(now: number) {
  * controls. Do not describe this as distributed rate limiting.
  */
 export function assertAuthRateLimit(scope: string, subject: string): void {
+  // Local iteration should never lock out signup/signin while debugging.
+  // TURNSTILE_USE_TEST_KEYS is an explicit local-dev signal in .env.local.
+  if (isDevelopmentRuntime() || process.env.TURNSTILE_USE_TEST_KEYS === "1") {
+    return;
+  }
+
   const now = Date.now();
   prune(now);
 
@@ -57,6 +65,16 @@ export function assertAuthRateLimit(scope: string, subject: string): void {
     }
     throw new Error("RATE_LIMITED");
   }
+}
+
+/** Clears all buckets — used after raising local limits / in tests. */
+export function clearAuthRateLimits(): void {
+  buckets.clear();
+}
+
+// Hot-reload / module re-eval in local dev clears any lockout immediately.
+if (isDevelopmentRuntime()) {
+  clearAuthRateLimits();
 }
 
 export const GENERIC_LOGIN_ERROR = "Invalid username/email or password.";
