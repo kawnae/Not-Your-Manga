@@ -26,7 +26,7 @@ export function AdminMetricCard({
           <p className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
             {label}
           </p>
-          <p className="mt-2 font-display text-2xl font-semibold tabular-nums text-foreground">
+          <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
             {value}
           </p>
           <p className="mt-1 font-meta text-xs text-muted-foreground">

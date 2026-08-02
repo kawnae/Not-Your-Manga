@@ -485,7 +485,7 @@ export function AdminUploadsPage() {
       >
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">
+            <AlertDialogTitle className="font-semibold">
               Clean up abandoned uploads?
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -806,10 +806,7 @@ export function AdminUploadsPage() {
               aria-labelledby="upload-confirm-title"
               className="rounded-lg border border-border bg-card p-4 shadow-soft"
             >
-              <h2
-                id="upload-confirm-title"
-                className="font-display text-base font-semibold"
-              >
+              <h2 id="upload-confirm-title" className="text-base font-semibold">
                 Confirm upload
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">

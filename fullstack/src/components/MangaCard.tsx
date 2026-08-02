@@ -28,7 +28,7 @@ export function MangaCard({
             />
           ) : (
             <div className="grid h-full w-full place-items-center bg-gradient-to-br from-surface to-border px-3 text-center">
-              <span className="font-display text-xs text-muted-foreground line-clamp-3">
+              <span className="text-xs text-muted-foreground line-clamp-3">
                 {manga.title}
               </span>
             </div>
@@ -44,7 +44,7 @@ export function MangaCard({
         )}
       </div>
       <div className="mt-3 space-y-1">
-        <h3 className="font-display text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-secondary">
+        <h3 className="text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-secondary">
           {manga.title}
         </h3>
         <p className="font-meta text-xs text-muted-foreground">

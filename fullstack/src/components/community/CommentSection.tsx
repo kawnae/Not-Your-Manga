@@ -489,7 +489,7 @@ export function CommentSection({
       <section aria-labelledby="comments-heading" className="space-y-4">
         <h2
           id="comments-heading"
-          className="font-display text-lg font-semibold text-foreground"
+          className="text-lg font-semibold text-foreground"
         >
           {title}
         </h2>
@@ -506,7 +506,7 @@ export function CommentSection({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <span className="inline-flex items-center gap-2 font-display text-base font-semibold text-foreground">
+        <span className="inline-flex items-center gap-2 text-base font-semibold text-foreground">
           <MessageSquare className="h-4 w-4" strokeWidth={1.75} aria-hidden />
           {title}
         </span>

@@ -114,8 +114,8 @@ function buildDevelopmentCsp(input: CspBuildInput): BuiltCsp {
     "frame-ancestors": ["'none'"],
     "form-action": ["'self'"],
     "img-src": ["'self'", "data:", "blob:", "https:"],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "font-src": ["'self'", "data:"],
+    "style-src": ["'self'", "'unsafe-inline'"],
     // Vite HMR requires unsafe-eval; never enable this branch in production.
     "script-src": [
       "'self'",

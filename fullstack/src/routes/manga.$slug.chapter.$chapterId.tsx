@@ -545,7 +545,7 @@ function ReaderPage() {
             <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
           </Link>
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-medium text-foreground">
+            <p className="truncate text-sm font-medium text-foreground">
               {manga.title}
             </p>
             <p className="truncate font-meta text-xs text-muted-foreground">
@@ -675,7 +675,7 @@ function ReaderPage() {
           <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
             End of chapter
           </p>
-          <h2 className="mt-2 font-display text-lg font-semibold text-foreground">
+          <h2 className="mt-2 text-lg font-semibold text-foreground">
             Chapter {chapter.chapterNumber}
             {chapter.title ? ` — ${chapter.title}` : ""}
           </h2>

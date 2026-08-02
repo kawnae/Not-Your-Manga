@@ -197,7 +197,7 @@ function MangaDetailPage() {
                   {seriesStatusLabel[manga.seriesStatus] ?? manga.seriesStatus}
                 </span>
               </div>
-              <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              <h1 className="font-display text-3xl font-semibold text-foreground sm:text-4xl">
                 {manga.title}
               </h1>
               {manga.alternativeTitles.length > 0 && (
@@ -249,7 +249,7 @@ function MangaDetailPage() {
 
             {/* Synopsis */}
             <section>
-              <h2 className="font-display text-lg font-semibold text-foreground">
+              <h2 className="text-lg font-semibold text-foreground">
                 Synopsis
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -259,7 +259,7 @@ function MangaDetailPage() {
 
             {/* Information */}
             <section>
-              <h2 className="font-display text-lg font-semibold text-foreground">
+              <h2 className="text-lg font-semibold text-foreground">
                 Information
               </h2>
               <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
@@ -301,7 +301,7 @@ function MangaDetailPage() {
             {/* Chapters */}
             <section>
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4">
-                <h2 className="font-display text-lg font-semibold text-foreground">
+                <h2 className="text-lg font-semibold text-foreground">
                   Chapters
                 </h2>
                 <p className="font-meta text-xs text-muted-foreground">
@@ -356,7 +356,7 @@ function MangaDetailPage() {
             {/* Related */}
             {related.length > 0 ? (
               <section>
-                <h2 className="font-display text-lg font-semibold text-foreground">
+                <h2 className="text-lg font-semibold text-foreground">
                   You might also like
                 </h2>
                 <div className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
@@ -391,9 +391,7 @@ function Stat({
           {label}
         </span>
       </div>
-      <p className="mt-1 font-display text-lg font-semibold text-foreground">
-        {value}
-      </p>
+      <p className="mt-1 text-lg font-semibold text-foreground">{value}</p>
     </div>
   );
 }

@@ -226,7 +226,7 @@ function OverviewContent({
           <div className="border-b border-border px-4 py-3">
             <h2
               id="recent-activity-heading"
-              className="font-display text-base font-semibold"
+              className="text-base font-semibold"
             >
               Recent activity
             </h2>
@@ -242,10 +242,7 @@ function OverviewContent({
           className="rounded-lg border border-border bg-card"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2
-              id="upload-status-heading"
-              className="font-display text-base font-semibold"
-            >
+            <h2 id="upload-status-heading" className="text-base font-semibold">
               Recent media uploads
             </h2>
             <Button asChild variant="ghost" size="sm">
@@ -292,7 +289,7 @@ function OverviewContent({
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2
               id="moderation-queue-heading"
-              className="font-display text-base font-semibold"
+              className="text-base font-semibold"
             >
               Moderation queue
             </h2>
@@ -315,10 +312,7 @@ function OverviewContent({
           className="rounded-lg border border-border bg-card"
         >
           <div className="border-b border-border px-4 py-3">
-            <h2
-              id="recent-manga-heading"
-              className="font-display text-base font-semibold"
-            >
+            <h2 id="recent-manga-heading" className="text-base font-semibold">
               Recently updated manga
             </h2>
           </div>

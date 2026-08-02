@@ -88,7 +88,7 @@ export function buildSecurityHeaders(
     r2S3Origin:
       input.r2S3Origin !== undefined ? input.r2S3Origin : getR2S3Origin(),
     includeTurnstile: input.includeTurnstile ?? true,
-    includeGoogleFonts: input.includeGoogleFonts ?? true,
+    includeGoogleFonts: input.includeGoogleFonts ?? false,
   });
 
   const headers: Record<string, string> = {

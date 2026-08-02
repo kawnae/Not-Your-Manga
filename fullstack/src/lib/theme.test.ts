@@ -365,3 +365,38 @@ describe("NotYourManga colour system tokens", () => {
     assert.doesNotMatch(darkLogo, /#48AD79/i);
   });
 });
+
+describe("NotYourManga typography tokens", () => {
+  const styles = readSrc("styles.css");
+  const root = readSrc("routes/__root.tsx");
+
+  it("self-hosts Bebas Neue and Nunito without Google Fonts stylesheets", () => {
+    assert.match(styles, /@import "@fontsource\/bebas-neue\/latin-400\.css"/);
+    assert.match(styles, /@import "@fontsource\/nunito\/latin-400\.css"/);
+    assert.match(styles, /@import "@fontsource\/nunito\/latin-700\.css"/);
+    assert.doesNotMatch(root, /fonts\.googleapis\.com/);
+    assert.doesNotMatch(root, /fonts\.gstatic\.com/);
+    assert.doesNotMatch(styles, /family=Inter/);
+    assert.doesNotMatch(styles, /Source Sans/);
+  });
+
+  it("assigns Nunito as the default interface stack and Bebas Neue for display", () => {
+    assert.match(
+      styles,
+      /--font-sans:\s*"Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"/,
+    );
+    assert.match(
+      styles,
+      /--font-display:\s*"Bebas Neue", "Arial Narrow", sans-serif/,
+    );
+    assert.match(
+      styles,
+      /--font-meta:\s*"Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"/,
+    );
+    assert.match(styles, /html\s*\{[\s\S]*font-family:\s*var\(--font-sans\)/);
+    assert.match(
+      styles,
+      /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{[\s\S]*font-family:\s*var\(--font-sans\)/,
+    );
+  });
+});

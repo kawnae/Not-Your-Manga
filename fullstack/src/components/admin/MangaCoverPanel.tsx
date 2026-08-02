@@ -309,7 +309,7 @@ export function MangaCoverPanel({
           <section className="space-y-3" aria-labelledby="cover-image-heading">
             <h3
               id="cover-image-heading"
-              className="font-display text-base font-medium text-foreground"
+              className="text-base font-medium text-foreground"
             >
               Cover image
             </h3>
@@ -516,7 +516,7 @@ export function MangaCoverPanel({
           >
             <h3
               id="cover-history-heading"
-              className="font-display text-base font-medium text-foreground"
+              className="text-base font-medium text-foreground"
             >
               Cover history
             </h3>

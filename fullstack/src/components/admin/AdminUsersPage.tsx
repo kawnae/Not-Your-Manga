@@ -261,7 +261,7 @@ export function AdminUsersPage() {
               <div className="flex min-w-0 items-center gap-3">
                 <span
                   aria-hidden
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface font-display text-sm font-semibold text-foreground"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-sm font-semibold text-foreground"
                 >
                   {user.initial}
                 </span>

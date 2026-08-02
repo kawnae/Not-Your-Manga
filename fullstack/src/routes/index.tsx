@@ -61,7 +61,7 @@ function HomePage() {
                   <p className="font-meta text-xs uppercase tracking-[0.18em] text-secondary">
                     Featured
                   </p>
-                  <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+                  <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-foreground sm:text-5xl">
                     {featured.title}
                   </h1>
                   <p className="mt-2 font-meta text-sm text-muted-foreground">
@@ -96,7 +96,7 @@ function HomePage() {
               ) : (
                 <>
                   <BrandWordmark className="text-xl text-secondary" />
-                  <h1 className="mt-4 font-display text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+                  <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-foreground sm:text-5xl">
                     A calm place to read
                   </h1>
                   <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">

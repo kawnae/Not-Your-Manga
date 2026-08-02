@@ -86,7 +86,7 @@ function ForgotPasswordPage() {
       <main className="mx-auto flex max-w-7xl justify-center px-4 pb-10 pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:pb-14 lg:pt-6">
         <section className="nym-auth-panel relative w-full max-w-[30rem]">
           <div className="flex min-h-[2.75rem] items-center justify-center text-center sm:min-h-[3rem]">
-            <h1 className="font-display text-[1.75rem] font-semibold tracking-tight text-foreground dark:text-white sm:text-[2rem]">
+            <h1 className="font-display text-[1.75rem] font-semibold text-foreground dark:text-white sm:text-[2rem]">
               Reset your password
             </h1>
           </div>

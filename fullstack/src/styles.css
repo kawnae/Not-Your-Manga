@@ -2,6 +2,20 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* Self-hosted UI fonts (WOFF2, font-display: swap). No Google Fonts runtime. */
+@import "@fontsource/bebas-neue/latin-400.css";
+@import "@fontsource/bebas-neue/latin-ext-400.css";
+@import "@fontsource/nunito/latin-400.css";
+@import "@fontsource/nunito/latin-500.css";
+@import "@fontsource/nunito/latin-600.css";
+@import "@fontsource/nunito/latin-700.css";
+@import "@fontsource/nunito/latin-ext-400.css";
+@import "@fontsource/nunito/latin-ext-500.css";
+@import "@fontsource/nunito/latin-ext-600.css";
+@import "@fontsource/nunito/latin-ext-700.css";
+/* Brand wordmark only — preserve existing logo lockup styling */
+@import "@fontsource/story-script/latin-400.css";
+
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -22,11 +36,13 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
 
-  --font-display:
-    "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Bebas Neue", "Arial Narrow", sans-serif;
   --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-meta: "Source Sans 3", "Inter", sans-serif;
+    "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-meta:
+    "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
   --font-brand: "Story Script", system-ui, sans-serif;
 
   --color-background: var(--background);
@@ -165,6 +181,8 @@
   --nav-control-radius: 8px;
   --scrollbar-thumb: #c4c4c4;
   --scrollbar-thumb-hover: #a3a3a3;
+  /* SiteHeader inner row: py-3 + 40px logo */
+  --site-header-height: 4rem;
 }
 
 .dark {
@@ -342,13 +360,17 @@
   h4,
   h5,
   h6 {
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
     letter-spacing: -0.01em;
   }
 }
 
 @utility font-display {
   font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  text-transform: uppercase;
 }
 
 @utility font-meta {
@@ -376,6 +398,113 @@
 .nym-brand-wordmark--lockup {
   --nym-brand-wordmark-lockup-nudge-y: -3px;
   transform: translateY(var(--nym-brand-wordmark-lockup-nudge-y));
+}
+
+/* Information sidebar: icon slide-in on hover/selected; underline only when selected */
+.nym-info-nav-link {
+  border-radius: 0;
+  transition:
+    color 0.2s ease,
+    font-weight 0.2s ease;
+}
+
+.nym-info-nav-link__icon {
+  display: inline-flex;
+  width: 0;
+  margin-right: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(-0.4rem);
+  transition:
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.nym-info-nav-link__icon-glyph {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.nym-info-nav-link:hover .nym-info-nav-link__icon,
+.nym-info-nav-link[data-active="true"] .nym-info-nav-link__icon {
+  width: 1rem;
+  margin-right: 0.5rem;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Selected state snaps instantly; hover keeps the slide/fade */
+.nym-info-nav-link[data-active="true"] .nym-info-nav-link__icon {
+  transition: none;
+}
+
+.nym-info-nav-link__underline {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.nym-info-nav-link[data-active="true"] .nym-info-nav-link__underline {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nym-info-nav-link__underline,
+  .nym-info-nav-link__icon {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* FAQ accordion answer fade — enter/exit classes avoid first-load flash */
+@keyframes faq-answer-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes faq-answer-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.faq-answer {
+  opacity: 0;
+}
+
+.faq-answer--enter {
+  animation: faq-answer-fade-in 0.18s ease-out 0.05s both;
+}
+
+.faq-answer--exit {
+  animation: faq-answer-fade-out 0.14s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-answer--enter,
+  .faq-answer--exit {
+    animation: none;
+  }
+
+  .faq-answer--enter {
+    opacity: 1;
+  }
+
+  .faq-answer--exit {
+    opacity: 0;
+  }
 }
 
 /* Full-width sticky site header — liquid glass always on; blends when empty */
@@ -553,47 +682,6 @@
 
   .nym-signup-stepper [data-step="2"] .nym-signup-stepper__indicator {
     transform: none !important;
-  }
-}
-
-/* Sign-in ↔ Sign-up form route transition (opacity + translateY only) */
-.nym-auth-form-transition {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.nym-auth-form-transition--rest {
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 240ms ease-out,
-    transform 240ms ease-out;
-}
-
-.nym-auth-form-transition--enter {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: none;
-}
-
-.nym-auth-form-transition--exit {
-  opacity: 0;
-  transform: translateY(14px);
-  pointer-events: none;
-  transition:
-    opacity 180ms ease-out,
-    transform 180ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nym-auth-form-transition,
-  .nym-auth-form-transition--rest,
-  .nym-auth-form-transition--enter,
-  .nym-auth-form-transition--exit {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-    pointer-events: auto;
   }
 }
 

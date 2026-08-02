@@ -324,7 +324,7 @@ export function ChapterPageManagerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display">Manage pages</DialogTitle>
+          <DialogTitle className="font-semibold">Manage pages</DialogTitle>
           <DialogDescription>
             Upload, reorder, replace, or delete pages for {chapterLabel}.
           </DialogDescription>
