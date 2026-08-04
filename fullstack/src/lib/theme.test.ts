@@ -12,11 +12,9 @@ import {
   getDocumentTheme,
   getSystemTheme,
   isTheme,
-  prefersCircularThemeTransition,
   readStoredTheme,
   resolveTheme,
   setThemePreference,
-  supportsCircularThemeViewTransition,
   supportsThemeViewTransition,
   syncThemeColorMeta,
 } from "./theme.ts";
@@ -49,8 +47,6 @@ function installBrowserMocks(options: {
   maxTouchPoints?: number;
   startViewTransition?: boolean;
   reducedMotion?: boolean;
-  /** When true, THEME_FADE_MEDIA matches (tablet/phone). Default false = desktop. */
-  fadeViewport?: boolean;
 }) {
   const store = new Map<string, string>();
   if (typeof options.stored === "string") {
@@ -133,12 +129,6 @@ function installBrowserMocks(options: {
         }
         if (query.includes("prefers-reduced-motion")) {
           return { matches: Boolean(options.reducedMotion) };
-        }
-        if (
-          query.includes("max-width: 1023px") ||
-          (query.includes("hover: none") && query.includes("pointer: coarse"))
-        ) {
-          return { matches: Boolean(options.fadeViewport) };
         }
         return {
           matches:
@@ -361,37 +351,80 @@ describe("theme helpers", () => {
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
   });
 
-  it("uses circular expand on desktop and fade on tablet/mobile viewports", () => {
-    const desktop = installBrowserMocks({
-      startViewTransition: true,
-      fadeViewport: false,
-    });
-    restorers.push(desktop.restore);
-    assert.equal(prefersCircularThemeTransition(), true);
-    assert.equal(supportsThemeViewTransition(), true);
-    assert.equal(supportsCircularThemeViewTransition(), true);
-    desktop.restore();
+  it("uses circular View Transitions on desktop, phones, and tablets", () => {
+    const devices = [
+      {
+        label: "desktop",
+        userAgent: "Mozilla/5.0 Chrome/120.0.0.0",
+        platform: "MacIntel",
+        maxTouchPoints: 0,
+      },
+      {
+        label: "iPhone",
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        platform: "iPhone",
+        maxTouchPoints: 5,
+      },
+      {
+        label: "iPad",
+        userAgent:
+          "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        platform: "iPad",
+        maxTouchPoints: 5,
+      },
+      {
+        label: "Android phone",
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+        platform: "Linux armv8l",
+        maxTouchPoints: 5,
+      },
+      {
+        label: "Android tablet",
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        platform: "Linux armv8l",
+        maxTouchPoints: 5,
+      },
+    ] as const;
 
-    const mobile = installBrowserMocks({
-      startViewTransition: true,
-      fadeViewport: true,
-      userAgent:
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
-    });
-    restorers.push(mobile.restore);
-    assert.equal(prefersCircularThemeTransition(), false);
-    assert.equal(supportsThemeViewTransition(), true);
-    assert.equal(supportsCircularThemeViewTransition(), false);
-    mobile.restore();
+    for (const device of devices) {
+      const env = installBrowserMocks({
+        startViewTransition: true,
+        userAgent: device.userAgent,
+        platform: device.platform,
+        maxTouchPoints: device.maxTouchPoints,
+      });
+      restorers.push(env.restore);
+      assert.equal(
+        supportsThemeViewTransition(),
+        true,
+        `${device.label} should use circular View Transitions when available`,
+      );
+      env.restore();
+    }
 
     const reduced = installBrowserMocks({
       startViewTransition: true,
       reducedMotion: true,
-      fadeViewport: false,
     });
     restorers.push(reduced.restore);
     assert.equal(supportsThemeViewTransition(), false);
-    assert.equal(supportsCircularThemeViewTransition(), false);
+  });
+
+  it("source contract always runs the circular path with no fade branch", () => {
+    const theme = readSrc("lib/theme.ts");
+    assert.match(theme, /THEME_VT_CIRCULAR_CLASS/);
+    assert.match(theme, /runCircularViewTransition/);
+    assert.match(theme, /runCircularOverlayFallback/);
+    assert.match(theme, /themeTransitionInFlight/);
+    assert.doesNotMatch(theme, /THEME_FADE_MEDIA/);
+    assert.doesNotMatch(theme, /THEME_FADE_MS/);
+    assert.doesNotMatch(theme, /THEME_VT_FADE_CLASS/);
+    assert.doesNotMatch(theme, /runFadeViewTransition/);
+    assert.doesNotMatch(theme, /prefersCircularThemeTransition/);
+    assert.doesNotMatch(theme, /theme-vt-fade/);
   });
 });
 
@@ -438,10 +471,42 @@ describe("theme bootstrap shell contracts", () => {
       /body\s*\{[\s\S]*background-color:\s*var\(--color-background\)/,
     );
     assert.match(styles, /@keyframes theme-vt-circle-expand/);
-    assert.match(styles, /@keyframes theme-vt-fade-in/);
     assert.match(styles, /html\.theme-vt-circular/);
-    assert.match(styles, /html\.theme-vt-fade/);
     assert.match(styles, /\.theme-vt-overlay/);
+    assert.match(
+      styles,
+      /html\.theme-vt-circular::view-transition-group\(root\)/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-circular::view-transition-image-pair\(root\)/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-circular::view-transition-old\(root\),\s*\n\s*html\.theme-vt-circular::view-transition-new\(root\)\s*\{[\s\S]*?opacity:\s*1\s*!important/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-circular::view-transition-new\(root\)\s*\{[\s\S]*?animation:\s*theme-vt-circle-expand/,
+    );
+    assert.match(
+      styles,
+      /@keyframes theme-vt-circle-expand\s*\{[\s\S]*?-webkit-clip-path:[\s\S]*?clip-path:/,
+    );
+    assert.doesNotMatch(styles, /theme-vt-fade/);
+    assert.doesNotMatch(styles, /theme-vt-fade-in/);
+    assert.doesNotMatch(styles, /theme-vt-fade-out/);
+    assert.doesNotMatch(styles, /--theme-vt-fade-duration/);
+
+    const circleKeyframes = styles.match(
+      /@keyframes theme-vt-circle-expand\s*\{[\s\S]*?\n {2}\}/,
+    );
+    assert.ok(circleKeyframes, "circular expand keyframes must exist");
+    assert.doesNotMatch(circleKeyframes[0], /opacity/);
+    assert.doesNotMatch(
+      styles,
+      /html\.theme-vt-(?:circular|fade)[\s\S]{0,400}animation:[^;]*fade/,
+    );
   });
 
   it("is permitted by production CSP as a same-origin classic script with nonce", () => {

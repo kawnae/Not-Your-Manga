@@ -12,36 +12,23 @@ export const THEME_STORAGE_KEY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
-/**
- * Tablets and phones: fade instead of circular expand.
- * Covers narrow viewports and primary-touch devices (including wide iPads).
- */
-export const THEME_FADE_MEDIA =
-  "(max-width: 1023px), (hover: none) and (pointer: coarse)";
-
 /** Matches `--nym-light-background` / meta theme-color for light mode. */
 export const THEME_COLOR_LIGHT = "#FFFDFA";
 
 /** Matches `--nym-dark-background` / meta theme-color for dark mode. */
 export const THEME_COLOR_DARK = "#1D1D1D";
 
-/** Circular expand duration (desktop). */
+/** Circular expand duration. */
 export const THEME_TRANSITION_MS = 500;
-
-/** Fade crossfade duration (tablet / mobile). */
-export const THEME_FADE_MS = 280;
 
 /** Shared while any theme View Transition is running. */
 export const THEME_VT_RUNNING_CLASS = "theme-vt-running";
 
-/** Desktop circular expand. */
+/** Circular expand from the theme toggle. */
 export const THEME_VT_CIRCULAR_CLASS = "theme-vt-circular";
 
-/** Tablet / mobile fade. */
-export const THEME_VT_FADE_CLASS = "theme-vt-fade";
-
-/** @deprecated Use THEME_VT_CIRCULAR_CLASS. Kept for older test references. */
-export const THEME_VT_ACTIVE_CLASS = THEME_VT_CIRCULAR_CLASS;
+/** True while a theme transition (VT or overlay) is in flight. */
+let themeTransitionInFlight = false;
 
 export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
@@ -141,29 +128,11 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** True when any theme View Transition can run. */
+/** True when a theme View Transition can run (circular expand). */
 export function supportsThemeViewTransition(): boolean {
   if (typeof document === "undefined") return false;
   if (prefersReducedMotion()) return false;
   return typeof document.startViewTransition === "function";
-}
-
-/**
- * Desktop: circular expand. Tablet/phone: fade.
- * Narrow windows and primary-touch devices use fade.
- */
-export function prefersCircularThemeTransition(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return !window.matchMedia(THEME_FADE_MEDIA).matches;
-  } catch {
-    return false;
-  }
-}
-
-/** @deprecated Prefer supportsThemeViewTransition + prefersCircularThemeTransition. */
-export function supportsCircularThemeViewTransition(): boolean {
-  return supportsThemeViewTransition() && prefersCircularThemeTransition();
 }
 
 function resolveToggleOrigin(
@@ -204,15 +173,11 @@ function syncBrowserChrome(theme: Theme): void {
 }
 
 function clearThemeVtClasses(root: HTMLElement): void {
-  root.classList.remove(
-    THEME_VT_RUNNING_CLASS,
-    THEME_VT_CIRCULAR_CLASS,
-    THEME_VT_FADE_CLASS,
-  );
+  root.classList.remove(THEME_VT_RUNNING_CLASS, THEME_VT_CIRCULAR_CLASS);
 }
 
 /**
- * Full-page circular reveal via the View Transition API (desktop).
+ * Full-page circular reveal via the View Transition API.
  * Browser chrome updates wait until the animation finishes.
  */
 async function runCircularViewTransition(
@@ -253,38 +218,7 @@ async function runCircularViewTransition(
 }
 
 /**
- * Crossfade via the View Transition API (tablet / mobile).
- * Avoids circular clip-path compositing that dims Safari.
- */
-async function runFadeViewTransition(theme: Theme): Promise<void> {
-  const root = document.documentElement;
-  root.classList.add(THEME_VT_RUNNING_CLASS, THEME_VT_FADE_CLASS);
-
-  const transition = document.startViewTransition(() => {
-    applyTheme(theme, { syncBrowserChrome: false });
-    persistTheme(theme);
-  });
-
-  try {
-    await transition.ready;
-  } catch {
-    clearThemeVtClasses(root);
-    syncBrowserChrome(theme);
-    return;
-  }
-
-  try {
-    await transition.finished;
-  } catch {
-    // Transition may abort; still finish chrome sync below.
-  } finally {
-    syncBrowserChrome(theme);
-    clearThemeVtClasses(root);
-  }
-}
-
-/**
- * Clip-path color wipe used when View Transitions are unavailable on desktop.
+ * Clip-path color wipe used when View Transitions are unavailable.
  */
 function runCircularOverlayFallback(
   theme: Theme,
@@ -322,9 +256,8 @@ function runCircularOverlayFallback(
 }
 
 /**
- * Apply a theme with motion:
- * - Desktop: circular expand from the toggle
- * - Tablet / mobile: short fade crossfade
+ * Apply a theme with a circular expand from the toggle on every device that
+ * supports View Transitions (or the overlay fallback when VT is unavailable).
  */
 export async function setThemePreferenceWithTransition(
   theme: Theme,
@@ -337,38 +270,30 @@ export async function setThemePreferenceWithTransition(
 
   if (getDocumentTheme() === theme) return;
 
+  // Ignore overlapping toggles so rapid taps cannot leave VT classes/geometry
+  // behind or desync the persisted preference from the document.
+  if (themeTransitionInFlight) return;
+
   if (prefersReducedMotion()) {
     setThemePreference(theme);
     return;
   }
 
-  const useCircular = prefersCircularThemeTransition();
+  const { x, y } = resolveToggleOrigin(event);
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
 
-  if (supportsThemeViewTransition()) {
-    if (useCircular) {
-      const { x, y } = resolveToggleOrigin(event);
-      const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      );
+  themeTransitionInFlight = true;
+  try {
+    if (supportsThemeViewTransition()) {
       await runCircularViewTransition(theme, x, y, endRadius);
       return;
     }
 
-    await runFadeViewTransition(theme);
-    return;
-  }
-
-  if (useCircular) {
-    const { x, y } = resolveToggleOrigin(event);
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    );
     await runCircularOverlayFallback(theme, x, y, endRadius);
-    return;
+  } finally {
+    themeTransitionInFlight = false;
   }
-
-  // Mobile/tablet without VT: instant switch (fade needs the VT snapshots).
-  setThemePreference(theme);
 }

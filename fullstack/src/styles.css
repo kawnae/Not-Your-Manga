@@ -292,9 +292,9 @@
   }
 
   /*
-   * Theme transitions.
-   * Desktop: circular expand (theme-vt-circular).
-   * Tablet / mobile: opacity fade (theme-vt-fade).
+   * Theme transitions — circular expand from the toggle on every device.
+   * Explicitly kill WebKit's default root crossfade while the circular class
+   * is active so only clip-path on ::view-transition-new(root) animates.
    */
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -312,67 +312,46 @@
 
   html.theme-vt-running {
     --theme-vt-duration: 500ms;
-    --theme-vt-fade-duration: 280ms;
   }
 
-  html.theme-vt-circular::view-transition-group(root) {
-    animation-duration: var(--theme-vt-duration);
+  html.theme-vt-circular::view-transition-group(root),
+  html.theme-vt-circular::view-transition-image-pair(root),
+  html.theme-vt-circular::view-transition-old(root) {
+    animation: none !important;
+  }
+
+  html.theme-vt-circular::view-transition-image-pair(root) {
+    isolation: isolate;
+  }
+
+  html.theme-vt-circular::view-transition-old(root),
+  html.theme-vt-circular::view-transition-new(root) {
+    opacity: 1 !important;
+    mix-blend-mode: normal !important;
   }
 
   html.theme-vt-circular::view-transition-old(root) {
     z-index: 1;
-    animation: none;
-    mix-blend-mode: normal;
   }
 
   html.theme-vt-circular::view-transition-new(root) {
     z-index: 2;
-    mix-blend-mode: normal;
-    animation: theme-vt-circle-expand var(--theme-vt-duration) ease both;
+    animation: theme-vt-circle-expand var(--theme-vt-duration) ease both !important;
+    will-change: clip-path;
   }
 
   @keyframes theme-vt-circle-expand {
     from {
+      -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
       clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
     }
     to {
+      -webkit-clip-path: circle(
+        var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
+      );
       clip-path: circle(
         var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
       );
-    }
-  }
-
-  html.theme-vt-fade::view-transition-group(root) {
-    animation-duration: var(--theme-vt-fade-duration);
-  }
-
-  html.theme-vt-fade::view-transition-old(root) {
-    z-index: 1;
-    mix-blend-mode: normal;
-    animation: theme-vt-fade-out var(--theme-vt-fade-duration) ease both;
-  }
-
-  html.theme-vt-fade::view-transition-new(root) {
-    z-index: 2;
-    mix-blend-mode: normal;
-    animation: theme-vt-fade-in var(--theme-vt-fade-duration) ease both;
-  }
-
-  @keyframes theme-vt-fade-out {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-
-  @keyframes theme-vt-fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
     }
   }
 
@@ -391,17 +370,23 @@
     background: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
   }
 
-  /* Overlay wipe when View Transitions are unavailable on desktop */
+  /* Overlay wipe when View Transitions are unavailable */
   .theme-vt-overlay {
     position: fixed;
     inset: 0;
     z-index: 2147483646;
     pointer-events: none;
+    -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
     clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    transition: clip-path 500ms ease;
+    transition:
+      clip-path 500ms ease,
+      -webkit-clip-path 500ms ease;
   }
 
   .theme-vt-overlay--expand {
+    -webkit-clip-path: circle(
+      var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
+    );
     clip-path: circle(var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y));
   }
 
@@ -411,9 +396,7 @@
       animation: none !important;
     }
 
-    html.theme-vt-circular::view-transition-new(root),
-    html.theme-vt-fade::view-transition-old(root),
-    html.theme-vt-fade::view-transition-new(root) {
+    html.theme-vt-circular::view-transition-new(root) {
       animation: none !important;
     }
 
