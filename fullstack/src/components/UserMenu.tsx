@@ -68,11 +68,11 @@ export function UserMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={12}
-        className="flex w-52 flex-col gap-0.5 rounded-xl border border-black/10 bg-white p-1.5 text-[13px] text-neutral-900 shadow-[0_10px_40px_rgba(0,0,0,0.10)] dark:border-white/10 dark:bg-[#262626] dark:text-neutral-100 dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
+        className="flex w-52 flex-col gap-0.5 rounded-xl border border-panel-border bg-panel p-1.5 text-[13px] text-foreground shadow-[0_10px_40px_rgba(0,0,0,0.10)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.45)]"
       >
         <DropdownMenuItem
           asChild
-          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-panel-hover focus:text-foreground [&>svg]:size-3.5"
         >
           <Link to="/library" search={{ tab: undefined }}>
             <BookOpen strokeWidth={1.5} />
@@ -81,7 +81,7 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           asChild
-          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-panel-hover focus:text-foreground [&>svg]:size-3.5"
         >
           <Link to="/library" search={{ tab: "edit-profile" }}>
             <UserRoundPen strokeWidth={1.5} />
@@ -90,7 +90,7 @@ export function UserMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           asChild
-          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-panel-hover focus:text-foreground [&>svg]:size-3.5"
         >
           {admin ? (
             <Link to="/admin/security" search={{ enroll: undefined }}>
@@ -107,7 +107,7 @@ export function UserMenu({
         {admin ? (
           <DropdownMenuItem
             asChild
-            className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+            className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-panel-hover focus:text-foreground [&>svg]:size-3.5"
           >
             <Link to="/admin">
               <Shield strokeWidth={1.5} />
@@ -115,9 +115,9 @@ export function UserMenu({
             </Link>
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuSeparator className="mx-1 bg-neutral-200 dark:bg-white/10" />
+        <DropdownMenuSeparator className="mx-1 bg-panel-hover" />
         <DropdownMenuItem
-          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-neutral-100 focus:text-neutral-900 dark:focus:bg-white/10 dark:focus:text-neutral-100 [&>svg]:size-3.5"
+          className="cursor-pointer rounded-md px-2 py-2 text-[13px] focus:bg-panel-hover focus:text-foreground [&>svg]:size-3.5"
           onSelect={() => {
             void handleSignOut();
           }}

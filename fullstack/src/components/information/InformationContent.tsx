@@ -57,8 +57,8 @@ export function InformationSidebar({
                 className={cn(
                   "nym-info-nav-link group relative flex min-h-11 items-center overflow-hidden px-3 py-2.5 text-sm font-medium",
                   isActive
-                    ? "font-bold text-foreground dark:text-white"
-                    : "text-neutral-500 hover:font-bold hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100",
+                    ? "font-bold text-foreground"
+                    : "text-muted-foreground hover:font-bold hover:text-foreground",
                 )}
                 aria-current={isActive ? "page" : undefined}
               >
@@ -109,13 +109,13 @@ export function InformationSectionContent({
 function AboutContent() {
   return (
     <article className="space-y-6 text-pretty">
-      <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
+      <p className="text-base leading-relaxed text-muted-foreground">
         NotYourManga is a personal manga reading project built around a
         deliberately small, curated catalogue. Every title on the site is
         something I have read, so the library reflects personal reading rather
         than trying to catalogue everything.
       </p>
-      <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
+      <p className="text-base leading-relaxed text-muted-foreground">
         The aim is to provide a calm and straightforward place to discover a
         title, view its details, and read without unnecessary clutter. New manga
         and chapters are added as the collection grows, with weekly updates when
@@ -125,7 +125,7 @@ function AboutContent() {
         <h2 className="text-2xl font-semibold text-foreground">
           Why it exists
         </h2>
-        <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
+        <p className="text-base leading-relaxed text-muted-foreground">
           NotYourManga combines a personal manga collection with a full-stack
           software project focused on responsive reading, secure accounts,
           reliable progress tracking, and a clean experience across mobile and
@@ -167,7 +167,7 @@ function HowItWorksContent() {
           <h2 className="text-xl font-semibold text-foreground">
             {index + 1}. {step.title}
           </h2>
-          <p className="text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
+          <p className="text-base leading-relaxed text-muted-foreground">
             {step.body}
           </p>
         </li>
@@ -209,7 +209,7 @@ function FaqContent() {
       collapsible
       value={openValue}
       onValueChange={handleValueChange}
-      className="w-full border-t border-black/10 dark:border-white/10"
+      className="w-full border-t border-panel-border"
     >
       {FAQ_ITEMS.map((item, index) => {
         const itemValue = `faq-${index}`;
@@ -220,7 +220,7 @@ function FaqContent() {
           <AccordionPrimitive.Item
             key={item.question}
             value={itemValue}
-            className="border-b border-black/10 dark:border-white/10"
+            className="border-b border-panel-border"
           >
             <AccordionPrimitive.Header className="flex">
               <AccordionPrimitive.Trigger
@@ -250,7 +250,7 @@ function FaqContent() {
             <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
               <p
                 className={cn(
-                  "faq-answer pb-5 pl-8 text-base font-normal leading-relaxed text-neutral-500 dark:text-neutral-400",
+                  "faq-answer pb-5 pl-8 text-base font-normal leading-relaxed text-muted-foreground",
                   isOpen && "faq-answer--enter",
                   isExiting && "faq-answer--exit",
                 )}
@@ -487,7 +487,7 @@ function LegalSection({
   return (
     <section className="space-y-3">
       <h2 className="text-xl font-semibold text-foreground">{title}</h2>
-      <div className="space-y-3 text-base leading-relaxed text-neutral-500 dark:text-neutral-400">
+      <div className="space-y-3 text-base leading-relaxed text-muted-foreground">
         {children}
       </div>
     </section>

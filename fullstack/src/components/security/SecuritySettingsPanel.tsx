@@ -423,7 +423,7 @@ export function SecuritySettingsPanel({
 
       {settings ? (
         <div className={cn("space-y-6", showIntro ? "mt-8" : "mt-6")}>
-          <section className="rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-6">
+          <section className="rounded-xl border border-panel-border bg-panel p-5 sm:p-6">
             <h3 className="text-lg font-semibold text-foreground">Account</h3>
             <dl className="mt-4 space-y-3 text-sm">
               <div>
@@ -458,9 +458,9 @@ export function SecuritySettingsPanel({
             </dl>
           </section>
 
-          <section className="rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-6">
+          <section className="rounded-xl border border-panel-border bg-panel p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-panel-border bg-panel-muted">
                 <Smartphone
                   className="h-5 w-5 text-foreground"
                   strokeWidth={1.5}
@@ -486,7 +486,7 @@ export function SecuritySettingsPanel({
                   return (
                     <li
                       key={factor.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-panel-border bg-panel-muted px-3 py-3"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">
@@ -515,7 +515,7 @@ export function SecuritySettingsPanel({
                             type="button"
                             disabled={pending}
                             onClick={() => setConfirmUnenrollId(null)}
-                            className="inline-flex h-9 items-center justify-center rounded-md border border-black/10 dark:border-white/10 px-3 text-xs text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                            className="inline-flex h-9 items-center justify-center rounded-md border border-panel-border px-3 text-xs text-foreground transition hover:bg-panel-hover disabled:opacity-60"
                           >
                             Cancel
                           </button>
@@ -530,7 +530,7 @@ export function SecuritySettingsPanel({
                               : undefined
                           }
                           onClick={() => setConfirmUnenrollId(factor.id)}
-                          className="inline-flex h-9 items-center justify-center rounded-md border border-black/10 dark:border-white/10 px-3 text-xs text-muted-foreground transition hover:bg-neutral-100 hover:text-foreground dark:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex h-9 items-center justify-center rounded-md border border-panel-border px-3 text-xs text-muted-foreground transition hover:bg-panel-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Remove
                         </button>
@@ -553,7 +553,7 @@ export function SecuritySettingsPanel({
             ) : null}
 
             {pendingServerFactor && !enrollment ? (
-              <div className="mt-5 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 p-4">
+              <div className="mt-5 rounded-md border border-panel-border bg-panel-muted p-4">
                 <p className="text-sm text-foreground">
                   Pending enrollment
                   {pendingServerFactor.friendlyName
@@ -572,7 +572,7 @@ export function SecuritySettingsPanel({
                     onClick={() => {
                       void handleCancelEnrollment(pendingServerFactor.id);
                     }}
-                    className="inline-flex h-9 items-center justify-center rounded-md border border-black/10 dark:border-white/10 px-3 text-xs text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                    className="inline-flex h-9 items-center justify-center rounded-md border border-panel-border px-3 text-xs text-foreground transition hover:bg-panel-hover disabled:opacity-60"
                   >
                     Cancel pending enrollment
                   </button>
@@ -581,7 +581,7 @@ export function SecuritySettingsPanel({
             ) : null}
 
             {enrollment ? (
-              <div className="mt-6 space-y-4 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 p-4">
+              <div className="mt-6 space-y-4 rounded-md border border-panel-border bg-panel-muted p-4">
                 <p className="text-sm font-medium text-foreground">
                   {enrollment.friendlyName}
                 </p>
@@ -593,7 +593,7 @@ export function SecuritySettingsPanel({
                   <img
                     src={enrollment.qrCode}
                     alt="Authenticator QR code"
-                    className="mx-auto h-48 w-48 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 p-2"
+                    className="mx-auto h-48 w-48 rounded-md border border-panel-border bg-panel-muted p-2"
                   />
                 ) : null}
                 <div className="space-y-1.5">
@@ -608,7 +608,7 @@ export function SecuritySettingsPanel({
                     type="text"
                     readOnly
                     value={enrollment.secret}
-                    className="h-11 w-full rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 font-meta text-sm tracking-wide text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-wide text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                     aria-describedby="totp-secret-hint"
                   />
                   <p
@@ -641,7 +641,7 @@ export function SecuritySettingsPanel({
                       }
                       placeholder="000000"
                       required
-                      className="h-11 w-full rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 font-meta text-sm tracking-[0.3em] text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                      className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-[0.3em] text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -658,7 +658,7 @@ export function SecuritySettingsPanel({
                       onClick={() => {
                         void handleCancelEnrollment();
                       }}
-                      className="inline-flex h-10 items-center justify-center rounded-md border border-black/10 dark:border-white/10 px-4 text-sm text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                      className="inline-flex h-10 items-center justify-center rounded-md border border-panel-border px-4 text-sm text-foreground transition hover:bg-panel-hover disabled:opacity-60"
                     >
                       Cancel
                     </button>
@@ -667,7 +667,7 @@ export function SecuritySettingsPanel({
               </div>
             ) : showNameForm ? (
               <form
-                className="mt-5 space-y-3 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 p-4"
+                className="mt-5 space-y-3 rounded-md border border-panel-border bg-panel-muted p-4"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void startEnrollment(deviceName);
@@ -687,7 +687,7 @@ export function SecuritySettingsPanel({
                     value={deviceName}
                     onChange={(e) => setDeviceName(e.target.value)}
                     placeholder="iPhone Authenticator"
-                    className="h-11 w-full rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                   />
                   <p className="text-xs text-muted-foreground">
                     Leave blank to use a unique name such as “Authenticator 2”.
@@ -708,7 +708,7 @@ export function SecuritySettingsPanel({
                       setShowNameForm(false);
                       setDeviceName("");
                     }}
-                    className="inline-flex h-10 items-center justify-center rounded-md border border-black/10 dark:border-white/10 px-4 text-sm text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                    className="inline-flex h-10 items-center justify-center rounded-md border border-panel-border px-4 text-sm text-foreground transition hover:bg-panel-hover disabled:opacity-60"
                   >
                     Cancel
                   </button>
@@ -719,7 +719,7 @@ export function SecuritySettingsPanel({
                 type="button"
                 disabled={pending || Boolean(pendingServerFactor)}
                 onClick={() => setShowNameForm(true)}
-                className="mt-5 inline-flex h-10 items-center gap-2 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-4 text-sm text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                className="mt-5 inline-flex h-10 items-center gap-2 rounded-md border border-panel-border bg-panel-muted px-4 text-sm text-foreground transition hover:bg-panel-hover disabled:opacity-60"
               >
                 <KeyRound className="h-4 w-4" strokeWidth={1.5} />
                 {mfaEnabled ? "Add authenticator" : "Set up authenticator"}
@@ -727,9 +727,9 @@ export function SecuritySettingsPanel({
             )}
           </section>
 
-          <section className="rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-6">
+          <section className="rounded-xl border border-panel-border bg-panel p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-panel-border bg-panel-muted">
                 <LogOut className="h-5 w-5 text-foreground" strokeWidth={1.5} />
               </span>
               <div className="min-w-0 flex-1">
@@ -746,7 +746,7 @@ export function SecuritySettingsPanel({
                   onClick={() => {
                     void handleSignOutAllDevices();
                   }}
-                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-4 text-sm text-foreground transition hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-white/10"
+                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-md border border-panel-border bg-panel-muted px-4 text-sm text-foreground transition hover:bg-panel-hover disabled:opacity-60"
                 >
                   <Shield className="h-4 w-4" strokeWidth={1.5} />
                   {pending ? "Signing out…" : "Sign out all devices"}
@@ -755,7 +755,7 @@ export function SecuritySettingsPanel({
             </div>
           </section>
 
-          <section className="rounded-xl border border-destructive/30 bg-white dark:border-destructive/40 dark:bg-[#262626] p-5 sm:p-6">
+          <section className="rounded-xl border border-destructive/30 bg-white dark:border-destructive/40 bg-panel p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-destructive/25 bg-destructive/5">
                 <Trash2

@@ -264,7 +264,7 @@ function LibraryPage() {
           <CommunityStatusBanner />
         </div>
         {/* Profile banner */}
-        <section className="rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-7">
+        <section className="rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div className="flex min-w-0 items-center gap-4 sm:gap-5">
               <div
@@ -287,7 +287,7 @@ function LibraryPage() {
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-4 sm:gap-6 lg:border-l lg:border-black/10 lg:pl-8 dark:lg:border-white/10">
+            <dl className="grid grid-cols-2 gap-4 sm:gap-6 lg:border-l lg:border-panel-border lg:pl-8">
               {stats.map((s) => (
                 <div key={s.label} className="min-w-0">
                   <dt className="font-meta text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -306,7 +306,7 @@ function LibraryPage() {
         <div className="mt-6 lg:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 py-2 text-sm text-foreground"
+            className="inline-flex items-center gap-2 rounded-md border border-panel-border bg-panel-muted px-3 py-2 text-sm text-foreground"
           >
             <Menu className="h-4 w-4" strokeWidth={1.5} />
             Profile menu
@@ -316,7 +316,7 @@ function LibraryPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
           {/* Sidebar (desktop) */}
           <aside className="hidden lg:block">
-            <nav className="sticky top-20 rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-2">
+            <nav className="sticky top-20 rounded-xl border border-panel-border bg-panel p-2">
               <SidebarList active={activeSidebar} onSelect={selectSidebar} />
             </nav>
           </aside>
@@ -328,13 +328,13 @@ function LibraryPage() {
                 className="absolute inset-0 bg-[rgb(var(--overlay)/0.6)]"
                 onClick={() => setSidebarOpen(false)}
               />
-              <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] overflow-y-auto border-r border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-3">
+              <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] overflow-y-auto border-r border-panel-border bg-panel p-3">
                 <div className="mb-2 flex items-center justify-between px-2 py-1">
                   <span className="text-sm font-semibold">Profile</span>
                   <button
                     aria-label="Close menu"
                     onClick={() => setSidebarOpen(false)}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-neutral-100 hover:text-foreground dark:hover:bg-white/10"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-panel-hover hover:text-foreground"
                   >
                     <X className="h-4 w-4" strokeWidth={1.5} />
                   </button>
@@ -377,7 +377,7 @@ function LibraryPage() {
               <LibraryProfileEditor />
             ) : isSecuritySettings ? (
               isAdmin ? (
-                <section className="mt-6 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-7">
+                <section className="mt-6 rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
                   <h3 className="text-lg font-semibold text-foreground">
                     Use the admin portal
                   </h3>
@@ -414,7 +414,7 @@ function LibraryPage() {
                           "whitespace-nowrap rounded-md px-3.5 py-1.5 font-meta text-sm transition " +
                           (isActive
                             ? "bg-secondary/15 text-secondary"
-                            : "text-muted-foreground hover:bg-neutral-100 hover:text-foreground dark:hover:bg-white/10")
+                            : "text-muted-foreground hover:bg-panel-hover hover:text-foreground")
                         }
                       >
                         {t}
@@ -435,7 +435,7 @@ function LibraryPage() {
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Search titles in your library…"
-                      className="h-10 w-full rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                      className="h-10 w-full rounded-md border border-panel-border bg-panel-muted pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                     />
                   </div>
                   <button
@@ -445,7 +445,7 @@ function LibraryPage() {
                       "inline-flex h-10 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition " +
                       (filtersOpen || activeFilterCount > 0
                         ? "border-secondary/50 bg-secondary/10 text-secondary"
-                        : "border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 text-foreground hover:border-secondary/40 hover:text-secondary")
+                        : "border-panel-border bg-panel-muted text-foreground hover:border-secondary/40 hover:text-secondary")
                     }
                   >
                     <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
@@ -459,7 +459,7 @@ function LibraryPage() {
                 </div>
 
                 {filtersOpen && (
-                  <div className="mt-4 space-y-5 rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-4 sm:p-5">
+                  <div className="mt-4 space-y-5 rounded-xl border border-panel-border bg-panel p-4 sm:p-5">
                     <FilterGroup label="Genres">
                       <div className="flex flex-wrap gap-2">
                         {genres.map((g: PublicGenre) => {
@@ -479,7 +479,7 @@ function LibraryPage() {
                                 "rounded-full border px-3 py-1 font-meta text-xs transition " +
                                 (on
                                   ? "border-accent/50 bg-secondary/15 text-secondary"
-                                  : "border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 text-muted-foreground hover:text-foreground")
+                                  : "border-panel-border bg-panel-muted text-muted-foreground hover:text-foreground")
                               }
                             >
                               {g.name}
@@ -513,7 +513,7 @@ function LibraryPage() {
                       <button
                         type="button"
                         onClick={clearFilters}
-                        className="rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
+                        className="rounded-md border border-panel-border bg-panel-muted px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
                       >
                         Clear all
                       </button>
@@ -534,7 +534,7 @@ function LibraryPage() {
                             "rounded-full border px-3 py-1 font-meta text-xs transition " +
                             (isActive
                               ? "border-secondary/50 bg-secondary/10 text-secondary"
-                              : "border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 text-muted-foreground hover:text-foreground")
+                              : "border-panel-border bg-panel-muted text-muted-foreground hover:text-foreground")
                           }
                         >
                           {s}
@@ -543,7 +543,7 @@ function LibraryPage() {
                     })}
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 p-1">
+                  <div className="flex items-center gap-1 rounded-md border border-panel-border bg-panel-muted p-1">
                     <button
                       aria-label="Grid view"
                       onClick={() => setView("grid")}
@@ -572,7 +572,7 @@ function LibraryPage() {
                 </div>
 
                 {titles.length === 0 ? (
-                  <div className="mt-6 rounded-xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-10 text-center">
+                  <div className="mt-6 rounded-xl border border-panel-border bg-panel p-10 text-center">
                     <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
                       {library.length === 0 ? "Empty library" : "No matches"}
                     </p>
@@ -599,7 +599,7 @@ function LibraryPage() {
                     ))}
                   </ul>
                 ) : (
-                  <ul className="mt-6 divide-y divide-black/10 rounded-xl border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#262626]">
+                  <ul className="mt-6 divide-y divide-panel-border rounded-xl border border-panel-border bg-panel">
                     {titles.map((item) => (
                       <li key={item.manga.id}>
                         <LibraryRow item={item} />
@@ -637,7 +637,7 @@ function SidebarList({
                 "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left font-meta text-sm transition " +
                 (isActive
                   ? "bg-secondary/15 text-secondary"
-                  : "text-muted-foreground hover:bg-neutral-100 hover:text-foreground dark:hover:bg-white/10")
+                  : "text-muted-foreground hover:bg-panel-hover hover:text-foreground")
               }
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -659,7 +659,7 @@ function LibraryCard({ item }: { item: PublicLibraryItem }) {
       params={{ slug: manga.slug }}
       className="group block"
     >
-      <div className="overflow-hidden rounded-md bg-neutral-100 dark:bg-white/5">
+      <div className="overflow-hidden rounded-md bg-panel-subtle">
         <div className="aspect-[3/4] w-full overflow-hidden">
           {manga.coverUrl ? (
             <img
@@ -669,13 +669,13 @@ function LibraryCard({ item }: { item: PublicLibraryItem }) {
               className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-neutral-100 font-meta text-[10px] text-muted-foreground dark:bg-white/5">
+            <div className="flex h-full w-full items-center justify-center bg-panel-subtle font-meta text-[10px] text-muted-foreground">
               No cover
             </div>
           )}
         </div>
         {progress ? (
-          <div className="h-0.5 w-full bg-neutral-200 dark:bg-white/10">
+          <div className="h-0.5 w-full bg-panel-hover">
             <div className="h-full bg-primary" style={{ width: "100%" }} />
           </div>
         ) : null}
@@ -709,9 +709,9 @@ function LibraryRow({ item }: { item: PublicLibraryItem }) {
     <Link
       to="/manga/$slug"
       params={{ slug: manga.slug }}
-      className="flex items-center gap-4 p-3 transition hover:bg-neutral-100/80 dark:hover:bg-white/5"
+      className="flex items-center gap-4 p-3 transition hover:bg-panel-hover/80"
     >
-      <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-neutral-100 dark:bg-white/5">
+      <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-panel-subtle">
         {manga.coverUrl ? (
           <img
             src={manga.coverUrl}
@@ -719,7 +719,7 @@ function LibraryRow({ item }: { item: PublicLibraryItem }) {
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-neutral-100 font-meta text-[8px] text-muted-foreground dark:bg-white/5">
+          <div className="flex h-full w-full items-center justify-center bg-panel-subtle font-meta text-[8px] text-muted-foreground">
             —
           </div>
         )}
@@ -783,7 +783,7 @@ function Field({
       <span className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
-      <div className="[&_input]:border-black/10 [&_input]:bg-neutral-50 [&_input]:text-foreground dark:[&_input]:border-white/10 dark:[&_input]:bg-white/5 [&_select]:border-black/10 [&_select]:bg-neutral-50 [&_select]:text-foreground dark:[&_select]:border-white/10 dark:[&_select]:bg-white/5 [&_textarea]:border-black/10 [&_textarea]:bg-neutral-50 [&_textarea]:text-foreground dark:[&_textarea]:border-white/10 dark:[&_textarea]:bg-white/5">
+      <div className="[&_input]:border-panel-border [&_input]:bg-panel-muted [&_input]:text-foreground [&_select]:border-panel-border [&_select]:bg-panel-muted [&_select]:text-foreground [&_textarea]:border-panel-border [&_textarea]:bg-panel-muted [&_textarea]:text-foreground">
         {children}
       </div>
     </label>
@@ -857,7 +857,7 @@ function LibraryProfileEditor() {
   }
 
   return (
-    <section className="mt-6 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-7">
+    <section className="mt-6 rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
       <div className="flex items-center gap-5">
         <div
           aria-hidden
@@ -878,7 +878,7 @@ function LibraryProfileEditor() {
           </p>
           <button
             type="button"
-            className="mt-2 rounded-md border border-black/10 bg-neutral-50 dark:border-white/10 dark:bg-white/5 px-3 py-1 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
+            className="mt-2 rounded-md border border-panel-border bg-panel-muted px-3 py-1 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
           >
             Change avatar
           </button>

@@ -80,7 +80,7 @@ function InformationPage() {
         className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8"
       >
         <div className="grid gap-8 lg:grid-cols-[minmax(11rem,13.5rem)_minmax(0,1fr)] lg:gap-0">
-          <div className="border-b border-black/10 pb-6 dark:border-white/10 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-8">
+          <div className="border-b border-panel-border pb-6 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-8">
             <InformationSidebar
               activeSection={section}
               onSelect={selectSection}
@@ -101,7 +101,7 @@ function InformationPage() {
                     {meta.title}
                   </h1>
                   {showUpdatedMeta ? (
-                    <p className="mt-3 flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+                    <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
                       <FileText
                         className="size-4 shrink-0"
                         strokeWidth={1.5}
