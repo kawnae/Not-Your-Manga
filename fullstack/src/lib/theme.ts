@@ -14,7 +14,7 @@ export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
 /**
  * Tablets, phones, narrow viewports, and primary coarse-pointer devices use a
- * DOM circular overlay instead of the View Transition API (avoids iOS dimming).
+ * behind-content circular background reveal (never View Transitions).
  */
 export const THEME_OVERLAY_MEDIA =
   "(max-width: 1023px), (hover: none) and (pointer: coarse)";
@@ -25,7 +25,7 @@ export const THEME_COLOR_LIGHT = "#FFFDFA";
 /** Matches `--nym-dark-background` / meta theme-color for dark mode. */
 export const THEME_COLOR_DARK = "#1D1D1D";
 
-/** Circular expand duration (desktop VT and overlay). */
+/** Circular expand duration (desktop VT, desktop overlay, mobile background). */
 export const THEME_TRANSITION_MS = 500;
 
 /** Shared while a desktop View Transition is running. */
@@ -34,7 +34,10 @@ export const THEME_VT_RUNNING_CLASS = "theme-vt-running";
 /** Desktop circular expand via View Transitions. */
 export const THEME_VT_CIRCULAR_CLASS = "theme-vt-circular";
 
-/** True while a theme transition (VT or overlay) is in flight. */
+/** Active while the mobile/tablet background reveal is running. */
+export const THEME_VT_BACKGROUND_ACTIVE_CLASS = "theme-vt-background-active";
+
+/** True while a theme transition (VT, overlay, or background) is in flight. */
 let themeTransitionInFlight = false;
 
 export function isTheme(value: unknown): value is Theme {
@@ -136,7 +139,8 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * True when the device should use a DOM circular overlay (never View Transitions).
+ * True when the device should use the behind-content circular background reveal
+ * (never View Transitions).
  */
 export function prefersThemeOverlayTransition(): boolean {
   if (typeof window === "undefined") return false;
@@ -149,7 +153,7 @@ export function prefersThemeOverlayTransition(): boolean {
 
 /**
  * True when the desktop circular View Transition path may run.
- * Overlay devices always return false even if the API exists.
+ * Overlay/background devices always return false even if the API exists.
  */
 export function supportsThemeViewTransition(): boolean {
   if (typeof document === "undefined") return false;
@@ -207,6 +211,16 @@ function clearThemeVtClasses(root: HTMLElement): void {
   root.classList.remove(THEME_VT_RUNNING_CLASS, THEME_VT_CIRCULAR_CLASS);
 }
 
+function isClipPathTransition(event: TransitionEvent): boolean {
+  if (
+    event.propertyName !== "clip-path" &&
+    event.propertyName !== "-webkit-clip-path"
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Full-page circular reveal via the View Transition API (desktop / laptop).
  * Browser chrome updates wait until the animation finishes.
@@ -249,10 +263,8 @@ async function runCircularViewTransition(
 }
 
 /**
- * Circular DOM overlay wipe — used on tablet/phone and as the desktop VT fallback.
- *
- * Sequence: expand overlay → apply/persist theme under full cover → paint →
- * remove overlay → sync browser chrome. Never calls startViewTransition.
+ * Desktop-only foreground circular overlay when View Transitions are unavailable.
+ * Expands above page content, then applies the theme under the cover.
  */
 function runCircularOverlayTransition(
   theme: Theme,
@@ -283,21 +295,18 @@ function runCircularOverlayTransition(
       settled = true;
       window.clearTimeout(timeoutId);
 
-      // Theme change stays hidden under the fully expanded overlay.
       applyTheme(theme, { syncBrowserChrome: false });
       persistTheme(theme);
 
       requestAnimationFrame(() => {
         cleanupAndResolve();
-        // Chrome sync only after the overlay is gone.
         syncBrowserChrome(theme);
       });
     };
 
     const onTransitionEnd = (event: TransitionEvent) => {
       if (event.target !== layer) return;
-      const prop = event.propertyName;
-      if (prop !== "clip-path" && prop !== "-webkit-clip-path") return;
+      if (!isClipPathTransition(event)) return;
       finish();
     };
 
@@ -313,9 +322,75 @@ function runCircularOverlayTransition(
 }
 
 /**
+ * Tablet/phone circular background reveal — expands behind website content.
+ * Never calls startViewTransition. Keeps the current theme until expansion ends.
+ */
+function runCircularBackgroundTransition(
+  theme: Theme,
+  x: number,
+  y: number,
+  endRadius: number,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const root = document.documentElement;
+    const layer = document.createElement("div");
+    layer.className = "theme-vt-background-reveal";
+    layer.setAttribute("aria-hidden", "true");
+    setThemeVtGeometry(layer, x, y, endRadius);
+    layer.style.backgroundColor =
+      theme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+
+    root.classList.add(THEME_VT_BACKGROUND_ACTIVE_CLASS);
+    // insertBefore (not prepend) — Workers DOM typings collide with Body.prepend.
+    document.body.insertBefore(layer, document.body.firstChild);
+
+    let settled = false;
+    let timeoutId = 0;
+
+    const cleanupLayer = () => {
+      clearThemeVtGeometry(layer);
+      if (layer.isConnected) layer.remove();
+      root.classList.remove(THEME_VT_BACKGROUND_ACTIVE_CLASS);
+    };
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      layer.removeEventListener("transitionend", onTransitionEnd);
+
+      // Destination theme applies only after the circle fully covers behind content.
+      applyTheme(theme, { syncBrowserChrome: false });
+      persistTheme(theme);
+
+      requestAnimationFrame(() => {
+        cleanupLayer();
+        syncBrowserChrome(theme);
+        resolve();
+      });
+    };
+
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target !== layer) return;
+      if (!isClipPathTransition(event)) return;
+      finish();
+    };
+
+    layer.addEventListener("transitionend", onTransitionEnd);
+    timeoutId = window.setTimeout(finish, THEME_TRANSITION_MS + 100);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        layer.classList.add("theme-vt-background-reveal--expand");
+      });
+    });
+  });
+}
+
+/**
  * Apply a theme with motion:
- * - Desktop / laptop: circular View Transition (overlay fallback if unsupported)
- * - Tablet / phone: circular DOM overlay only (never startViewTransition)
+ * - Desktop / laptop: circular View Transition (foreground overlay fallback)
+ * - Tablet / phone: behind-content circular background reveal (never VT)
  */
 export async function setThemePreferenceWithTransition(
   theme: Theme,
@@ -328,7 +403,7 @@ export async function setThemePreferenceWithTransition(
 
   if (getDocumentTheme() === theme) return;
 
-  // Ignore overlapping toggles so rapid taps cannot stack overlays / VTs
+  // Ignore overlapping toggles so rapid taps cannot stack layers / VTs
   // or leave geometry behind.
   if (themeTransitionInFlight) return;
 
@@ -338,8 +413,8 @@ export async function setThemePreferenceWithTransition(
   }
 
   const { x, y } = resolveToggleOrigin(event);
-  const useOverlay = prefersThemeOverlayTransition();
-  const endRadius = useOverlay
+  const useBackgroundReveal = prefersThemeOverlayTransition();
+  const endRadius = useBackgroundReveal
     ? Math.hypot(window.innerWidth, window.innerHeight) + 4
     : Math.hypot(
         Math.max(x, window.innerWidth - x),
@@ -348,8 +423,8 @@ export async function setThemePreferenceWithTransition(
 
   themeTransitionInFlight = true;
   try {
-    if (useOverlay) {
-      await runCircularOverlayTransition(theme, x, y, endRadius);
+    if (useBackgroundReveal) {
+      await runCircularBackgroundTransition(theme, x, y, endRadius);
       return;
     }
 

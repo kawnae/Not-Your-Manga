@@ -9,6 +9,7 @@ import {
   THEME_COLOR_LIGHT,
   THEME_OVERLAY_MEDIA,
   THEME_STORAGE_KEY,
+  THEME_VT_BACKGROUND_ACTIVE_CLASS,
   __resetThemeTransitionLockForTests,
   applyTheme,
   getDocumentTheme,
@@ -55,6 +56,10 @@ type OverlayLayer = {
   isConnected: boolean;
   setAttribute: (name: string, value: string) => void;
   addEventListener: (
+    type: string,
+    listener: (event: { target: OverlayLayer; propertyName: string }) => void,
+  ) => void;
+  removeEventListener: (
     type: string,
     listener: (event: { target: OverlayLayer; propertyName: string }) => void,
   ) => void;
@@ -153,15 +158,29 @@ function installBrowserMocks(options: {
 
   const bodyChildren: OverlayLayer[] = [];
   const body = {
+    firstChild: null as OverlayLayer | null,
     appendChild: (node: OverlayLayer) => {
       node.isConnected = true;
       bodyChildren.push(node);
+      body.firstChild = bodyChildren[0] ?? null;
+      return node;
+    },
+    prepend: (node: OverlayLayer) => {
+      node.isConnected = true;
+      bodyChildren.unshift(node);
+      body.firstChild = bodyChildren[0] ?? null;
+      return node;
+    },
+    insertBefore: (node: OverlayLayer, _reference: OverlayLayer | null) => {
+      node.isConnected = true;
+      bodyChildren.unshift(node);
+      body.firstChild = bodyChildren[0] ?? null;
       return node;
     },
   };
 
   let viewTransitionCalls = 0;
-  const overlays: OverlayLayer[] = [];
+  const createdLayers: OverlayLayer[] = [];
 
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
@@ -295,13 +314,18 @@ function installBrowserMocks(options: {
             addEventListener: (_type, listener) => {
               layer.listeners.push(listener);
             },
+            removeEventListener: (_type, listener) => {
+              const index = layer.listeners.indexOf(listener);
+              if (index >= 0) layer.listeners.splice(index, 1);
+            },
             remove: () => {
               layer.isConnected = false;
               const index = bodyChildren.indexOf(layer);
               if (index >= 0) bodyChildren.splice(index, 1);
+              body.firstChild = bodyChildren[0] ?? null;
             },
           };
-          overlays.push(layer);
+          createdLayers.push(layer);
           return layer;
         }
         throw new Error(`unexpected createElement(${tag})`);
@@ -331,7 +355,17 @@ function installBrowserMocks(options: {
     store,
     themeColorMeta,
     bodyChildren,
-    overlays,
+    createdLayers,
+    get overlays() {
+      return createdLayers.filter((layer) =>
+        layer.className.includes("theme-vt-overlay"),
+      );
+    },
+    get backgrounds() {
+      return createdLayers.filter((layer) =>
+        layer.className.includes("theme-vt-background-reveal"),
+      );
+    },
     rafQueue,
     timeoutQueue,
     get viewTransitionCalls() {
@@ -534,7 +568,7 @@ describe("theme helpers", () => {
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
   });
 
-  it("uses circular View Transitions on desktop and DOM overlays on touch devices", () => {
+  it("uses circular View Transitions on desktop and background reveals on touch devices", () => {
     const desktop = installBrowserMocks({
       startViewTransition: true,
       overlayViewport: false,
@@ -587,7 +621,7 @@ describe("theme helpers", () => {
       assert.equal(
         prefersThemeOverlayTransition(),
         true,
-        `${device.label} should prefer the circular DOM overlay`,
+        `${device.label} should prefer the circular background reveal`,
       );
       assert.equal(
         supportsThemeViewTransition(),
@@ -606,7 +640,7 @@ describe("theme helpers", () => {
     assert.equal(supportsThemeViewTransition(), false);
   });
 
-  it("never calls startViewTransition on overlay viewports", async () => {
+  it("never calls startViewTransition on mobile background-reveal viewports", async () => {
     const env = installBrowserMocks({
       stored: "light",
       startViewTransition: true,
@@ -634,14 +668,19 @@ describe("theme helpers", () => {
     await pending;
 
     assert.equal(env.viewTransitionCalls, 0);
-    assert.equal(env.overlays.length, 1);
+    assert.equal(env.backgrounds.length, 1);
+    assert.equal(env.overlays.length, 0);
     assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.bodyChildren.length, 0);
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      false,
+    );
   });
 
-  it("applies the theme under the overlay before chrome sync and removal", async () => {
+  it("keeps the current theme while the background circle expands, then applies destination after", async () => {
     const env = installBrowserMocks({
       stored: "light",
       startViewTransition: true,
@@ -658,21 +697,32 @@ describe("theme helpers", () => {
     const pending = setThemePreferenceWithTransition("dark", event as never);
     env.flushRaf(2);
 
-    const layer = env.overlays[0];
+    const layer = env.backgrounds[0];
     assert.ok(layer);
+    assert.equal(layer.className, "theme-vt-background-reveal");
     assert.equal(layer.style.backgroundColor, THEME_COLOR_DARK);
-    assert.equal(layer.classList.contains("theme-vt-overlay--expand"), true);
-    assert.equal(env.bodyChildren.length, 1);
+    assert.equal(
+      layer.classList.contains("theme-vt-background-reveal--expand"),
+      true,
+    );
+    assert.equal(env.bodyChildren[0], layer);
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      true,
+    );
     assert.equal(env.root.style.colorScheme, "");
     assert.equal(getDocumentTheme(), "light");
 
-    // Simulate expand completion.
+    // Simulate expand completion — theme applies under still-present layer.
     layer.listeners[0]?.({ target: layer, propertyName: "clip-path" });
-    // Theme applied while overlay still present, chrome still deferred.
     assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(env.root.style.colorScheme, "");
     assert.equal(env.bodyChildren.length, 1);
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      true,
+    );
 
     env.flushRaf(1);
     await pending;
@@ -681,6 +731,10 @@ describe("theme helpers", () => {
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
     assert.equal(layer.style.props.size, 0);
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      false,
+    );
   });
 
   it("uses View Transitions on desktop when available", async () => {
@@ -699,12 +753,13 @@ describe("theme helpers", () => {
 
     assert.equal(env.viewTransitionCalls, 1);
     assert.equal(env.overlays.length, 0);
+    assert.equal(env.backgrounds.length, 0);
     assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.rootProps.size, 0);
   });
 
-  it("falls back to the circular overlay on desktop without View Transitions", async () => {
+  it("falls back to the foreground circular overlay on desktop without View Transitions", async () => {
     const env = installBrowserMocks({
       stored: "light",
       startViewTransition: false,
@@ -724,6 +779,8 @@ describe("theme helpers", () => {
 
     assert.equal(env.viewTransitionCalls, 0);
     assert.equal(env.overlays.length, 1);
+    assert.equal(env.backgrounds.length, 0);
+    assert.equal(env.overlays[0]?.className, "theme-vt-overlay");
     assert.equal(getDocumentTheme(), "dark");
   });
 
@@ -744,11 +801,12 @@ describe("theme helpers", () => {
 
     assert.equal(env.viewTransitionCalls, 0);
     assert.equal(env.overlays.length, 0);
+    assert.equal(env.backgrounds.length, 0);
     assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.root.style.colorScheme, "dark");
   });
 
-  it("ignores overlapping toggle requests while a transition is running", async () => {
+  it("ignores overlapping toggle requests while a background reveal is running", async () => {
     const env = installBrowserMocks({
       stored: "light",
       startViewTransition: true,
@@ -764,14 +822,14 @@ describe("theme helpers", () => {
 
     const first = setThemePreferenceWithTransition("dark", event as never);
     env.flushRaf(2);
-    assert.equal(env.overlays.length, 1);
+    assert.equal(env.backgrounds.length, 1);
 
     await setThemePreferenceWithTransition("light", event as never);
-    assert.equal(env.overlays.length, 1);
+    assert.equal(env.backgrounds.length, 1);
     assert.equal(env.viewTransitionCalls, 0);
 
-    env.overlays[0]?.listeners[0]?.({
-      target: env.overlays[0],
+    env.backgrounds[0]?.listeners[0]?.({
+      target: env.backgrounds[0],
       propertyName: "clip-path",
     });
     env.flushAllRaf();
@@ -780,15 +838,24 @@ describe("theme helpers", () => {
     assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(env.bodyChildren.length, 0);
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      false,
+    );
   });
 
-  it("source contract keeps desktop VT and overlay paths with no fade branch", () => {
+  it("source contract keeps desktop VT, desktop overlay, and mobile background paths", () => {
     const theme = readSrc("lib/theme.ts");
     assert.match(theme, /THEME_OVERLAY_MEDIA/);
     assert.match(theme, /prefersThemeOverlayTransition/);
     assert.match(theme, /THEME_VT_CIRCULAR_CLASS/);
+    assert.match(theme, /THEME_VT_BACKGROUND_ACTIVE_CLASS/);
     assert.match(theme, /runCircularViewTransition/);
     assert.match(theme, /runCircularOverlayTransition/);
+    assert.match(theme, /runCircularBackgroundTransition/);
+    assert.match(theme, /theme-vt-background-reveal/);
+    assert.match(theme, /body\.insertBefore/);
+    assert.doesNotMatch(theme, /body\.prepend/);
     assert.match(theme, /themeTransitionInFlight/);
     assert.match(theme, /syncBrowserChrome:\s*false/);
     assert.match(
@@ -850,6 +917,13 @@ describe("theme bootstrap shell contracts", () => {
     assert.match(styles, /html\.theme-vt-circular/);
     assert.match(styles, /\.theme-vt-overlay/);
     assert.match(styles, /\.theme-vt-overlay--expand/);
+    assert.match(styles, /\.theme-vt-background-reveal/);
+    assert.match(styles, /\.theme-vt-background-reveal--expand/);
+    assert.match(styles, /html\.theme-vt-background-active body/);
+    assert.match(
+      styles,
+      /html\.theme-vt-background-active body\s*\{[\s\S]*?isolation:\s*isolate[\s\S]*?background-color:\s*transparent/,
+    );
     assert.match(styles, /will-change:\s*clip-path/);
     assert.match(styles, /backface-visibility:\s*hidden/);
     assert.match(styles, /transform:\s*translateZ\(0\)/);
@@ -876,9 +950,20 @@ describe("theme bootstrap shell contracts", () => {
       /\.theme-vt-overlay\s*\{[\s\S]*?\n {2}\}/,
     );
     assert.ok(overlayBlock, "overlay rules must exist");
+    assert.match(overlayBlock[0], /z-index:\s*2147483646/);
     assert.doesNotMatch(overlayBlock[0], /opacity/);
     assert.doesNotMatch(overlayBlock[0], /filter:/);
     assert.doesNotMatch(overlayBlock[0], /mix-blend-mode/);
+
+    const backgroundBlock = styles.match(
+      /\.theme-vt-background-reveal\s*\{[\s\S]*?\n {2}\}/,
+    );
+    assert.ok(backgroundBlock, "background reveal rules must exist");
+    assert.match(backgroundBlock[0], /z-index:\s*-1/);
+    assert.doesNotMatch(backgroundBlock[0], /z-index:\s*2147483646/);
+    assert.doesNotMatch(backgroundBlock[0], /opacity/);
+    assert.doesNotMatch(backgroundBlock[0], /filter:/);
+    assert.doesNotMatch(backgroundBlock[0], /mix-blend-mode/);
   });
 
   it("is permitted by production CSP as a same-origin classic script with nonce", () => {

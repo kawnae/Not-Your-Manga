@@ -294,7 +294,8 @@
   /*
    * Theme transitions.
    * Desktop: circular View Transition (theme-vt-circular).
-   * Tablet / phone: circular DOM overlay (.theme-vt-overlay) — no VT snapshots.
+   * Desktop VT fallback: foreground overlay (.theme-vt-overlay).
+   * Tablet / phone: behind-content reveal (.theme-vt-background-reveal).
    * Explicitly kill WebKit's default root crossfade while the circular VT class
    * is active so only clip-path on ::view-transition-new(root) animates.
    */
@@ -374,7 +375,7 @@
   }
 
   /*
-   * Circular DOM overlay — tablet/phone path and desktop VT fallback.
+   * Desktop VT fallback — foreground circular overlay above all content.
    * Animate clip-path only; no opacity, filters, or blend modes.
    */
   .theme-vt-overlay {
@@ -400,6 +401,39 @@
     clip-path: circle(var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y));
   }
 
+  /*
+   * Tablet / phone — circular destination-theme reveal behind website content.
+   * html keeps the current-theme background; body is transparent only while
+   * theme-vt-background-active so the layer sits above html and below content.
+   */
+  html.theme-vt-background-active body {
+    isolation: isolate;
+    background-color: transparent;
+  }
+
+  .theme-vt-background-reveal {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    will-change: clip-path;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translateZ(0);
+    -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
+    clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
+    transition:
+      clip-path 500ms ease,
+      -webkit-clip-path 500ms ease;
+  }
+
+  .theme-vt-background-reveal--expand {
+    -webkit-clip-path: circle(
+      var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
+    );
+    clip-path: circle(var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y));
+  }
+
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-old(root),
     ::view-transition-new(root) {
@@ -410,7 +444,8 @@
       animation: none !important;
     }
 
-    .theme-vt-overlay {
+    .theme-vt-overlay,
+    .theme-vt-background-reveal {
       transition: none;
     }
   }
