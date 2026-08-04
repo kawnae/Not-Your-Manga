@@ -7,7 +7,6 @@ import type {
 export type CommentAuthor = {
   id: string;
   username: string | null;
-  displayName: string | null;
 };
 
 export type PublicComment = {

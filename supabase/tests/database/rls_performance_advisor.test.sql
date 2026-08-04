@@ -75,13 +75,12 @@ select extensions.lives_ok(
       )
     on conflict (id) do nothing;
 
-    insert into public.profiles (id, username, display_name) values
-      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'perf_user', 'Perf User'),
-      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'perf_admin', 'Perf Admin'),
-      ('cccccccc-cccc-cccc-cccc-cccccccccccc', null, null)
+    insert into public.profiles (id, username) values
+      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'perf_user'),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'perf_admin'),
+      ('cccccccc-cccc-cccc-cccc-cccccccccccc', null)
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'admin')

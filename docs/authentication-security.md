@@ -36,7 +36,7 @@ Expected Supabase behaviour (verify in your project’s Auth settings):
 
 | Scenario | Expected behaviour |
 | --- | --- |
-| New Google user | New `auth.users` row; profile onboarding if username/display_name missing |
+| New Google user | New `auth.users` row; profile onboarding if username is missing |
 | Existing Google user | Reuses the same user; continues to library/admin as usual |
 | Google user with incomplete profile | `/onboarding/profile` |
 | Provider cancellation | `/sign-in?error=auth` (no `error_description`) |

@@ -285,7 +285,7 @@ function TermsContent() {
         <p>
           NotYourManga allows users to read available manga, manage their
           reading progress, create bookmarks, submit ratings, and participate in
-          community features such as comments or reviews where available.
+          community features such as comments where available.
         </p>
         <p>You must not:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
@@ -335,7 +335,7 @@ function TermsContent() {
 
       <LegalSection title="4. Sensitive or violent content">
         <p>
-          Usernames, avatars, comments, reviews, profile information, and other
+          Usernames, avatars, comments, profile information, and other
           submissions must not contain explicit sexual material or content
           intended to shock, exploit, threaten, or harass other users.
         </p>
@@ -384,7 +384,7 @@ function PrivacyContent() {
           following information from your chosen sign-in provider:
         </p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>Your username and display name</li>
+          <li>Your username</li>
           <li>Your email address</li>
           <li>Your profile picture</li>
           <li>

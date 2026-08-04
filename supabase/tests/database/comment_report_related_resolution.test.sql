@@ -50,7 +50,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rel-author@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"relauthor","display_name":"Rel Author"}'::jsonb,
+      '{"username":"relauthor"}'::jsonb,
       now(), now()
     ),
     (
@@ -59,7 +59,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rel-reporter1@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"relrep1","display_name":"Rel Rep 1"}'::jsonb,
+      '{"username":"relrep1"}'::jsonb,
       now(), now()
     ),
     (
@@ -68,7 +68,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rel-reporter2@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"relrep2","display_name":"Rel Rep 2"}'::jsonb,
+      '{"username":"relrep2"}'::jsonb,
       now(), now()
     ),
     (
@@ -77,19 +77,18 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rel-admin@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"reladmin","display_name":"Rel Admin"}'::jsonb,
+      '{"username":"reladmin"}'::jsonb,
       now(), now()
     );
 
-    insert into public.profiles (id, username, display_name)
+    insert into public.profiles (id, username)
     values
-      ('a1111111-1111-4111-8111-111111111111', 'relauthor', 'Rel Author'),
-      ('a2222222-2222-4222-8222-222222222222', 'relrep1', 'Rel Rep 1'),
-      ('a3333333-3333-4333-8333-333333333333', 'relrep2', 'Rel Rep 2'),
-      ('a4444444-4444-4444-8444-444444444444', 'reladmin', 'Rel Admin')
+      ('a1111111-1111-4111-8111-111111111111', 'relauthor'),
+      ('a2222222-2222-4222-8222-222222222222', 'relrep1'),
+      ('a3333333-3333-4333-8333-333333333333', 'relrep2'),
+      ('a4444444-4444-4444-8444-444444444444', 'reladmin')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values ('a4444444-4444-4444-8444-444444444444', 'admin')

@@ -302,7 +302,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'mod-user@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"moduser","display_name":"Mod User"}'::jsonb,
+      '{"username":"moduser"}'::jsonb,
       now(), now()
     ),
     (
@@ -311,7 +311,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'mod-other@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"modother","display_name":"Other User"}'::jsonb,
+      '{"username":"modother"}'::jsonb,
       now(), now()
     ),
     (
@@ -320,7 +320,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'mod-admin@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"modadmin","display_name":"Mod Admin"}'::jsonb,
+      '{"username":"modadmin"}'::jsonb,
       now(), now()
     ),
     (
@@ -329,19 +329,18 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'mod-admin2@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"modadmin2","display_name":"Mod Admin 2"}'::jsonb,
+      '{"username":"modadmin2"}'::jsonb,
       now(), now()
     );
 
-    insert into public.profiles (id, username, display_name)
+    insert into public.profiles (id, username)
     values
-      ('b1111111-1111-4111-8111-111111111111', 'moduser', 'Mod User'),
-      ('b2222222-2222-4222-8222-222222222222', 'modother', 'Other User'),
-      ('b3333333-3333-4333-8333-333333333333', 'modadmin', 'Mod Admin'),
-      ('b4444444-4444-4444-8444-444444444444', 'modadmin2', 'Mod Admin 2')
+      ('b1111111-1111-4111-8111-111111111111', 'moduser'),
+      ('b2222222-2222-4222-8222-222222222222', 'modother'),
+      ('b3333333-3333-4333-8333-333333333333', 'modadmin'),
+      ('b4444444-4444-4444-8444-444444444444', 'modadmin2')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values

@@ -6,8 +6,8 @@ import { turnstileFieldSchema } from "../security/turnstile.schemas.ts";
 export const emailSchema = z
   .string()
   .trim()
-  .max(320, "Enter a valid email address.")
-  .email("Enter a valid email address.")
+  .max(320, "Please enter a valid email")
+  .email("Please enter a valid email")
   .transform((value) => value.toLowerCase());
 
 /** OTP codes stay strings so leading zeroes are preserved. */
@@ -30,8 +30,12 @@ export const challengeIdSchema = z
 
 export const passwordSchema = z
   .string()
-  .min(8, "Password must be at least 8 characters.")
-  .max(72, "Password must be at most 72 characters.");
+  .min(8, "Must be 8-16 characters long")
+  .max(16, "Must be 8-16 characters long")
+  .refine(
+    (value) => /\d/.test(value) && /[^A-Za-z0-9]/.test(value),
+    "Must contain a number and a special character",
+  );
 
 export const resendConfirmationSchema = z
   .object({
@@ -56,7 +60,7 @@ export const updateRecoveryPasswordSchema = z
   })
   .strict()
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match.",
+    message: "Passwords do not match",
     path: ["confirmPassword"],
   });
 

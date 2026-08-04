@@ -18,6 +18,8 @@ type AuthFieldProps = Omit<
   /** Show a password visibility toggle (forces password/text switching). */
   passwordToggle?: boolean;
   description?: ReactNode;
+  /** Field-level error — same size as description, red; replaces description when set. */
+  error?: string | null;
   invalid?: boolean;
   className?: string;
   inputClassName?: string;
@@ -33,6 +35,7 @@ export function AuthField({
   type = "text",
   passwordToggle = false,
   description,
+  error = null,
   invalid = false,
   className,
   inputClassName,
@@ -44,7 +47,9 @@ export function AuthField({
 }: AuthFieldProps) {
   const reactId = useId();
   const id = idProp ?? `auth-field-${reactId}`;
-  const descriptionId = description ? `${id}-description` : undefined;
+  const message = error?.trim() ? error : description;
+  const isError = Boolean(error?.trim());
+  const descriptionId = message ? `${id}-description` : undefined;
   const [showPassword, setShowPassword] = useState(false);
 
   const inputType =
@@ -55,6 +60,7 @@ export function AuthField({
         : type;
 
   const filled = typeof value === "string" ? value.length > 0 : Boolean(value);
+  const showInvalid = invalid || isError;
 
   const describedBy =
     [ariaDescribedBy, descriptionId].filter(Boolean).join(" ") || undefined;
@@ -70,7 +76,7 @@ export function AuthField({
           disabled={disabled}
           required={required}
           placeholder=" "
-          aria-invalid={invalid || undefined}
+          aria-invalid={showInvalid || undefined}
           aria-describedby={describedBy}
           data-filled={filled ? "true" : undefined}
           className={cn(
@@ -99,9 +105,16 @@ export function AuthField({
           </button>
         ) : null}
       </div>
-      {description ? (
-        <p id={descriptionId} className="nym-auth-field-description">
-          {description}
+      {message ? (
+        <p
+          id={descriptionId}
+          className={cn(
+            "nym-auth-field-description",
+            isError && "nym-auth-field-error",
+          )}
+          role={isError ? "alert" : undefined}
+        >
+          {message}
         </p>
       ) : null}
     </div>

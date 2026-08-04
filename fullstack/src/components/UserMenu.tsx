@@ -48,7 +48,7 @@ export function UserMenu({
         <button
           type="button"
           className={cn(
-            "inline-flex size-8 cursor-pointer items-center justify-center rounded-full p-0 text-foreground outline outline-[1.5px] outline-offset-[3px] outline-[var(--nym-primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-[3px] focus-visible:outline-[var(--nym-primary)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 data-[state=open]:cursor-pointer",
+            "inline-flex size-7 cursor-pointer items-center justify-center rounded-full p-0 text-foreground outline outline-[1.5px] outline-offset-[2px] outline-[var(--nym-primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-[2px] focus-visible:outline-[var(--nym-primary)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 data-[state=open]:cursor-pointer",
             className,
           )}
           aria-label="Open account menu"

@@ -92,7 +92,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'report-author@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"reportauthor","display_name":"Report Author"}'::jsonb,
+      '{"username":"reportauthor"}'::jsonb,
       now(), now()
     ),
     (
@@ -101,7 +101,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'report-reporter@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"reportreporter","display_name":"Report Reporter"}'::jsonb,
+      '{"username":"reportreporter"}'::jsonb,
       now(), now()
     ),
     (
@@ -110,18 +110,17 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'report-reporter2@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"reportreporter2","display_name":"Report Reporter 2"}'::jsonb,
+      '{"username":"reportreporter2"}'::jsonb,
       now(), now()
     );
 
-    insert into public.profiles (id, username, display_name)
+    insert into public.profiles (id, username)
     values
-      ('f1111111-1111-4111-8111-111111111111', 'reportauthor', 'Report Author'),
-      ('f2222222-2222-4222-8222-222222222222', 'reportreporter', 'Report Reporter'),
-      ('f3333333-3333-4333-8333-333333333333', 'reportreporter2', 'Report Reporter 2')
+      ('f1111111-1111-4111-8111-111111111111', 'reportauthor'),
+      ('f2222222-2222-4222-8222-222222222222', 'reportreporter'),
+      ('f3333333-3333-4333-8333-333333333333', 'reportreporter2')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.manga (
       id, slug, title, synopsis, author, artist, manga_type,

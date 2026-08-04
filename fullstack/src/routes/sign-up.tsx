@@ -20,8 +20,22 @@ import {
   type SignupStepperProgress,
 } from "@/components/SignupStepper";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
-import { checkUsernameAvailability, signUp } from "@/lib/auth.functions";
+import {
+  checkEmailAvailability,
+  checkUsernameAvailability,
+  signUp,
+} from "@/lib/auth.functions";
 import { resendConfirmationEmail } from "@/lib/auth/password.functions";
+import {
+  getConfirmPasswordError,
+  getEmailFormatError,
+  getPasswordError,
+  getUsernameFormatError,
+  isAuthAttemptLimitError,
+  isEmailFormatValid,
+  isPasswordValid,
+  isUsernameFormatValid,
+} from "@/lib/auth/field-rules";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import { SIGNED_OUT_ROUTE_ACCESS } from "@/lib/auth/route-access";
 import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
@@ -29,13 +43,15 @@ import { getPublicTurnstileSiteKey } from "@/lib/security/turnstile-public";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 const RESEND_COOLDOWN_SECONDS = 60;
+const EMAIL_CHECK_DEBOUNCE_MS = 400;
+const USERNAME_CHECK_DEBOUNCE_MS = 400;
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined") return true;
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -75,14 +91,23 @@ function SignUpPage() {
   const [stepperDirection, setStepperDirection] =
     useState<SignupStepperDirection>(null);
   const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [attemptLimitError, setAttemptLimitError] = useState<string | null>(
+    null,
+  );
   const [pending, setPending] = useState(false);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
-  const [usernameHint, setUsernameHint] = useState<string | null>(null);
+  const [emailRemoteError, setEmailRemoteError] = useState<string | null>(null);
+  const [emailChecking, setEmailChecking] = useState(false);
+  const [emailAvailable, setEmailAvailable] = useState(false);
+  const [usernameRemoteError, setUsernameRemoteError] = useState<string | null>(
+    null,
+  );
+  const [usernameChecking, setUsernameChecking] = useState(false);
+  const [usernameAvailable, setUsernameAvailable] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -97,19 +122,35 @@ function SignUpPage() {
   const turnstileSiteKey = getPublicTurnstileSiteKey();
   const stepperAnimatingRef = useRef(false);
   const stepperTimerRef = useRef<number | null>(null);
+  const emailCheckSeq = useRef(0);
+  const usernameCheckSeq = useRef(0);
 
-  const passwordsMatch =
-    password.length > 0 &&
-    confirmPassword.length > 0 &&
-    password === confirmPassword;
+  const emailFormatError = getEmailFormatError(email);
+  const passwordError = getPasswordError(password);
+  const confirmPasswordError = getConfirmPasswordError(
+    password,
+    confirmPassword,
+  );
+  const usernameFormatError = getUsernameFormatError(username);
+
+  const emailError = emailFormatError ?? emailRemoteError;
+  const usernameError = usernameFormatError ?? usernameRemoteError;
 
   const canContinueStep1 =
-    Boolean(email.trim()) && password.length >= 8 && passwordsMatch;
+    isEmailFormatValid(email) &&
+    emailAvailable &&
+    !emailChecking &&
+    !emailError &&
+    isPasswordValid(password) &&
+    !confirmPasswordError &&
+    confirmPassword.length > 0;
 
   const canSubmit =
     canContinueStep1 &&
-    Boolean(username.trim()) &&
-    Boolean(displayName.trim()) &&
+    isUsernameFormatValid(username) &&
+    usernameAvailable &&
+    !usernameChecking &&
+    !usernameError &&
     Boolean(turnstileToken);
 
   useEffect(() => {
@@ -128,6 +169,92 @@ function SignUpPage() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    setEmailRemoteError(null);
+    setEmailAvailable(false);
+
+    if (!isEmailFormatValid(email)) {
+      setEmailChecking(false);
+      return;
+    }
+
+    const seq = ++emailCheckSeq.current;
+    setEmailChecking(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const result = await checkEmailAvailability({
+            data: { email: email.trim() },
+          });
+          if (seq !== emailCheckSeq.current) return;
+          if (result.available) {
+            setEmailAvailable(true);
+            setEmailRemoteError(null);
+          } else {
+            setEmailAvailable(false);
+            setEmailRemoteError(
+              result.reason ?? "This email is already registered",
+            );
+          }
+        } catch {
+          if (seq !== emailCheckSeq.current) return;
+          setEmailAvailable(false);
+          setEmailRemoteError("Could not check email");
+        } finally {
+          if (seq === emailCheckSeq.current) {
+            setEmailChecking(false);
+          }
+        }
+      })();
+    }, EMAIL_CHECK_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [email]);
+
+  useEffect(() => {
+    setUsernameRemoteError(null);
+    setUsernameAvailable(false);
+
+    if (!isUsernameFormatValid(username)) {
+      setUsernameChecking(false);
+      return;
+    }
+
+    const seq = ++usernameCheckSeq.current;
+    setUsernameChecking(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const result = await checkUsernameAvailability({
+            data: { username },
+          });
+          if (seq !== usernameCheckSeq.current) return;
+          if (result.available) {
+            setUsernameAvailable(true);
+            setUsernameRemoteError(null);
+          } else {
+            setUsernameAvailable(false);
+            setUsernameRemoteError(result.reason ?? "That username is taken");
+          }
+        } catch {
+          if (seq !== usernameCheckSeq.current) return;
+          setUsernameAvailable(false);
+          setUsernameRemoteError("Could not check username");
+        } finally {
+          if (seq === usernameCheckSeq.current) {
+            setUsernameChecking(false);
+          }
+        }
+      })();
+    }, USERNAME_CHECK_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [username]);
 
   function clearStepperTimer() {
     if (stepperTimerRef.current != null) {
@@ -185,21 +312,6 @@ function SignUpPage() {
     }, SIGNUP_STEPPER_LINE_MS);
   }
 
-  async function onUsernameBlur() {
-    if (!username.trim()) {
-      setUsernameHint(null);
-      return;
-    }
-    const result = await checkUsernameAvailability({
-      data: { username },
-    });
-    setUsernameHint(
-      result.available
-        ? "Username is available."
-        : (result.reason ?? "That username is taken."),
-    );
-  }
-
   function goToStep(step: 1 | 2) {
     if (stepperAnimatingRef.current) return;
     if (step === 2 && !canContinueStep1) return;
@@ -214,19 +326,7 @@ function SignUpPage() {
 
   function handleContinueToProfile(e: React.FormEvent) {
     e.preventDefault();
-    if (stepperAnimatingRef.current) return;
-    if (!email.trim()) {
-      setError("Enter your email address.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
+    if (stepperAnimatingRef.current || !canContinueStep1) return;
     setError(null);
     advanceToStep2();
   }
@@ -265,29 +365,16 @@ function SignUpPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (activeStep !== 2) return;
-    if (
-      !email ||
-      !password ||
-      password !== confirmPassword ||
-      !username.trim() ||
-      !displayName.trim() ||
-      pending
-    )
-      return;
-    if (!turnstileToken) {
-      setError("Please complete the verification challenge.");
-      return;
-    }
+    if (activeStep !== 2 || !canSubmit || pending || !turnstileToken) return;
 
     setPending(true);
     setError(null);
+    setAttemptLimitError(null);
 
     try {
       const result = await signUp({
         data: {
           username,
-          displayName,
           email,
           password,
           turnstileToken,
@@ -296,7 +383,11 @@ function SignUpPage() {
       });
 
       if (!result.ok) {
-        setError(result.error);
+        if (isAuthAttemptLimitError(result.error)) {
+          setAttemptLimitError(result.error);
+        } else {
+          setError(result.error);
+        }
         return;
       }
 
@@ -321,11 +412,6 @@ function SignUpPage() {
       setTurnstileReset((value) => value + 1);
     }
   }
-
-  const confirmPasswordDescription =
-    confirmPassword.length > 0 && password !== confirmPassword
-      ? "Passwords do not match."
-      : undefined;
 
   return (
     <div className="min-h-screen bg-transparent">
@@ -444,6 +530,7 @@ function SignUpPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
+                    error={emailError}
                   />
 
                   <AuthField
@@ -455,8 +542,8 @@ function SignUpPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    minLength={8}
-                    description="At least 8 characters. We recommend a passphrase."
+                    maxLength={16}
+                    error={passwordError}
                   />
 
                   <AuthField
@@ -468,11 +555,8 @@ function SignUpPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    minLength={8}
-                    invalid={
-                      confirmPassword.length > 0 && password !== confirmPassword
-                    }
-                    description={confirmPasswordDescription}
+                    maxLength={16}
+                    error={confirmPasswordError}
                   />
 
                   {error ? (
@@ -491,6 +575,9 @@ function SignUpPage() {
                 </form>
               ) : (
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
+                  <p className="text-sm text-muted-foreground">
+                    Choose your public username to finish creating your account.
+                  </p>
                   <AuthField
                     id="username"
                     label="Username"
@@ -498,30 +585,43 @@ function SignUpPage() {
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    onBlur={() => {
-                      void onUsernameBlur();
-                    }}
                     required
-                    description={
-                      usernameHint ??
-                      "3–24 characters · lowercase a–z, 0–9, underscore"
-                    }
-                  />
-
-                  <AuthField
-                    id="displayName"
-                    label="Display name"
-                    type="text"
-                    autoComplete="nickname"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    required
-                    maxLength={50}
+                    maxLength={24}
+                    error={usernameError}
                   />
 
                   {error ? (
-                    <p className="text-sm text-destructive" role="alert">
+                    <p
+                      className="nym-auth-field-description nym-auth-field-error"
+                      role="alert"
+                    >
                       {error}
+                    </p>
+                  ) : null}
+
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center rounded-full border border-[#e5e7eb] bg-transparent text-sm font-semibold text-foreground transition hover:bg-black/[0.03] dark:border-[#333] dark:text-white dark:hover:bg-[#2a2a2a]"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pending || !canSubmit}
+                      className="inline-flex h-12 flex-[1.4] cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
+                    >
+                      {pending ? "Creating account…" : "Create account"}
+                    </button>
+                  </div>
+
+                  {attemptLimitError ? (
+                    <p
+                      className="nym-auth-field-description nym-auth-field-error"
+                      role="alert"
+                    >
+                      {attemptLimitError}
                     </p>
                   ) : null}
 
@@ -531,23 +631,6 @@ function SignUpPage() {
                     onToken={setTurnstileToken}
                     resetSignal={turnstileReset}
                   />
-
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => goToStep(1)}
-                      className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-[#e5e7eb] bg-transparent text-sm font-semibold text-foreground transition hover:bg-black/[0.03] dark:border-[#333] dark:text-white dark:hover:bg-[#2a2a2a]"
-                    >
-                      Back
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={pending || !canSubmit}
-                      className="inline-flex h-12 flex-[1.4] items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
-                    >
-                      {pending ? "Creating account…" : "Create account"}
-                    </button>
-                  </div>
                 </form>
               )}
 

@@ -1,6 +1,7 @@
 import { getRequestIP, setResponseHeader } from "@tanstack/react-start/server";
 
 import { isDevelopmentRuntime } from "../security/security-config.server.ts";
+import { APP_AUTH_ATTEMPT_LIMIT_ERROR } from "./field-rules.ts";
 
 type Bucket = {
   count: number;
@@ -77,8 +78,8 @@ if (isDevelopmentRuntime()) {
   clearAuthRateLimits();
 }
 
-export const GENERIC_LOGIN_ERROR = "Invalid username/email or password.";
+export const GENERIC_LOGIN_ERROR =
+  "Invalid email, username or password. Try again.";
 export const GENERIC_SIGNUP_ERROR =
   "Could not create your account. Try a different username or email.";
-export const RATE_LIMIT_ERROR =
-  "Too many attempts. Please wait a moment and try again.";
+export const RATE_LIMIT_ERROR = APP_AUTH_ATTEMPT_LIMIT_ERROR;

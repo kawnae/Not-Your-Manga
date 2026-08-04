@@ -78,8 +78,8 @@ function mapRpcError(error: { message: string } | null): never {
   throw moderationUnexpected();
 }
 
-function initialFrom(username: string | null, displayName: string | null) {
-  const source = (displayName || username || "?").trim();
+function initialFrom(username: string | null) {
+  const source = (username || "?").trim();
   return source.charAt(0).toUpperCase() || "?";
 }
 
@@ -242,7 +242,7 @@ export async function listAdminComments(
       moderated_at,
       moderation_reason,
       user_id,
-      author:profiles!comments_user_id_fkey ( username, display_name ),
+      author:profiles!comments_user_id_fkey ( username ),
       manga:manga!comments_manga_id_fkey ( title )
     `,
       { count: "exact" },
@@ -269,10 +269,7 @@ export async function listAdminComments(
     moderated_at: string | null;
     moderation_reason: string | null;
     user_id: string;
-    author:
-      | { username: string | null; display_name: string | null }
-      | { username: string | null; display_name: string | null }[]
-      | null;
+    author: { username: string | null } | { username: string | null }[] | null;
     manga: { title: string } | { title: string }[] | null;
   };
 
@@ -310,7 +307,6 @@ export async function listAdminComments(
       isSpoiler: row.is_spoiler,
       authorUserId: row.user_id,
       authorUsername: author?.username ?? null,
-      authorDisplayName: author?.display_name ?? null,
       mangaId: row.manga_id,
       chapterId: row.chapter_id,
       mangaTitle: manga?.title ?? null,
@@ -344,7 +340,6 @@ export async function listAdminUsers(
       `
       id,
       username,
-      display_name,
       created_at
     `,
       { count: "exact" },
@@ -354,7 +349,7 @@ export async function listAdminUsers(
 
   if (input.search?.trim()) {
     const q = input.search.trim();
-    query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
+    query = query.ilike("username", `%${q}%`);
   }
 
   const { data, error, count } = await query;
@@ -363,7 +358,6 @@ export async function listAdminUsers(
   type ProfileRow = {
     id: string;
     username: string | null;
-    display_name: string | null;
     created_at: string;
   };
 
@@ -467,8 +461,7 @@ export async function listAdminUsers(
     return {
       id: profile.id,
       username: profile.username,
-      displayName: profile.display_name,
-      initial: initialFrom(profile.username, profile.display_name),
+      initial: initialFrom(profile.username),
       role: roles.get(profile.id) ?? "user",
       status: mod?.status ?? "active",
       suspendedUntil: mod?.suspended_until ?? null,
@@ -506,7 +499,7 @@ export async function getAdminUserDetail(
     // Direct fetch when not on first page.
     const supabase = createClient();
     const { data: profile, error } = await communityFrom(supabase, "profiles")
-      .select("id, username, display_name, created_at")
+      .select("id, username, created_at")
       .eq("id", userId)
       .maybeSingle();
 
@@ -515,7 +508,6 @@ export async function getAdminUserDetail(
     const p = profile as {
       id: string;
       username: string | null;
-      display_name: string | null;
       created_at: string;
     };
 
@@ -547,8 +539,7 @@ export async function getAdminUserDetail(
     return {
       id: p.id,
       username: p.username,
-      displayName: p.display_name,
-      initial: initialFrom(p.username, p.display_name),
+      initial: initialFrom(p.username),
       role: role ? "admin" : "user",
       status: (modRow?.status as UserModerationStatus) ?? "active",
       suspendedUntil: modRow?.suspended_until ?? null,

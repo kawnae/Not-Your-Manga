@@ -22,7 +22,7 @@ Or paste ordered `migrations/*.sql` into the Supabase SQL editor. Agents must no
 
 ## Profiles
 
-After applying `20260723120000_create_profiles.sql`, email/password signup seeds `public.profiles` from Auth metadata (`username`, `display_name`).
+After applying `20260723120000_create_profiles.sql` and later profile migrations, email/password signup seeds `public.profiles` from Auth metadata using `username` only.
 
 ## Administrator bootstrap (`user_roles`)
 

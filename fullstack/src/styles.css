@@ -740,7 +740,11 @@
 }
 
 .nym-auth-field-input[aria-invalid="true"] {
-  border-bottom-color: var(--destructive);
+  border-bottom-color: #dc2626;
+}
+
+.dark .nym-auth-field-input[aria-invalid="true"] {
+  border-bottom-color: #f87171;
 }
 
 .nym-auth-field-input:disabled {
@@ -838,6 +842,17 @@
 
 .dark .nym-auth-field-description {
   color: color-mix(in oklab, #fff 72%, transparent);
+}
+
+/* Real red — theme --destructive is a deep brand surface, not an error hue. */
+.nym-auth-field-description.nym-auth-field-error,
+.nym-auth-field-error {
+  color: #dc2626;
+}
+
+.dark .nym-auth-field-description.nym-auth-field-error,
+.dark .nym-auth-field-error {
+  color: #f87171;
 }
 
 .nym-auth-field-input:-webkit-autofill,

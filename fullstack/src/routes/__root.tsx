@@ -10,6 +10,7 @@ import {
 import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { CookieConsentBanner } from "@/components/CookieConsentBanner";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
@@ -132,16 +133,8 @@ export const Route = createRootRouteWithContext<{
       { property: "og:url", content: toAbsolutePublicUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "color-scheme", content: "light dark" },
-      {
-        name: "theme-color",
-        content: "#FFFDFA",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        name: "theme-color",
-        content: "#1D1D1D",
-        media: "(prefers-color-scheme: dark)",
-      },
+      // theme-color is owned by theme-bootstrap.js / applyTheme so it tracks the
+      // site theme (not OS prefers-color-scheme) before first paint.
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -212,6 +205,7 @@ function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <Toaster />
       {children}
+      <CookieConsentBanner />
     </QueryClientProvider>
   );
 }

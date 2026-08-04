@@ -63,7 +63,7 @@ function UpdatePasswordPage() {
     if (!password || !confirmPassword || pending) return;
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("Passwords do not match");
       return;
     }
 
@@ -144,6 +144,7 @@ function UpdatePasswordPage() {
                   placeholder="••••••••"
                   required
                   minLength={8}
+                  maxLength={16}
                   className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
                 <button
@@ -160,7 +161,7 @@ function UpdatePasswordPage() {
                 </button>
               </div>
               <p className="text-xs text-muted-foreground">
-                At least 8 characters. We recommend a passphrase.
+                8–16 characters with a number and a special character.
               </p>
             </div>
 
@@ -185,6 +186,7 @@ function UpdatePasswordPage() {
                   placeholder="••••••••"
                   required
                   minLength={8}
+                  maxLength={16}
                   className="h-11 w-full rounded-md border border-border bg-surface pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                 />
               </div>

@@ -62,8 +62,8 @@ type CommentSectionProps = {
   title?: string;
 };
 
-function displayName(comment: PublicComment) {
-  return comment.author.displayName || comment.author.username || "Reader";
+function authorLabel(comment: PublicComment) {
+  return comment.author.username ? `@${comment.author.username}` : "Reader";
 }
 
 /** Render plain text only — never HTML. */
@@ -295,7 +295,7 @@ export function CommentSection({
             <li key={comment.id} className="space-y-3 px-4 py-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium text-foreground">
-                  {displayName(comment)}
+                  {authorLabel(comment)}
                   {comment.isSpoiler ? (
                     <span className="ml-2 font-meta text-[10px] uppercase tracking-wider text-muted-foreground">
                       Spoiler

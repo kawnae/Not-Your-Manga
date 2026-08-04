@@ -1,14 +1,12 @@
+import {
+  AUTH_SERVICE_ATTEMPT_LIMIT_ERROR,
+  CONFIRMATION_EMAIL_LIMIT_ERROR,
+} from "./field-rules.ts";
+
 export type AuthUser = {
   id: string;
   /** Null while OAuth onboarding is incomplete. */
   username: string | null;
-  /** Null while onboarding is incomplete. */
-  displayName: string | null;
-  /**
-   * Prefill-only suggestion from provider metadata when display_name is unset.
-   * Never treated as the permanent profile source of truth.
-   */
-  suggestedDisplayName: string | null;
   /** Own account email from Auth — never another user's. */
   email: string;
   initial: string;
@@ -17,47 +15,23 @@ export type AuthUser = {
 
 export type ProfileRow = {
   username: string | null;
-  display_name: string | null;
 };
-
-/** Provider metadata may suggest a display name; never derive a username from email. */
-export function suggestedDisplayNameFromMetadata(
-  metadata: Record<string, unknown> | undefined,
-): string | null {
-  if (!metadata) return null;
-  const candidates = [metadata.full_name, metadata.name, metadata.display_name];
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string") continue;
-    const trimmed = candidate.trim();
-    if (trimmed.length >= 1 && trimmed.length <= 50) {
-      return trimmed;
-    }
-  }
-  return null;
-}
 
 export function mapAuthUser(input: {
   id: string;
   email?: string | null;
   profile: ProfileRow | null;
-  userMetadata?: Record<string, unknown>;
 }): AuthUser {
   const username = input.profile?.username ?? null;
-  const displayName = input.profile?.display_name ?? null;
   const email = input.email?.trim() || "";
-  const label = displayName || username || "Reader";
-  const suggestedDisplayName = displayName
-    ? null
-    : suggestedDisplayNameFromMetadata(input.userMetadata);
+  const label = username || email || "?";
 
   return {
     id: input.id,
     username,
-    displayName,
-    suggestedDisplayName,
     email,
     initial: ([...label][0] || "?").toUpperCase(),
-    profileComplete: Boolean(username && displayName),
+    profileComplete: Boolean(username),
   };
 }
 
@@ -89,9 +63,9 @@ export function publicAuthError(error: {
 
   if (
     message.includes("invalid_username") ||
-    message.includes("invalid_display_name")
+    message.includes("invalid profile")
   ) {
-    return "Could not create your account. Check your username and display name.";
+    return "Could not create your account. Check your username.";
   }
 
   if (
@@ -121,9 +95,9 @@ export function publicAuthError(error: {
       message.includes("email") ||
       code.includes("over_email_send_rate_limit")
     ) {
-      return "Supabase is temporarily limiting confirmation emails. Wait a few minutes, or disable Confirm email in the Supabase Auth settings for local testing.";
+      return CONFIRMATION_EMAIL_LIMIT_ERROR;
     }
-    return "The authentication service is temporarily limiting sign-ups. Wait a few minutes and try again.";
+    return AUTH_SERVICE_ATTEMPT_LIMIT_ERROR;
   }
 
   if (
@@ -137,7 +111,7 @@ export function publicAuthError(error: {
     message.includes("invalid") &&
     (message.includes("email") || message.includes("address"))
   ) {
-    return "Enter a valid email address.";
+    return "Please enter a valid email";
   }
 
   if (

@@ -41,7 +41,6 @@ export type AdminCommentListItem = {
   isSpoiler: boolean;
   authorUserId: string;
   authorUsername: string | null;
-  authorDisplayName: string | null;
   mangaId: string | null;
   chapterId: string | null;
   mangaTitle: string | null;
@@ -62,7 +61,6 @@ export type AdminCommentListResult = {
 export type AdminUserListItem = {
   id: string;
   username: string | null;
-  displayName: string | null;
   initial: string;
   role: "user" | "admin";
   status: UserModerationStatus;

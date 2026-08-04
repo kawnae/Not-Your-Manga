@@ -103,7 +103,7 @@ select extensions.lives_ok(
       crypt('password', gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"sec_user","display_name":"Security User"}'::jsonb,
+      '{"username":"sec_user"}'::jsonb,
       now(),
       now()
     );
@@ -121,17 +121,18 @@ select extensions.is(
   'handle_new_user trigger seeds profile username'
 );
 
-select extensions.is(
-  (
-    select display_name
-    from public.profiles
-    where id = '11111111-1111-4111-8111-111111111111'
+select extensions.ok(
+  not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'display_name'
   ),
-  'Security User',
-  'handle_new_user trigger seeds profile display_name'
+  'profiles no longer has a display_name column'
 );
 
--- Google-style signup (no username/display_name metadata) still creates a row
+-- Google-style signup (no username metadata) still creates a row
 select extensions.lives_ok(
   $$
     insert into auth.users (
@@ -161,7 +162,6 @@ select extensions.ok(
     from public.profiles
     where id = '22222222-2222-4222-8222-222222222222'
       and username is null
-      and display_name is null
   ),
   'Google-style signup creates incomplete profile for onboarding'
 );

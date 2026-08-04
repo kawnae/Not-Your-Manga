@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  isValidDisplayName,
   isValidUsernameFormat,
   looksLikeEmail,
   normalizeUsername,
@@ -38,14 +37,6 @@ describe("parseUsername", () => {
   it("normalizes then validates", () => {
     assert.equal(parseUsername("  Reader_01 "), "reader_01");
     assert.equal(parseUsername("Admin"), null);
-  });
-});
-
-describe("display name", () => {
-  it("allows unicode within length", () => {
-    assert.equal(isValidDisplayName("読者"), true);
-    assert.equal(isValidDisplayName(""), false);
-    assert.equal(isValidDisplayName("x".repeat(51)), false);
   });
 });
 

@@ -102,7 +102,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rp-user@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"rpuser","display_name":"RP User"}'::jsonb,
+      '{"username":"rpuser"}'::jsonb,
       now(), now()
     ),
     (
@@ -111,7 +111,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rp-other@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"rpother","display_name":"RP Other"}'::jsonb,
+      '{"username":"rpother"}'::jsonb,
       now(), now()
     ),
     (
@@ -120,7 +120,7 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rp-suspended@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"rpsusp","display_name":"RP Suspended"}'::jsonb,
+      '{"username":"rpsusp"}'::jsonb,
       now(), now()
     ),
     (
@@ -129,19 +129,18 @@ select extensions.lives_ok(
       'authenticated', 'authenticated', 'rp-banned@example.com',
       crypt('password-password', gen_salt('bf')),
       now(), '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"username":"rpbanned","display_name":"RP Banned"}'::jsonb,
+      '{"username":"rpbanned"}'::jsonb,
       now(), now()
     );
 
-    insert into public.profiles (id, username, display_name)
+    insert into public.profiles (id, username)
     values
-      ('d1111111-1111-4111-8111-111111111111', 'rpuser', 'RP User'),
-      ('d2222222-2222-4222-8222-222222222222', 'rpother', 'RP Other'),
-      ('d3333333-3333-4333-8333-333333333333', 'rpsusp', 'RP Suspended'),
-      ('d4444444-4444-4444-8444-444444444444', 'rpbanned', 'RP Banned')
+      ('d1111111-1111-4111-8111-111111111111', 'rpuser'),
+      ('d2222222-2222-4222-8222-222222222222', 'rpother'),
+      ('d3333333-3333-4333-8333-333333333333', 'rpsusp'),
+      ('d4444444-4444-4444-8444-444444444444', 'rpbanned')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.manga (
       id, slug, title, synopsis, author, manga_type,

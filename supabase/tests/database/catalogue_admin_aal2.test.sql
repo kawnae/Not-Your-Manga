@@ -73,13 +73,12 @@ select extensions.lives_ok(
       )
     on conflict (id) do nothing;
 
-    insert into public.profiles (id, username, display_name) values
-      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aal2_user', 'AAL2 User'),
-      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aal2_admin', 'AAL2 Admin'),
-      ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'meta_only', 'Meta Only')
+    insert into public.profiles (id, username) values
+      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'aal2_user'),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'aal2_admin'),
+      ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'meta_only')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'admin')

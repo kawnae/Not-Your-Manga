@@ -35,4 +35,23 @@
     root.classList.remove("dark");
   }
   root.style.colorScheme = theme;
+
+  // Keep Safari chrome in sync with the site theme (not only OS preference).
+  // Must match THEME_COLOR_LIGHT / THEME_COLOR_DARK in src/lib/theme.ts.
+  try {
+    var themeColor = theme === "dark" ? "#1D1D1D" : "#FFFDFA";
+    var meta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      if (document.head) {
+        document.head.appendChild(meta);
+      }
+    }
+    if (meta) {
+      meta.setAttribute("content", themeColor);
+    }
+  } catch (_themeColorError) {
+    // Ignore — chrome color is cosmetic.
+  }
 })();

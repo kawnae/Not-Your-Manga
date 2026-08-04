@@ -23,12 +23,16 @@ import {
   type ProfileRow,
 } from "@/lib/auth/types";
 import {
-  isValidDisplayName,
   looksLikeEmail,
-  normalizeDisplayName,
   normalizeUsername,
   parseUsername,
 } from "@/lib/auth/username";
+import {
+  EMAIL_REGISTERED_ERROR,
+  isAuthAttemptLimitError,
+} from "@/lib/auth/field-rules";
+import { authEmailExists } from "@/lib/auth/resolve-email-exists.server";
+import { passwordSchema, emailSchema } from "@/lib/auth/schemas";
 import { publicTurnstileError } from "@/lib/security/turnstile.errors";
 import { verifyTurnstileToken } from "@/lib/security/turnstile.server";
 import { turnstileTokenSchema } from "@/lib/security/turnstile.schemas";
@@ -53,13 +57,6 @@ const usernameField = z
     return parsed;
   });
 
-const displayNameField = z
-  .string()
-  .trim()
-  .min(1, "Display name is required.")
-  .max(50, "Display name must be at most 50 characters.")
-  .refine(isValidDisplayName, "Display name must be 1–50 characters.");
-
 const signInSchema = z
   .object({
     identifier: z.string().trim().min(1, "Username or email is required."),
@@ -71,10 +68,9 @@ const signInSchema = z
 
 const signUpSchema = z
   .object({
-    email: z.string().email("Enter a valid email address."),
+    email: emailSchema,
     username: usernameField,
-    displayName: displayNameField,
-    password: z.string().min(8, "Password must be at least 8 characters."),
+    password: passwordSchema,
     turnstileToken: turnstileTokenSchema,
     turnstileAction: z.literal("sign_up"),
   })
@@ -82,7 +78,6 @@ const signUpSchema = z
 
 const profileSchema = z.object({
   username: usernameField,
-  displayName: displayNameField,
 });
 
 const exchangeSchema = z.object({
@@ -101,7 +96,7 @@ async function loadProfile(userId: string): Promise<ProfileRow | null> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("username, display_name")
+    .select("username")
     .eq("id", userId)
     .maybeSingle();
 
@@ -119,7 +114,6 @@ async function buildAuthUser(user: {
     id: user.id,
     email: user.email,
     profile,
-    userMetadata: user.user_metadata,
   });
 }
 
@@ -155,7 +149,7 @@ export const checkUsernameAvailability = createServerFn({ method: "POST" })
       if (!parsed) {
         return {
           available: false,
-          reason: "That username is not allowed.",
+          reason: "That username is not allowed",
         };
       }
 
@@ -167,10 +161,33 @@ export const checkUsernameAvailability = createServerFn({ method: "POST" })
         .maybeSingle();
 
       if (error) {
-        return { available: false, reason: "Could not check username." };
+        return { available: false, reason: "Could not check username" };
       }
 
       return { available: !existing };
+    },
+  );
+
+export const checkEmailAvailability = createServerFn({ method: "POST" })
+  .validator(z.object({ email: emailSchema }).strict())
+  .handler(
+    async ({ data }): Promise<{ available: boolean; reason?: string }> => {
+      try {
+        assertAuthRateLimit("email-check", data.email);
+      } catch {
+        return { available: false, reason: RATE_LIMIT_ERROR };
+      }
+
+      try {
+        const exists = await authEmailExists(data.email);
+        if (exists) {
+          return { available: false, reason: EMAIL_REGISTERED_ERROR };
+        }
+        return { available: true };
+      } catch (error) {
+        console.error("[checkEmailAvailability] lookup failed:", error);
+        return { available: false, reason: "Could not check email" };
+      }
     },
   );
 
@@ -233,6 +250,12 @@ export const signIn = createServerFn({ method: "POST" })
         });
 
       if (error || !sessionData.user) {
+        if (error) {
+          const mapped = publicAuthError(error);
+          if (isAuthAttemptLimitError(mapped)) {
+            return { ok: false, error: mapped };
+          }
+        }
         return { ok: false, error: GENERIC_LOGIN_ERROR };
       }
 
@@ -281,7 +304,6 @@ export const signUp = createServerFn({ method: "POST" })
       const appUrl = getAppUrl();
       const next = safeReturnPath("/library", "/library");
       const username = data.username;
-      const displayName = normalizeDisplayName(data.displayName);
 
       // Local/dev with Turnstile test keys: create via Admin API with email
       // already confirmed so we never hit Supabase's confirmation-email rate
@@ -298,7 +320,6 @@ export const signUp = createServerFn({ method: "POST" })
             email_confirm: true,
             user_metadata: {
               username,
-              display_name: displayName,
             },
           });
 
@@ -352,7 +373,6 @@ export const signUp = createServerFn({ method: "POST" })
         options: {
           data: {
             username,
-            display_name: displayName,
           },
           emailRedirectTo: `${appUrl}/auth/callback?next=${encodeURIComponent(next)}`,
         },
@@ -447,10 +467,9 @@ export const updateCurrentUserProfile = createServerFn({ method: "POST" })
         .from("profiles")
         .update({
           username: data.username,
-          display_name: normalizeDisplayName(data.displayName),
         })
         .eq("id", authUser.id)
-        .select("username, display_name")
+        .select("username")
         .maybeSingle();
 
       if (error) {
@@ -479,7 +498,6 @@ export const updateCurrentUserProfile = createServerFn({ method: "POST" })
           id: authUser.id,
           email: authUser.email,
           profile: updated as ProfileRow,
-          userMetadata: authUser.user_metadata,
         }),
       };
     },

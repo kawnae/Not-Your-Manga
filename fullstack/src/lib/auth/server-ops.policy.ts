@@ -13,6 +13,7 @@
  * - requireUser (server fn wrapper)
  * - updateCurrentUserProfile
  * - checkUsernameAvailability (rate-limited; no ownership mutation of others)
+ * - checkEmailAvailability (rate-limited; Auth Admin email filter)
  * - signOut (session-scoped)
  * - deleteOwnAccount (recent auth; admins blocked; Auth admin deleteUser)
  *

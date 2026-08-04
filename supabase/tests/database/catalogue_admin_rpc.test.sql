@@ -54,12 +54,11 @@ select extensions.lives_ok(
       )
     on conflict (id) do nothing;
 
-    insert into public.profiles (id, username, display_name) values
-      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'rpc_user', 'RPC User'),
-      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'rpc_admin', 'RPC Admin')
+    insert into public.profiles (id, username) values
+      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'rpc_user'),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'rpc_admin')
     on conflict (id) do update
-      set username = excluded.username,
-          display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'admin')

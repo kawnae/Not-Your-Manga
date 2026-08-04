@@ -275,16 +275,14 @@ function LibraryPage() {
                     "linear-gradient(135deg, var(--primary), var(--accent))",
                 }}
               >
-                {(user.displayName ?? user.username ?? user.email ?? "?")
-                  .charAt(0)
-                  .toUpperCase()}
+                {user.initial}
               </div>
               <div className="min-w-0">
                 <h1 className="truncate text-xl font-semibold sm:text-2xl">
-                  {user.displayName ?? user.username ?? "Reader"}
+                  {user.username ? `@${user.username}` : "Choose a username"}
                 </h1>
                 <p className="mt-1 font-meta text-xs text-muted-foreground sm:text-sm">
-                  {user.username ? `@${user.username}` : user.email}
+                  {user.email}
                 </p>
               </div>
             </div>
@@ -365,7 +363,7 @@ function LibraryPage() {
                 </h2>
                 <p className="mt-1 font-meta text-sm text-muted-foreground">
                   {isEditProfile
-                    ? "Update how you appear across NotYourManga."
+                    ? "Update your public username and private account details."
                     : isSecuritySettings
                       ? isAdmin
                         ? "Admin account security is managed in the admin portal."
@@ -797,7 +795,6 @@ function LibraryProfileEditor() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [usernameHint, setUsernameHint] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -807,7 +804,6 @@ function LibraryProfileEditor() {
   useEffect(() => {
     if (!user) return;
     setUsername(user.username ?? "");
-    setDisplayName(user.displayName ?? "");
     setEmail(user.email);
   }, [user]);
 
@@ -822,13 +818,13 @@ function LibraryProfileEditor() {
     setUsernameHint(
       result.available
         ? "Username is available."
-        : (result.reason ?? "That username is taken."),
+        : (result.reason ?? "That username is taken"),
     );
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!username.trim() || !displayName.trim() || pending) return;
+    if (!username.trim() || pending) return;
 
     setPending(true);
     setError(null);
@@ -838,7 +834,6 @@ function LibraryProfileEditor() {
       const result = await updateCurrentUserProfile({
         data: {
           username,
-          displayName,
         },
       });
 
@@ -848,7 +843,6 @@ function LibraryProfileEditor() {
       }
 
       setUsername(result.user.username ?? "");
-      setDisplayName(result.user.displayName ?? "");
       setEmail(result.user.email);
       setSaved(true);
       await queryClient.invalidateQueries();
@@ -862,8 +856,6 @@ function LibraryProfileEditor() {
     }
   }
 
-  const label = displayName || username || "Reader";
-
   return (
     <section className="mt-6 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#262626] p-5 sm:p-7">
       <div className="flex items-center gap-5">
@@ -875,12 +867,14 @@ function LibraryProfileEditor() {
               "linear-gradient(135deg, var(--primary), var(--accent))",
           }}
         >
-          {([...label][0] || "?").toUpperCase()}
+          {user?.initial ?? "?"}
         </div>
         <div className="min-w-0">
-          <p className="text-lg font-semibold">{label}</p>
+          <p className="text-lg font-semibold">
+            {username ? `@${username}` : "Choose a username"}
+          </p>
           <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
-            {username ? `@${username}` : email || "you@example.com"}
+            {email || "you@example.com"}
           </p>
           <button
             type="button"
@@ -909,16 +903,6 @@ function LibraryProfileEditor() {
               {usernameHint}
             </p>
           ) : null}
-        </Field>
-        <Field label="Display name">
-          <input
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="input-base"
-            placeholder="Your name"
-            maxLength={50}
-            required
-          />
         </Field>
         <div className="sm:col-span-2">
           <Field label="Email">

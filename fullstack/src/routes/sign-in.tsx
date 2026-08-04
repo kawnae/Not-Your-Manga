@@ -17,6 +17,11 @@ import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { Checkbox } from "@/components/ui/checkbox";
 import { signIn } from "@/lib/auth.functions";
+import {
+  getSignInIdentifierError,
+  isAuthAttemptLimitError,
+  SIGN_IN_CREDENTIALS_ERROR,
+} from "@/lib/auth/field-rules";
 import { assertGuestRouteAccess } from "@/lib/auth/guest-route";
 import {
   safeReturnPath,
@@ -61,7 +66,8 @@ export const Route = createFileRoute("/sign-in")({
 function SignInPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [credentialsError, setCredentialsError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -75,19 +81,24 @@ function SignInPage() {
     message: searchMessage,
   } = Route.useSearch();
 
+  const identifierError = getSignInIdentifierError(identifier);
   const canSubmit =
-    Boolean(identifier.trim()) && Boolean(password) && Boolean(turnstileToken);
+    Boolean(identifier.trim()) &&
+    !identifierError &&
+    Boolean(password) &&
+    Boolean(turnstileToken);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!identifier || !password || pending) return;
+    if (!identifier || !password || pending || identifierError) return;
     if (!turnstileToken) {
-      setError("Please complete the verification challenge.");
+      setFormError("Please complete the verification challenge.");
       return;
     }
 
     setPending(true);
-    setError(null);
+    setCredentialsError(null);
+    setFormError(null);
 
     try {
       const result = await signIn({
@@ -100,49 +111,53 @@ function SignInPage() {
       });
 
       if (!result.ok) {
-        setError(result.error);
+        if (
+          result.error === SIGN_IN_CREDENTIALS_ERROR ||
+          isAuthAttemptLimitError(result.error)
+        ) {
+          setCredentialsError(result.error);
+        } else {
+          setFormError(result.error);
+        }
         return;
       }
 
-      await queryClient.invalidateQueries();
-      invalidateRouteAccessCache();
-      await router.invalidate();
-
-      const next = safeReturnPath(redirectParam, "/");
+      // Default post-login home is /library (same as guest-route bounce).
+      // Navigate before router.invalidate() so a guest beforeLoad redirect to
+      // /library is not overwritten by a navigate("/") from an empty redirect.
+      const next = safeReturnPath(redirectParam, "/library");
 
       if (result.mfa === "challenge") {
         await navigate({
           to: "/auth/mfa",
           search: {
-            next: next === "/" ? undefined : next,
+            next: next === "/library" ? undefined : next,
             mode: "challenge",
           },
         });
-        return;
-      }
-
-      if (result.mfa === "enroll") {
+      } else if (result.mfa === "enroll") {
         await navigate({
           to: "/settings/security",
           search: { enroll: "1" },
         });
-        return;
-      }
-
-      if (!result.user.profileComplete) {
+      } else if (!result.user.profileComplete) {
         await navigate({
           to: "/onboarding/profile",
           search: {
-            redirect: next === "/" || next === "/library" ? undefined : next,
+            redirect: next === "/library" ? undefined : next,
           },
         });
-      } else if (next === "/") {
-        await navigate({ to: "/" });
+      } else if (next === "/library") {
+        await navigate({ to: "/library", search: { tab: undefined } });
       } else {
         await navigate({ href: next });
       }
+
+      await queryClient.invalidateQueries();
+      invalidateRouteAccessCache();
+      await router.invalidate();
     } catch {
-      setError("Something went wrong. Please try again.");
+      setFormError("Something went wrong. Please try again.");
     } finally {
       setPending(false);
       setTurnstileToken(null);
@@ -169,8 +184,12 @@ function SignInPage() {
               type="text"
               autoComplete="username"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+                setCredentialsError(null);
+              }}
               required
+              error={identifierError}
             />
 
             <div className="space-y-1.5">
@@ -181,7 +200,10 @@ function SignInPage() {
                 passwordToggle
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setCredentialsError(null);
+                }}
                 required
               />
               <div className="flex justify-end">
@@ -192,6 +214,14 @@ function SignInPage() {
                   Forgot password?
                 </Link>
               </div>
+              {credentialsError ? (
+                <p
+                  className="nym-auth-field-description nym-auth-field-error"
+                  role="alert"
+                >
+                  {credentialsError}
+                </p>
+              ) : null}
             </div>
 
             <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-sm text-foreground dark:text-white">
@@ -199,7 +229,9 @@ function SignInPage() {
               Keep me signed in
             </label>
 
-            {searchMessage === "password-updated" && !error ? (
+            {searchMessage === "password-updated" &&
+            !credentialsError &&
+            !formError ? (
               <p
                 className="text-sm text-foreground dark:text-white"
                 role="status"
@@ -208,9 +240,9 @@ function SignInPage() {
               </p>
             ) : null}
 
-            {(error || authError === "auth") && (
+            {(formError || authError === "auth") && (
               <p className="text-sm text-destructive" role="alert">
-                {error ??
+                {formError ??
                   "Sign-in was cancelled or could not be completed. Please try again."}
               </p>
             )}
@@ -225,7 +257,7 @@ function SignInPage() {
             <button
               type="submit"
               disabled={pending || !canSubmit}
-              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
+              className="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-primary text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-primary disabled:opacity-45 disabled:hover:opacity-45"
             >
               {pending ? "Signing in…" : "Sign in"}
             </button>
@@ -244,7 +276,7 @@ function SignInPage() {
 
           <GoogleAuthButton
             next={safeReturnPath(redirectParam, "/library")}
-            onError={setError}
+            onError={setFormError}
             label="Continue with Google"
             className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-full border-0 bg-[#000] text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           />

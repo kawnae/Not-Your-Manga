@@ -1,19 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   createFileRoute,
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AuthField } from "@/components/AuthField";
 import { SiteHeader } from "@/components/SiteHeader";
 import { useAuth } from "@/lib/auth";
 import {
   checkUsernameAvailability,
   updateCurrentUserProfile,
 } from "@/lib/auth.functions";
+import {
+  getUsernameFormatError,
+  isUsernameFormatValid,
+} from "@/lib/auth/field-rules";
 import { safeReturnPath } from "@/lib/auth/route-access";
 import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
+
+const USERNAME_CHECK_DEBOUNCE_MS = 400;
 
 export const Route = createFileRoute("/_authenticated/onboarding/profile")({
   ssr: true,
@@ -22,11 +29,10 @@ export const Route = createFileRoute("/_authenticated/onboarding/profile")({
   }),
   head: () => ({
     meta: [
-      { title: "Complete your profile — NotYourManga" },
+      { title: "Choose your username — NotYourManga" },
       {
         name: "description",
-        content:
-          "Choose a username and display name to finish setting up your account.",
+        content: "Choose a username to finish setting up your account.",
       },
       { name: "robots", content: NOINDEX_ROBOTS },
     ],
@@ -42,35 +48,80 @@ function OnboardingProfilePage() {
   const queryClient = useQueryClient();
 
   const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [availability, setAvailability] = useState<string | null>(null);
+  const [usernameRemoteError, setUsernameRemoteError] = useState<string | null>(
+    null,
+  );
+  const [usernameChecking, setUsernameChecking] = useState(false);
+  const [usernameAvailable, setUsernameAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const usernameCheckSeq = useRef(0);
+
+  const usernameFormatError = getUsernameFormatError(username);
+  const usernameError = usernameFormatError ?? usernameRemoteError;
+
+  const canSubmit =
+    isUsernameFormatValid(username) &&
+    usernameAvailable &&
+    !usernameChecking &&
+    !usernameError;
 
   useEffect(() => {
     if (!user) return;
     setUsername(user.username ?? "");
-    setDisplayName(user.displayName ?? user.suggestedDisplayName ?? "");
   }, [user]);
 
-  async function onUsernameBlur() {
-    if (!username.trim()) {
-      setAvailability(null);
+  useEffect(() => {
+    setUsernameRemoteError(null);
+    setUsernameAvailable(false);
+
+    if (!isUsernameFormatValid(username)) {
+      setUsernameChecking(false);
       return;
     }
-    const result = await checkUsernameAvailability({
-      data: { username },
-    });
-    setAvailability(
-      result.available
-        ? "Username is available."
-        : (result.reason ?? "That username is taken."),
-    );
-  }
+
+    if (user?.username && username.trim().toLowerCase() === user.username) {
+      setUsernameAvailable(true);
+      setUsernameChecking(false);
+      return;
+    }
+
+    const seq = ++usernameCheckSeq.current;
+    setUsernameChecking(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const result = await checkUsernameAvailability({
+            data: { username },
+          });
+          if (seq !== usernameCheckSeq.current) return;
+          if (result.available) {
+            setUsernameAvailable(true);
+            setUsernameRemoteError(null);
+          } else {
+            setUsernameAvailable(false);
+            setUsernameRemoteError(result.reason ?? "That username is taken");
+          }
+        } catch {
+          if (seq !== usernameCheckSeq.current) return;
+          setUsernameAvailable(false);
+          setUsernameRemoteError("Could not check username");
+        } finally {
+          if (seq === usernameCheckSeq.current) {
+            setUsernameChecking(false);
+          }
+        }
+      })();
+    }, USERNAME_CHECK_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [username, user?.username]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || !canSubmit) return;
     setPending(true);
     setError(null);
 
@@ -78,7 +129,6 @@ function OnboardingProfilePage() {
       const result = await updateCurrentUserProfile({
         data: {
           username,
-          displayName,
         },
       });
 
@@ -107,60 +157,23 @@ function OnboardingProfilePage() {
     <div className="min-h-screen bg-transparent">
       <SiteHeader />
       <main className="mx-auto max-w-md px-4 py-12 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold">
-          Finish your profile
-        </h1>
+        <h1 className="text-3xl font-semibold">Choose your username</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Choose a unique username. Your display name is what others will see.
+          Pick the public username other readers will see across NotYourManga.
         </p>
 
         <form className="mt-8 space-y-5" onSubmit={onSubmit}>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="username"
-              className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-            >
-              Username
-            </label>
-            <input
-              id="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              onBlur={() => {
-                void onUsernameBlur();
-              }}
-              autoComplete="username"
-              required
-              className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-              placeholder="reader_01"
-            />
-            {availability ? (
-              <p className="text-xs text-muted-foreground">{availability}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                3–24 characters · a–z, 0–9, underscore
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="displayName"
-              className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground"
-            >
-              Display name
-            </label>
-            <input
-              id="displayName"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              autoComplete="nickname"
-              required
-              maxLength={50}
-              className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-              placeholder="Reader"
-            />
-          </div>
+          <AuthField
+            id="username"
+            label="Username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            maxLength={24}
+            error={usernameError}
+          />
 
           {error ? (
             <p className="text-sm text-destructive" role="alert">
@@ -170,8 +183,8 @@ function OnboardingProfilePage() {
 
           <button
             type="submit"
-            disabled={pending}
-            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            disabled={pending || !canSubmit}
+            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? "Saving…" : "Continue"}
           </button>

@@ -54,15 +54,6 @@ export function parseUsername(raw: string): string | null {
   return normalized;
 }
 
-export function normalizeDisplayName(raw: string): string {
-  return raw.trim();
-}
-
-export function isValidDisplayName(displayName: string): boolean {
-  const length = [...displayName].length;
-  return length >= 1 && length <= 50;
-}
-
 /** True when the identifier should be treated as an email for login. */
 export function looksLikeEmail(identifier: string): boolean {
   const value = identifier.trim();

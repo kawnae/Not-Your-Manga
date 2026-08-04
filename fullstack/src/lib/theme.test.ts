@@ -5,6 +5,8 @@ import { afterEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  THEME_COLOR_DARK,
+  THEME_COLOR_LIGHT,
   THEME_STORAGE_KEY,
   applyTheme,
   getDocumentTheme,
@@ -13,6 +15,8 @@ import {
   readStoredTheme,
   resolveTheme,
   setThemePreference,
+  supportsCircularThemeViewTransition,
+  syncThemeColorMeta,
 } from "./theme.ts";
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,6 +42,11 @@ function installBrowserMocks(options: {
   systemDark?: boolean;
   matchMediaThrows?: boolean;
   darkClass?: boolean;
+  userAgent?: string;
+  platform?: string;
+  maxTouchPoints?: number;
+  startViewTransition?: boolean;
+  reducedMotion?: boolean;
 }) {
   const store = new Map<string, string>();
   if (typeof options.stored === "string") {
@@ -84,10 +93,30 @@ function installBrowserMocks(options: {
     style: { colorScheme: "" as string },
   };
 
+  const themeColorMeta = {
+    getAttribute: (name: string) =>
+      name === "content" ? (themeColorMeta.content ?? null) : null,
+    setAttribute: (name: string, value: string) => {
+      if (name === "content") themeColorMeta.content = value;
+      if (name === "name") themeColorMeta.name = value;
+    },
+    content: "" as string,
+    name: "theme-color",
+  };
+
+  const headChildren: unknown[] = [];
+  const head = {
+    appendChild: (node: unknown) => {
+      headChildren.push(node);
+      return node;
+    },
+  };
+
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
   const previousLocalStorage = (globalThis as { localStorage?: FakeStorage })
     .localStorage;
+  const previousNavigator = (globalThis as { navigator?: Navigator }).navigator;
 
   Object.defineProperty(globalThis, "window", {
     configurable: true,
@@ -98,12 +127,30 @@ function installBrowserMocks(options: {
         if (options.matchMediaThrows) {
           throw new Error("matchMedia blocked");
         }
+        if (query.includes("prefers-reduced-motion")) {
+          return { matches: Boolean(options.reducedMotion) };
+        }
         return {
           matches:
             query.includes("prefers-color-scheme: dark") &&
             Boolean(options.systemDark),
         };
       },
+      navigator: {
+        userAgent: options.userAgent ?? "Mozilla/5.0 Chrome/120.0.0.0",
+        platform: options.platform ?? "MacIntel",
+        maxTouchPoints: options.maxTouchPoints ?? 0,
+      },
+    },
+  });
+
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    writable: true,
+    value: {
+      userAgent: options.userAgent ?? "Mozilla/5.0 Chrome/120.0.0.0",
+      platform: options.platform ?? "MacIntel",
+      maxTouchPoints: options.maxTouchPoints ?? 0,
     },
   });
 
@@ -112,6 +159,23 @@ function installBrowserMocks(options: {
     writable: true,
     value: {
       documentElement: root,
+      head,
+      querySelector: (selector: string) => {
+        if (selector === 'meta[name="theme-color"]:not([media])') {
+          return headChildren.includes(themeColorMeta) ? themeColorMeta : null;
+        }
+        return null;
+      },
+      createElement: (tag: string) => {
+        if (tag === "meta") return themeColorMeta;
+        throw new Error(`unexpected createElement(${tag})`);
+      },
+      startViewTransition: options.startViewTransition
+        ? () => ({
+            ready: Promise.resolve(),
+            finished: Promise.resolve(),
+          })
+        : undefined,
     },
   });
 
@@ -124,6 +188,7 @@ function installBrowserMocks(options: {
   return {
     root,
     store,
+    themeColorMeta,
     restore() {
       if (previousWindow === undefined) {
         Reflect.deleteProperty(globalThis, "window");
@@ -152,6 +217,16 @@ function installBrowserMocks(options: {
           configurable: true,
           writable: true,
           value: previousLocalStorage,
+        });
+      }
+
+      if (previousNavigator === undefined) {
+        Reflect.deleteProperty(globalThis, "navigator");
+      } else {
+        Object.defineProperty(globalThis, "navigator", {
+          configurable: true,
+          writable: true,
+          value: previousNavigator,
         });
       }
     },
@@ -250,6 +325,69 @@ describe("theme helpers", () => {
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(getDocumentTheme(), "dark");
   });
+
+  it("syncs theme-color meta to the applied site theme", () => {
+    const env = installBrowserMocks({ stored: "light" });
+    restorers.push(env.restore);
+
+    applyTheme("dark");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
+
+    syncThemeColorMeta("light");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_LIGHT);
+  });
+
+  it("disables circular view transitions on iOS, iPadOS, Android, and Safari", () => {
+    const chromeDesktop = installBrowserMocks({
+      startViewTransition: true,
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      platform: "MacIntel",
+      maxTouchPoints: 0,
+    });
+    restorers.push(chromeDesktop.restore);
+    assert.equal(supportsCircularThemeViewTransition(), true);
+    chromeDesktop.restore();
+
+    const iphone = installBrowserMocks({
+      startViewTransition: true,
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+    });
+    restorers.push(iphone.restore);
+    assert.equal(supportsCircularThemeViewTransition(), false);
+    iphone.restore();
+
+    const ipadDesktopUa = installBrowserMocks({
+      startViewTransition: true,
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      platform: "MacIntel",
+      maxTouchPoints: 5,
+    });
+    restorers.push(ipadDesktopUa.restore);
+    assert.equal(supportsCircularThemeViewTransition(), false);
+    ipadDesktopUa.restore();
+
+    const android = installBrowserMocks({
+      startViewTransition: true,
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    });
+    restorers.push(android.restore);
+    assert.equal(supportsCircularThemeViewTransition(), false);
+    android.restore();
+
+    const desktopSafari = installBrowserMocks({
+      startViewTransition: true,
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      platform: "MacIntel",
+      maxTouchPoints: 0,
+    });
+    restorers.push(desktopSafari.restore);
+    assert.equal(supportsCircularThemeViewTransition(), false);
+  });
 });
 
 describe("theme bootstrap shell contracts", () => {
@@ -261,6 +399,10 @@ describe("theme bootstrap shell contracts", () => {
     assert.match(bootstrap, /var STORAGE_KEY = "notyourmanga-theme"/);
     assert.match(theme, /THEME_STORAGE_KEY = "notyourmanga-theme"/);
     assert.equal(THEME_STORAGE_KEY, "notyourmanga-theme");
+    assert.match(bootstrap, /#1D1D1D/);
+    assert.match(bootstrap, /#FFFDFA/);
+    assert.match(theme, /THEME_COLOR_DARK = "#1D1D1D"/);
+    assert.match(theme, /THEME_COLOR_LIGHT = "#FFFDFA"/);
     assert.match(toggle, /from "@\/lib\/theme"/);
     assert.doesNotMatch(toggle, /localStorage\.getItem/);
   });

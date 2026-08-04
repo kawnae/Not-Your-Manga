@@ -211,7 +211,7 @@ export function AdminUsersPage() {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder="Search username or display name"
+            placeholder="Search username"
             className="pl-9"
           />
         </div>
@@ -267,7 +267,7 @@ export function AdminUsersPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">
-                    {user.displayName || user.username || "User"}
+                    {user.username ? `@${user.username}` : "User"}
                   </p>
                   <p className="font-meta text-xs text-muted-foreground">
                     @{user.username ?? "unset"} · {user.role} ·{" "}

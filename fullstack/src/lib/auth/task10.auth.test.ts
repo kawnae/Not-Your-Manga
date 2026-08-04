@@ -100,25 +100,31 @@ describe("auth schemas", () => {
   it("rejects mismatched recovery passwords and unknown fields", () => {
     assert.throws(() =>
       updateRecoveryPasswordSchema.parse({
-        password: "password123",
-        confirmPassword: "password999",
+        password: "password1!",
+        confirmPassword: "password9!",
       }),
     );
     assert.deepEqual(
       updateRecoveryPasswordSchema.parse({
-        password: "password123",
-        confirmPassword: "password123",
+        password: "password1!",
+        confirmPassword: "password1!",
       }),
       {
-        password: "password123",
-        confirmPassword: "password123",
+        password: "password1!",
+        confirmPassword: "password1!",
       },
     );
     assert.throws(() =>
       updateRecoveryPasswordSchema.parse({
-        password: "password123",
-        confirmPassword: "password123",
+        password: "password1!",
+        confirmPassword: "password1!",
         userId: "attacker",
+      }),
+    );
+    assert.throws(() =>
+      updateRecoveryPasswordSchema.parse({
+        password: "password",
+        confirmPassword: "password",
       }),
     );
   });

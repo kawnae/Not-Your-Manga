@@ -30,7 +30,7 @@ Execute after deployment to `https://app.notyourmanga.workers.dev`. Use disposab
 - [ ] Google OAuth new account
 - [ ] Google OAuth existing account
 - [ ] OAuth cancellation returns safely
-- [ ] Profile onboarding saves username/display name
+- [ ] Profile onboarding saves username
 - [ ] Sign-out
 - [ ] Refresh keeps session
 - [ ] Forgot password email

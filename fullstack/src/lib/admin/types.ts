@@ -78,7 +78,6 @@ export type AdminActivityItem = {
 export type AdminComment = {
   id: string;
   authorUsername: string;
-  authorDisplayName: string;
   body: string;
   mangaTitle: string;
   chapterLabel: string;
@@ -91,7 +90,6 @@ export type AdminComment = {
 export type AdminUser = {
   id: string;
   username: string;
-  displayName: string;
   initial: string;
   status: AccountStatus;
   joinedAt: string;

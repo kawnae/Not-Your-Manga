@@ -9,7 +9,7 @@ See also: `fullstack/src/lib/auth/route-access.ts` (pure decisions + inventory) 
 | State | Meaning |
 | --- | --- |
 | `signed_out` | No valid Supabase session (includes invalid / expired sessions after safe cookie handling) |
-| `incomplete_profile` | Valid user, missing `username` or `display_name` |
+| `incomplete_profile` | Valid user, missing `username` |
 | `complete_user` | Valid user, complete profile, no trusted admin role |
 | `complete_admin` | Valid user, complete profile, trusted `public.user_roles` admin |
 

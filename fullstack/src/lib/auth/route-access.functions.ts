@@ -13,7 +13,7 @@ async function loadOwnProfile(userId: string): Promise<ProfileRow | null> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("username, display_name")
+    .select("username")
     .eq("id", userId)
     .maybeSingle();
 
@@ -42,7 +42,6 @@ export const getRouteAccessContext = createServerFn({ method: "GET" }).handler(
       id: verified.id,
       email: verified.email,
       profile,
-      userMetadata: verified.user_metadata,
     });
 
     let admin = false;

@@ -12,6 +12,12 @@ export const THEME_STORAGE_KEY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
+/** Matches `--nym-light-background` / meta theme-color for light mode. */
+export const THEME_COLOR_LIGHT = "#FFFDFA";
+
+/** Matches `--nym-dark-background` / meta theme-color for dark mode. */
+export const THEME_COLOR_DARK = "#1D1D1D";
+
 /** Matches the light-dark expand demo transition timing. */
 export const THEME_TRANSITION_MS = 500;
 
@@ -51,12 +57,34 @@ export function getDocumentTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
+/**
+ * Keep Safari/iOS browser chrome in sync with the *site* theme, not only the
+ * OS `prefers-color-scheme` media metas from the document head.
+ */
+export function syncThemeColorMeta(theme: Theme): void {
+  if (typeof document === "undefined") return;
+
+  const content = theme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+  let meta = document.querySelector(
+    'meta[name="theme-color"]:not([media])',
+  ) as HTMLMetaElement | null;
+
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    document.head.appendChild(meta);
+  }
+
+  meta.setAttribute("content", content);
+}
+
 export function applyTheme(theme: Theme): void {
   if (typeof document === "undefined") return;
 
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
+  syncThemeColorMeta(theme);
 }
 
 export function persistTheme(theme: Theme): void {
@@ -83,6 +111,44 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+/**
+ * Circular root View Transitions are unreliable on mobile WebKit and Android
+ * Chrome: brightness dips, browser-chrome flashes, and clip-path glitches.
+ * Desktop Chromium keeps the expand animation.
+ */
+export function supportsCircularThemeViewTransition(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return false;
+  }
+
+  if (prefersReducedMotion()) return false;
+  if (typeof document.startViewTransition !== "function") return false;
+
+  const ua = navigator.userAgent || "";
+
+  // iPhone / iPod / classic iPad UA
+  if (/iP(hone|od|ad)/i.test(ua)) return false;
+
+  // iPadOS desktop-class Safari UA (reports as MacIntel with touch)
+  if (
+    navigator.platform === "MacIntel" &&
+    typeof navigator.maxTouchPoints === "number" &&
+    navigator.maxTouchPoints > 1
+  ) {
+    return false;
+  }
+
+  // Android Chromium — clip-path on ::view-transition-new(root) often glitches
+  if (/Android/i.test(ua)) return false;
+
+  // Desktop Safari / other WebKit without Chromium — color-scheme + VT quirks
+  const isWebKit = /\bAppleWebKit\b/i.test(ua);
+  const isChromium = /\b(Chrome|Chromium|CriOS|Edg)\b/i.test(ua);
+  if (isWebKit && !isChromium) return false;
+
+  return true;
+}
+
 function resolveToggleOrigin(
   event: Pick<MouseEvent, "clientX" | "clientY" | "currentTarget">,
 ): { x: number; y: number } {
@@ -100,6 +166,9 @@ function resolveToggleOrigin(
 /**
  * Apply a theme with a circular expand transition originating from the
  * toggle control (adapted from the light-dark-effect blender expand).
+ *
+ * Falls back to an instant switch on browsers where root View Transitions
+ * produce known visual defects (iOS, iPadOS, Android, desktop Safari).
  */
 export async function setThemePreferenceWithTransition(
   theme: Theme,
@@ -112,11 +181,7 @@ export async function setThemePreferenceWithTransition(
 
   if (getDocumentTheme() === theme) return;
 
-  const canTransition =
-    !prefersReducedMotion() &&
-    typeof document.startViewTransition === "function";
-
-  if (!canTransition) {
+  if (!supportsCircularThemeViewTransition()) {
     setThemePreference(theme);
     return;
   }

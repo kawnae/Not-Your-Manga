@@ -28,7 +28,6 @@ import { communityFrom } from "./community-db.server.ts";
 
 type ProfileEmbed = {
   username: string | null;
-  display_name: string | null;
 } | null;
 
 type CommentRow = {
@@ -57,8 +56,7 @@ const COMMENT_SELECT = `
   status,
   user_id,
   author:profiles!comments_user_id_fkey (
-    username,
-    display_name
+    username
   )
 `;
 
@@ -88,7 +86,6 @@ function mapComment(
     author: {
       id: row.user_id,
       username: author?.username ?? null,
-      displayName: author?.display_name ?? null,
     },
     isOwn: viewerId != null && row.user_id === viewerId,
     hasOpenReport,

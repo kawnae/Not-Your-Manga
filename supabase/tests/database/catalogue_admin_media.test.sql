@@ -43,10 +43,10 @@ select extensions.lives_ok(
       now(), now()
     ) on conflict (id) do nothing;
 
-    insert into public.profiles (id, username, display_name)
-    values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'media_admin', 'Media Admin')
+    insert into public.profiles (id, username)
+    values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'media_admin')
     on conflict (id) do update
-      set username = excluded.username, display_name = excluded.display_name;
+      set username = excluded.username;
 
     insert into public.user_roles (user_id, role)
     values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'admin')

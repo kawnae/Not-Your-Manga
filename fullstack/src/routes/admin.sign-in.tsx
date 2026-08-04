@@ -313,8 +313,7 @@ function AdminAccessDenied({
           This account does not have admin access.
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Signed in as{" "}
-          {user.username ? `@${user.username}` : user.displayName || "reader"}.
+          Signed in as {user.username ? `@${user.username}` : "reader"}.
           Administrator roles are assigned manually by Auth user UUID.
         </p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

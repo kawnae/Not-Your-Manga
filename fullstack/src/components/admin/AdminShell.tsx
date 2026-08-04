@@ -142,10 +142,10 @@ function SidebarFooter({
       </div>
       <div className="rounded-md border border-border bg-background px-3 py-2">
         <p className="truncate text-sm font-medium text-foreground">
-          {user.displayName || user.username || "Reader"}
+          {user.username ? `@${user.username}` : "Reader"}
         </p>
         <p className="truncate font-meta text-xs text-muted-foreground">
-          {user.username ? `@${user.username}` : user.email}
+          {user.email}
         </p>
       </div>
       <Button
