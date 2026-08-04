@@ -337,55 +337,44 @@ describe("theme helpers", () => {
     assert.equal(env.themeColorMeta.content, THEME_COLOR_LIGHT);
   });
 
-  it("disables circular view transitions on iOS, iPadOS, Android, and Safari", () => {
-    const chromeDesktop = installBrowserMocks({
-      startViewTransition: true,
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      platform: "MacIntel",
-      maxTouchPoints: 0,
-    });
-    restorers.push(chromeDesktop.restore);
-    assert.equal(supportsCircularThemeViewTransition(), true);
-    chromeDesktop.restore();
+  it("can defer browser chrome updates while applying the document theme class", () => {
+    const env = installBrowserMocks({ stored: "light" });
+    restorers.push(env.restore);
 
-    const iphone = installBrowserMocks({
+    applyTheme("dark", { syncBrowserChrome: false });
+    assert.equal(getDocumentTheme(), "dark");
+    assert.equal(env.root.style.colorScheme, "");
+    assert.equal(env.themeColorMeta.content, "");
+
+    applyTheme("dark");
+    assert.equal(env.root.style.colorScheme, "dark");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
+  });
+
+  it("enables circular view transitions whenever the API exists", () => {
+    const withApi = installBrowserMocks({
       startViewTransition: true,
       userAgent:
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
     });
-    restorers.push(iphone.restore);
-    assert.equal(supportsCircularThemeViewTransition(), false);
-    iphone.restore();
+    restorers.push(withApi.restore);
+    assert.equal(supportsCircularThemeViewTransition(), true);
+    withApi.restore();
 
-    const ipadDesktopUa = installBrowserMocks({
-      startViewTransition: true,
+    const withoutApi = installBrowserMocks({
+      startViewTransition: false,
       userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-      platform: "MacIntel",
-      maxTouchPoints: 5,
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     });
-    restorers.push(ipadDesktopUa.restore);
+    restorers.push(withoutApi.restore);
     assert.equal(supportsCircularThemeViewTransition(), false);
-    ipadDesktopUa.restore();
+    withoutApi.restore();
 
-    const android = installBrowserMocks({
+    const reduced = installBrowserMocks({
       startViewTransition: true,
-      userAgent:
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      reducedMotion: true,
     });
-    restorers.push(android.restore);
-    assert.equal(supportsCircularThemeViewTransition(), false);
-    android.restore();
-
-    const desktopSafari = installBrowserMocks({
-      startViewTransition: true,
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
-      platform: "MacIntel",
-      maxTouchPoints: 0,
-    });
-    restorers.push(desktopSafari.restore);
+    restorers.push(reduced.restore);
     assert.equal(supportsCircularThemeViewTransition(), false);
   });
 });
@@ -432,6 +421,9 @@ describe("theme bootstrap shell contracts", () => {
       styles,
       /body\s*\{[\s\S]*background-color:\s*var\(--color-background\)/,
     );
+    assert.match(styles, /@keyframes theme-vt-circle-expand/);
+    assert.match(styles, /html\.theme-vt-active/);
+    assert.match(styles, /\.theme-vt-overlay/);
   });
 
   it("is permitted by production CSP as a same-origin classic script with nonce", () => {

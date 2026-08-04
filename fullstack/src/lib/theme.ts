@@ -21,6 +21,9 @@ export const THEME_COLOR_DARK = "#1D1D1D";
 /** Matches the light-dark expand demo transition timing. */
 export const THEME_TRANSITION_MS = 500;
 
+/** Applied while a circular theme transition is in progress. */
+export const THEME_VT_ACTIVE_CLASS = "theme-vt-active";
+
 export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
 }
@@ -78,13 +81,21 @@ export function syncThemeColorMeta(theme: Theme): void {
   meta.setAttribute("content", content);
 }
 
-export function applyTheme(theme: Theme): void {
+export function applyTheme(
+  theme: Theme,
+  options?: { syncBrowserChrome?: boolean },
+): void {
   if (typeof document === "undefined") return;
 
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
-  root.style.colorScheme = theme;
-  syncThemeColorMeta(theme);
+
+  // Defer color-scheme / theme-color during View Transitions so Safari does
+  // not dim the page or flash the browser chrome mid-animation.
+  if (options?.syncBrowserChrome !== false) {
+    root.style.colorScheme = theme;
+    syncThemeColorMeta(theme);
+  }
 }
 
 export function persistTheme(theme: Theme): void {
@@ -111,42 +122,11 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/**
- * Circular root View Transitions are unreliable on mobile WebKit and Android
- * Chrome: brightness dips, browser-chrome flashes, and clip-path glitches.
- * Desktop Chromium keeps the expand animation.
- */
+/** True when the circular View Transition path can run. */
 export function supportsCircularThemeViewTransition(): boolean {
-  if (typeof window === "undefined" || typeof navigator === "undefined") {
-    return false;
-  }
-
+  if (typeof document === "undefined") return false;
   if (prefersReducedMotion()) return false;
-  if (typeof document.startViewTransition !== "function") return false;
-
-  const ua = navigator.userAgent || "";
-
-  // iPhone / iPod / classic iPad UA
-  if (/iP(hone|od|ad)/i.test(ua)) return false;
-
-  // iPadOS desktop-class Safari UA (reports as MacIntel with touch)
-  if (
-    navigator.platform === "MacIntel" &&
-    typeof navigator.maxTouchPoints === "number" &&
-    navigator.maxTouchPoints > 1
-  ) {
-    return false;
-  }
-
-  // Android Chromium — clip-path on ::view-transition-new(root) often glitches
-  if (/Android/i.test(ua)) return false;
-
-  // Desktop Safari / other WebKit without Chromium — color-scheme + VT quirks
-  const isWebKit = /\bAppleWebKit\b/i.test(ua);
-  const isChromium = /\b(Chrome|Chromium|CriOS|Edg)\b/i.test(ua);
-  if (isWebKit && !isChromium) return false;
-
-  return true;
+  return typeof document.startViewTransition === "function";
 }
 
 function resolveToggleOrigin(
@@ -163,12 +143,116 @@ function resolveToggleOrigin(
   return { x: event.clientX, y: event.clientY };
 }
 
+function setThemeVtGeometry(
+  root: HTMLElement,
+  x: number,
+  y: number,
+  endRadius: number,
+): void {
+  root.style.setProperty("--theme-vt-x", `${x}px`);
+  root.style.setProperty("--theme-vt-y", `${y}px`);
+  root.style.setProperty("--theme-vt-r", `${endRadius}px`);
+}
+
+function clearThemeVtGeometry(root: HTMLElement): void {
+  root.style.removeProperty("--theme-vt-x");
+  root.style.removeProperty("--theme-vt-y");
+  root.style.removeProperty("--theme-vt-r");
+}
+
+function syncBrowserChrome(theme: Theme): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.style.colorScheme = theme;
+  syncThemeColorMeta(theme);
+}
+
+/**
+ * Full-page circular reveal via the View Transition API.
+ * Browser chrome updates wait until the animation finishes.
+ */
+async function runCircularViewTransition(
+  theme: Theme,
+  x: number,
+  y: number,
+  endRadius: number,
+): Promise<void> {
+  const root = document.documentElement;
+  setThemeVtGeometry(root, x, y, endRadius);
+  // Solidify backdrop-filter surfaces before the old/new snapshots are taken
+  // so the header does not appear to "lose" its blur mid-transition.
+  root.classList.add(THEME_VT_ACTIVE_CLASS);
+
+  const transition = document.startViewTransition(() => {
+    applyTheme(theme, { syncBrowserChrome: false });
+    persistTheme(theme);
+  });
+
+  try {
+    await transition.ready;
+  } catch {
+    root.classList.remove(THEME_VT_ACTIVE_CLASS);
+    clearThemeVtGeometry(root);
+    syncBrowserChrome(theme);
+    return;
+  }
+
+  try {
+    await transition.finished;
+  } catch {
+    // Transition may abort; still finish chrome sync below.
+  } finally {
+    syncBrowserChrome(theme);
+    root.classList.remove(THEME_VT_ACTIVE_CLASS);
+    clearThemeVtGeometry(root);
+  }
+}
+
+/**
+ * Clip-path color wipe used when View Transitions are unavailable.
+ * Still expands from the toggle so motion is preserved.
+ */
+function runCircularOverlayFallback(
+  theme: Theme,
+  x: number,
+  y: number,
+  endRadius: number,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const layer = document.createElement("div");
+    layer.className = "theme-vt-overlay";
+    layer.setAttribute("aria-hidden", "true");
+    setThemeVtGeometry(layer, x, y, endRadius);
+    layer.style.backgroundColor =
+      theme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+    document.body.appendChild(layer);
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      setThemePreference(theme);
+      layer.remove();
+      resolve();
+    };
+
+    layer.addEventListener("transitionend", finish, { once: true });
+    window.setTimeout(finish, THEME_TRANSITION_MS + 100);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        layer.classList.add("theme-vt-overlay--expand");
+      });
+    });
+  });
+}
+
 /**
  * Apply a theme with a circular expand transition originating from the
  * toggle control (adapted from the light-dark-effect blender expand).
  *
- * Falls back to an instant switch on browsers where root View Transitions
- * produce known visual defects (iOS, iPadOS, Android, desktop Safari).
+ * Uses View Transitions when available, with Safari/Android mitigations.
+ * Falls back to a clip-path overlay wipe when VT is missing or reduced motion
+ * is not requested but VT is unsupported.
  */
 export async function setThemePreferenceWithTransition(
   theme: Theme,
@@ -181,7 +265,7 @@ export async function setThemePreferenceWithTransition(
 
   if (getDocumentTheme() === theme) return;
 
-  if (!supportsCircularThemeViewTransition()) {
+  if (prefersReducedMotion()) {
     setThemePreference(theme);
     return;
   }
@@ -192,27 +276,10 @@ export async function setThemePreferenceWithTransition(
     Math.max(y, window.innerHeight - y),
   );
 
-  const transition = document.startViewTransition(() => {
-    setThemePreference(theme);
-  });
-
-  try {
-    await transition.ready;
-  } catch {
+  if (supportsCircularThemeViewTransition()) {
+    await runCircularViewTransition(theme, x, y, endRadius);
     return;
   }
 
-  document.documentElement.animate(
-    {
-      clipPath: [
-        `circle(0px at ${x}px ${y}px)`,
-        `circle(${endRadius}px at ${x}px ${y}px)`,
-      ],
-    },
-    {
-      duration: THEME_TRANSITION_MS,
-      easing: "ease",
-      pseudoElement: "::view-transition-new(root)",
-    },
-  );
+  await runCircularOverlayFallback(theme, x, y, endRadius);
 }
