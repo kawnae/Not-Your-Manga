@@ -12,19 +12,26 @@ export const THEME_STORAGE_KEY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
+/**
+ * Tablets, phones, narrow viewports, and primary coarse-pointer devices use a
+ * DOM circular overlay instead of the View Transition API (avoids iOS dimming).
+ */
+export const THEME_OVERLAY_MEDIA =
+  "(max-width: 1023px), (hover: none) and (pointer: coarse)";
+
 /** Matches `--nym-light-background` / meta theme-color for light mode. */
 export const THEME_COLOR_LIGHT = "#FFFDFA";
 
 /** Matches `--nym-dark-background` / meta theme-color for dark mode. */
 export const THEME_COLOR_DARK = "#1D1D1D";
 
-/** Circular expand duration. */
+/** Circular expand duration (desktop VT and overlay). */
 export const THEME_TRANSITION_MS = 500;
 
-/** Shared while any theme View Transition is running. */
+/** Shared while a desktop View Transition is running. */
 export const THEME_VT_RUNNING_CLASS = "theme-vt-running";
 
-/** Circular expand from the theme toggle. */
+/** Desktop circular expand via View Transitions. */
 export const THEME_VT_CIRCULAR_CLASS = "theme-vt-circular";
 
 /** True while a theme transition (VT or overlay) is in flight. */
@@ -96,7 +103,7 @@ export function applyTheme(
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
 
-  // Defer color-scheme / theme-color during View Transitions so Safari does
+  // Defer color-scheme / theme-color during animated transitions so Safari does
   // not dim the page or flash the browser chrome mid-animation.
   if (options?.syncBrowserChrome !== false) {
     root.style.colorScheme = theme;
@@ -128,10 +135,26 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** True when a theme View Transition can run (circular expand). */
+/**
+ * True when the device should use a DOM circular overlay (never View Transitions).
+ */
+export function prefersThemeOverlayTransition(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.matchMedia(THEME_OVERLAY_MEDIA).matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the desktop circular View Transition path may run.
+ * Overlay devices always return false even if the API exists.
+ */
 export function supportsThemeViewTransition(): boolean {
   if (typeof document === "undefined") return false;
   if (prefersReducedMotion()) return false;
+  if (prefersThemeOverlayTransition()) return false;
   return typeof document.startViewTransition === "function";
 }
 
@@ -139,8 +162,16 @@ function resolveToggleOrigin(
   event: Pick<MouseEvent, "clientX" | "clientY" | "currentTarget">,
 ): { x: number; y: number } {
   const target = event.currentTarget;
-  if (target instanceof Element) {
-    const rect = target.getBoundingClientRect();
+  if (
+    target &&
+    typeof target === "object" &&
+    "getBoundingClientRect" in target &&
+    typeof (target as { getBoundingClientRect?: unknown })
+      .getBoundingClientRect === "function"
+  ) {
+    const rect = (
+      target as { getBoundingClientRect: () => DOMRect }
+    ).getBoundingClientRect();
     return {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
@@ -150,20 +181,20 @@ function resolveToggleOrigin(
 }
 
 function setThemeVtGeometry(
-  root: HTMLElement,
+  element: HTMLElement,
   x: number,
   y: number,
   endRadius: number,
 ): void {
-  root.style.setProperty("--theme-vt-x", `${x}px`);
-  root.style.setProperty("--theme-vt-y", `${y}px`);
-  root.style.setProperty("--theme-vt-r", `${endRadius}px`);
+  element.style.setProperty("--theme-vt-x", `${x}px`);
+  element.style.setProperty("--theme-vt-y", `${y}px`);
+  element.style.setProperty("--theme-vt-r", `${endRadius}px`);
 }
 
-function clearThemeVtGeometry(root: HTMLElement): void {
-  root.style.removeProperty("--theme-vt-x");
-  root.style.removeProperty("--theme-vt-y");
-  root.style.removeProperty("--theme-vt-r");
+function clearThemeVtGeometry(element: HTMLElement): void {
+  element.style.removeProperty("--theme-vt-x");
+  element.style.removeProperty("--theme-vt-y");
+  element.style.removeProperty("--theme-vt-r");
 }
 
 function syncBrowserChrome(theme: Theme): void {
@@ -177,7 +208,7 @@ function clearThemeVtClasses(root: HTMLElement): void {
 }
 
 /**
- * Full-page circular reveal via the View Transition API.
+ * Full-page circular reveal via the View Transition API (desktop / laptop).
  * Browser chrome updates wait until the animation finishes.
  */
 async function runCircularViewTransition(
@@ -218,9 +249,12 @@ async function runCircularViewTransition(
 }
 
 /**
- * Clip-path color wipe used when View Transitions are unavailable.
+ * Circular DOM overlay wipe — used on tablet/phone and as the desktop VT fallback.
+ *
+ * Sequence: expand overlay → apply/persist theme under full cover → paint →
+ * remove overlay → sync browser chrome. Never calls startViewTransition.
  */
-function runCircularOverlayFallback(
+function runCircularOverlayTransition(
   theme: Theme,
   x: number,
   y: number,
@@ -236,16 +270,39 @@ function runCircularOverlayFallback(
     document.body.appendChild(layer);
 
     let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      setThemePreference(theme);
-      layer.remove();
+    let timeoutId = 0;
+
+    const cleanupAndResolve = () => {
+      clearThemeVtGeometry(layer);
+      if (layer.isConnected) layer.remove();
       resolve();
     };
 
-    layer.addEventListener("transitionend", finish, { once: true });
-    window.setTimeout(finish, THEME_TRANSITION_MS + 100);
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+
+      // Theme change stays hidden under the fully expanded overlay.
+      applyTheme(theme, { syncBrowserChrome: false });
+      persistTheme(theme);
+
+      requestAnimationFrame(() => {
+        cleanupAndResolve();
+        // Chrome sync only after the overlay is gone.
+        syncBrowserChrome(theme);
+      });
+    };
+
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.target !== layer) return;
+      const prop = event.propertyName;
+      if (prop !== "clip-path" && prop !== "-webkit-clip-path") return;
+      finish();
+    };
+
+    layer.addEventListener("transitionend", onTransitionEnd);
+    timeoutId = window.setTimeout(finish, THEME_TRANSITION_MS + 100);
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -256,8 +313,9 @@ function runCircularOverlayFallback(
 }
 
 /**
- * Apply a theme with a circular expand from the toggle on every device that
- * supports View Transitions (or the overlay fallback when VT is unavailable).
+ * Apply a theme with motion:
+ * - Desktop / laptop: circular View Transition (overlay fallback if unsupported)
+ * - Tablet / phone: circular DOM overlay only (never startViewTransition)
  */
 export async function setThemePreferenceWithTransition(
   theme: Theme,
@@ -270,8 +328,8 @@ export async function setThemePreferenceWithTransition(
 
   if (getDocumentTheme() === theme) return;
 
-  // Ignore overlapping toggles so rapid taps cannot leave VT classes/geometry
-  // behind or desync the persisted preference from the document.
+  // Ignore overlapping toggles so rapid taps cannot stack overlays / VTs
+  // or leave geometry behind.
   if (themeTransitionInFlight) return;
 
   if (prefersReducedMotion()) {
@@ -280,20 +338,33 @@ export async function setThemePreferenceWithTransition(
   }
 
   const { x, y } = resolveToggleOrigin(event);
-  const endRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y),
-  );
+  const useOverlay = prefersThemeOverlayTransition();
+  const endRadius = useOverlay
+    ? Math.hypot(window.innerWidth, window.innerHeight) + 4
+    : Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
 
   themeTransitionInFlight = true;
   try {
+    if (useOverlay) {
+      await runCircularOverlayTransition(theme, x, y, endRadius);
+      return;
+    }
+
     if (supportsThemeViewTransition()) {
       await runCircularViewTransition(theme, x, y, endRadius);
       return;
     }
 
-    await runCircularOverlayFallback(theme, x, y, endRadius);
+    await runCircularOverlayTransition(theme, x, y, endRadius);
   } finally {
     themeTransitionInFlight = false;
   }
+}
+
+/** Test-only: release the transition lock if a prior test left it set. */
+export function __resetThemeTransitionLockForTests(): void {
+  themeTransitionInFlight = false;
 }

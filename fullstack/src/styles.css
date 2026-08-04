@@ -292,8 +292,10 @@
   }
 
   /*
-   * Theme transitions — circular expand from the toggle on every device.
-   * Explicitly kill WebKit's default root crossfade while the circular class
+   * Theme transitions.
+   * Desktop: circular View Transition (theme-vt-circular).
+   * Tablet / phone: circular DOM overlay (.theme-vt-overlay) — no VT snapshots.
+   * Explicitly kill WebKit's default root crossfade while the circular VT class
    * is active so only clip-path on ::view-transition-new(root) animates.
    */
   ::view-transition-old(root),
@@ -358,6 +360,7 @@
   /*
    * View Transition snapshots cannot keep live backdrop-filter. Solidify the
    * header glass for both old/new captures so blur does not appear to vanish.
+   * Applied only on the desktop VT path (theme-vt-running), never for overlays.
    */
   html.theme-vt-running .nym-liquid-glass__specular {
     -webkit-backdrop-filter: none !important;
@@ -370,12 +373,19 @@
     background: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
   }
 
-  /* Overlay wipe when View Transitions are unavailable */
+  /*
+   * Circular DOM overlay — tablet/phone path and desktop VT fallback.
+   * Animate clip-path only; no opacity, filters, or blend modes.
+   */
   .theme-vt-overlay {
     position: fixed;
     inset: 0;
     z-index: 2147483646;
     pointer-events: none;
+    will-change: clip-path;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translateZ(0);
     -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
     clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
     transition:
