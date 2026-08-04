@@ -19,6 +19,292 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * Register semantic colour tokens so theme toggles can interpolate them.
+ * Without @property, custom properties snap instantly and text/icons glitch
+ * while only a few surfaces appear to fade.
+ */
+@property --background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fffdfa;
+}
+@property --foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1cc;
+}
+@property --card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1cc;
+}
+@property --card-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --popover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1cc;
+}
+@property --popover-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2f9e7f;
+}
+@property --primary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4fab8e;
+}
+@property --accent-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --accent-soft {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #72b89f;
+}
+@property --secondary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --muted-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #105243;
+}
+@property --disabled {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --destructive {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #072b25;
+}
+@property --destructive-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fffdfa;
+}
+@property --border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --input {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1cc;
+}
+@property --ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1e7861;
+}
+@property --footer-background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+@property --footer-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fff;
+}
+@property --footer-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffffa6;
+}
+@property --footer-heading {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #72b89f;
+}
+@property --footer-link-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2f9e7f;
+}
+@property --footer-ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2f9e7f;
+}
+@property --sidebar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c5d1cc;
+}
+@property --sidebar-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --sidebar-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2f9e7f;
+}
+@property --sidebar-primary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --sidebar-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --sidebar-accent-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --sidebar-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #99c4b4;
+}
+@property --sidebar-ring {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1e7861;
+}
+@property --nav-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffffe0;
+}
+@property --nav-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #010504;
+}
+@property --nav-search {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0f0f0;
+}
+@property --nav-search-dropdown {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fff;
+}
+@property --nav-search-skeleton {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0f0f0;
+}
+@property --nav-search-text {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000;
+}
+@property --nav-search-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #737373;
+}
+@property --nav-search-row-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0f0f0;
+}
+@property --nav-search-row-active {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e8e8e8;
+}
+@property --nav-control-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0105040f;
+}
+@property --nav-control-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0105041f;
+}
+@property --nav-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --nav-glass-fill {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff6b;
+}
+@property --scrollbar-thumb {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c4c4c4;
+}
+@property --scrollbar-thumb-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #a3a3a3;
+}
+@property --panel {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --panel-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fafafa;
+}
+@property --panel-subtle {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f5f5f5;
+}
+@property --panel-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0000001a;
+}
+@property --panel-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f5f5f5;
+}
+
+/*
  * NotYourManga design system — canonical palette
  *
  * Brand Primary: #2F9E7F (shared)
@@ -86,6 +372,13 @@
   --shadow-soft: var(--elevation-soft);
   --shadow-nav: var(--nav-shadow);
   --color-nav: var(--nav-surface);
+
+  /* Neutral panels (library, menus, security) — not the green brand surfaces */
+  --color-panel: var(--panel);
+  --color-panel-muted: var(--panel-muted);
+  --color-panel-subtle: var(--panel-subtle);
+  --color-panel-border: var(--panel-border);
+  --color-panel-hover: var(--panel-hover);
 
   /* Shared public/admin content grid — wider than Tailwind's default 80rem */
   --container-7xl: 90rem;
@@ -181,6 +474,12 @@
   --nav-control-radius: 8px;
   --scrollbar-thumb: #c4c4c4;
   --scrollbar-thumb-hover: #a3a3a3;
+  /* Neutral panels used by library / menus / security */
+  --panel: #ffffff;
+  --panel-muted: #fafafa;
+  --panel-subtle: #f5f5f5;
+  --panel-border: rgb(0 0 0 / 0.1);
+  --panel-hover: #f5f5f5;
   /* SiteHeader inner row: py-3 + 40px logo */
   --site-header-height: 4rem;
 }
@@ -251,6 +550,11 @@
   );
   --scrollbar-thumb: #5a5a5a;
   --scrollbar-thumb-hover: #737373;
+  --panel: #262626;
+  --panel-muted: rgb(255 255 255 / 0.05);
+  --panel-subtle: rgb(255 255 255 / 0.05);
+  --panel-border: rgb(255 255 255 / 0.1);
+  --panel-hover: rgb(255 255 255 / 0.1);
 }
 
 /* Reader chrome uses deepest palette values; manga panels are unchanged */
@@ -292,208 +596,55 @@
   }
 
   /*
-   * Theme transitions.
-   * Desktop: circular View Transition (theme-vt-circular).
-   * Desktop VT fallback: foreground overlay (.theme-vt-overlay).
-   * Tablet / phone: behind-content reveal (.theme-vt-background-reveal).
-   * Explicitly kill WebKit's default root crossfade while the circular VT class
-   * is active so only clip-path on ::view-transition-new(root) animates.
+   * Theme colour fade — temporary class while toggling light/dark.
+   * Interpolate registered semantic tokens on the root only. Descendant
+   * text, surfaces, and `currentColor` icons follow `var(--*)` each frame.
+   *
+   * Tailwind `transition` / `transition-colors` on components must not run a
+   * second colour interpolation during the fade — that lags the tokens and
+   * snaps when this class is removed (e.g. landing "View details").
+   *
+   * Border tokens are intentionally omitted: interpolating them washes out
+   * against fading surfaces mid-fade. They snap with the theme class instead,
+   * so bordered chrome stays geometrically idle (no hairline/box-shadow swap).
    */
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-
-  ::view-transition-old(root) {
-    z-index: 1;
-  }
-
-  ::view-transition-new(root) {
-    z-index: 2;
-  }
-
-  html.theme-vt-running {
-    --theme-vt-duration: 500ms;
-  }
-
-  html.theme-vt-circular::view-transition-group(root),
-  html.theme-vt-circular::view-transition-image-pair(root),
-  html.theme-vt-circular::view-transition-old(root) {
-    animation: none !important;
-  }
-
-  html.theme-vt-circular::view-transition-image-pair(root) {
-    isolation: isolate;
-  }
-
-  html.theme-vt-circular::view-transition-old(root),
-  html.theme-vt-circular::view-transition-new(root) {
-    opacity: 1 !important;
-    mix-blend-mode: normal !important;
-  }
-
-  html.theme-vt-circular::view-transition-old(root) {
-    z-index: 1;
-  }
-
-  html.theme-vt-circular::view-transition-new(root) {
-    z-index: 2;
-    animation: theme-vt-circle-expand var(--theme-vt-duration) ease both !important;
-    will-change: clip-path;
-  }
-
-  @keyframes theme-vt-circle-expand {
-    from {
-      -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-      clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    }
-    to {
-      -webkit-clip-path: circle(
-        var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
-      );
-      clip-path: circle(
-        var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
-      );
-    }
-  }
-
-  /*
-   * View Transition snapshots cannot keep live backdrop-filter. Solidify the
-   * header glass for both old/new captures so blur does not appear to vanish.
-   * Applied only on the desktop VT path (theme-vt-running), never for overlays.
-   */
-  html.theme-vt-running .nym-liquid-glass__specular {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-    background: color-mix(in srgb, var(--background) 92%, transparent);
-    background-image: none;
-  }
-
-  html.theme-vt-running.dark .nym-liquid-glass__specular {
-    background: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
-  }
-
-  /*
-   * Desktop VT fallback — foreground circular overlay above all content.
-   * Animate clip-path only; no opacity, filters, or blend modes.
-   */
-  .theme-vt-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2147483646;
-    pointer-events: none;
-    will-change: clip-path;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform: translateZ(0);
-    -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    transition:
-      clip-path 500ms ease,
-      -webkit-clip-path 500ms ease;
-  }
-
-  .theme-vt-overlay--expand {
-    -webkit-clip-path: circle(
-      var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
-    );
-    clip-path: circle(var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y));
-  }
-
-  /*
-   * Tablet / phone — circular destination-theme reveal behind website content.
-   * --theme-vt-base-background freezes the original html colour so applying
-   * .dark mid-animation does not hide the expanding circle. Body stays
-   * transparent/isolated so the layer sits above html and below content.
-   */
-  html.theme-vt-background-active {
-    background-color: var(--theme-vt-base-background) !important;
-  }
-
-  html.theme-vt-background-active body {
-    isolation: isolate;
-    background-color: transparent !important;
-  }
-
-  /*
-   * Foreground colour crossfade while the circle expands. Scoped to the mobile
-   * path only; removed immediately on completion. Duration finishes with the
-   * 500ms circle (400ms + 60ms delay).
-   */
-  html.theme-vt-ui-transition body,
-  html.theme-vt-ui-transition body *,
-  html.theme-vt-ui-transition body *::before,
-  html.theme-vt-ui-transition body *::after {
+  html.theme-fade-active {
     transition-property:
-      color, background-color, border-color, outline-color,
-      text-decoration-color, box-shadow, fill, stroke !important;
-    transition-duration: 400ms !important;
-    transition-delay: 60ms !important;
-    transition-timing-function: ease !important;
+      --background, --foreground, --surface, --card, --card-foreground,
+      --popover, --popover-foreground, --primary, --primary-foreground,
+      --accent, --accent-foreground, --accent-soft, --secondary,
+      --secondary-foreground, --muted, --muted-foreground, --disabled,
+      --destructive, --destructive-foreground, --input, --ring,
+      --footer-background, --footer-foreground, --footer-muted,
+      --footer-heading, --footer-link-hover, --footer-ring, --sidebar,
+      --sidebar-foreground, --sidebar-primary, --sidebar-primary-foreground,
+      --sidebar-accent, --sidebar-accent-foreground, --sidebar-ring,
+      --nav-surface, --nav-foreground, --nav-search, --nav-search-dropdown,
+      --nav-search-skeleton, --nav-search-text, --nav-search-muted,
+      --nav-search-row-hover, --nav-search-row-active, --nav-control-hover,
+      --nav-glass-fill, --scrollbar-thumb, --scrollbar-thumb-hover, --panel,
+      --panel-muted, --panel-subtle, --panel-hover;
+    transition-duration: 200ms;
+    transition-timing-function: ease;
   }
 
-  html.theme-vt-ui-transition .theme-vt-background-reveal {
+  html.theme-fade-active body,
+  html.theme-fade-active body *,
+  html.theme-fade-active body *::before,
+  html.theme-fade-active body *::after {
     transition-property:
-      clip-path,
-      -webkit-clip-path !important;
-    transition-duration: 500ms !important;
-    transition-delay: 0ms !important;
-    transition-timing-function: ease !important;
-  }
-
-  html.theme-vt-ui-transition .theme-vt-background-reveal *,
-  html.theme-vt-ui-transition .theme-vt-overlay,
-  html.theme-vt-ui-transition .theme-vt-overlay *,
-  html.theme-vt-ui-transition .reader-scope img,
-  html.theme-vt-ui-transition video,
-  html.theme-vt-ui-transition canvas,
-  html.theme-vt-ui-transition iframe {
-    transition: none !important;
-  }
-
-  .theme-vt-background-reveal {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    will-change: clip-path;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transform: translateZ(0);
-    -webkit-clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    clip-path: circle(0px at var(--theme-vt-x) var(--theme-vt-y));
-    transition:
-      clip-path 500ms ease,
-      -webkit-clip-path 500ms ease;
-  }
-
-  .theme-vt-background-reveal--expand {
-    -webkit-clip-path: circle(
-      var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y)
-    );
-    clip-path: circle(var(--theme-vt-r) at var(--theme-vt-x) var(--theme-vt-y));
+      transform, translate, scale, rotate, opacity, filter !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    ::view-transition-old(root),
-    ::view-transition-new(root) {
-      animation: none !important;
+    html.theme-fade-active {
+      transition: none !important;
     }
 
-    html.theme-vt-circular::view-transition-new(root) {
-      animation: none !important;
-    }
-
-    .theme-vt-overlay,
-    .theme-vt-background-reveal {
-      transition: none;
-    }
-
-    html.theme-vt-ui-transition body,
-    html.theme-vt-ui-transition body *,
-    html.theme-vt-ui-transition body *::before,
-    html.theme-vt-ui-transition body *::after {
+    html.theme-fade-active body,
+    html.theme-fade-active body *,
+    html.theme-fade-active body *::before,
+    html.theme-fade-active body *::after {
       transition: none !important;
     }
   }

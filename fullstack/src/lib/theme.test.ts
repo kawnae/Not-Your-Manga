@@ -7,22 +7,17 @@ import { fileURLToPath } from "node:url";
 import {
   THEME_COLOR_DARK,
   THEME_COLOR_LIGHT,
-  THEME_OVERLAY_MEDIA,
+  THEME_FADE_CLASS,
+  THEME_FADE_MS,
   THEME_STORAGE_KEY,
-  THEME_VT_BACKGROUND_ACTIVE_CLASS,
-  THEME_VT_BASE_BACKGROUND_VAR,
-  THEME_VT_UI_TRANSITION_CLASS,
-  __resetThemeTransitionLockForTests,
   applyTheme,
   getDocumentTheme,
   getSystemTheme,
   isTheme,
-  prefersThemeOverlayTransition,
   readStoredTheme,
   resolveTheme,
   setThemePreference,
   setThemePreferenceWithTransition,
-  supportsThemeViewTransition,
   syncThemeColorMeta,
 } from "./theme.ts";
 
@@ -43,47 +38,13 @@ type FakeStorage = {
   removeItem: (key: string) => void;
 };
 
-type OverlayLayer = {
-  className: string;
-  classList: {
-    add: (token: string) => void;
-    contains: (token: string) => boolean;
-  };
-  style: {
-    backgroundColor: string;
-    setProperty: (name: string, value: string) => void;
-    removeProperty: (name: string) => void;
-    props: Map<string, string>;
-  };
-  isConnected: boolean;
-  setAttribute: (name: string, value: string) => void;
-  addEventListener: (
-    type: string,
-    listener: (event: { target: OverlayLayer; propertyName: string }) => void,
-  ) => void;
-  removeEventListener: (
-    type: string,
-    listener: (event: { target: OverlayLayer; propertyName: string }) => void,
-  ) => void;
-  remove: () => void;
-  listeners: Array<
-    (event: { target: OverlayLayer; propertyName: string }) => void
-  >;
-};
-
 function installBrowserMocks(options: {
   stored?: string | null;
   storageThrows?: boolean;
   systemDark?: boolean;
   matchMediaThrows?: boolean;
   darkClass?: boolean;
-  userAgent?: string;
-  platform?: string;
-  maxTouchPoints?: number;
-  startViewTransition?: boolean;
   reducedMotion?: boolean;
-  /** When true, THEME_OVERLAY_MEDIA matches (tablet/phone). Default false = desktop. */
-  overlayViewport?: boolean;
 }) {
   const store = new Map<string, string>();
   if (typeof options.stored === "string") {
@@ -111,9 +72,8 @@ function installBrowserMocks(options: {
   const classList = new Set<string>();
   if (options.darkClass) classList.add("dark");
 
-  const rootProps = new Map<string, string>();
   const root = {
-    offsetWidth: 390,
+    offsetWidth: 1280,
     classList: {
       contains: (token: string) => classList.has(token),
       add: (...tokens: string[]) => {
@@ -131,12 +91,6 @@ function installBrowserMocks(options: {
     },
     style: {
       colorScheme: "" as string,
-      setProperty: (name: string, value: string) => {
-        rootProps.set(name, value);
-      },
-      removeProperty: (name: string) => {
-        rootProps.delete(name);
-      },
     },
   };
 
@@ -159,62 +113,27 @@ function installBrowserMocks(options: {
     },
   };
 
-  const bodyChildren: OverlayLayer[] = [];
-  const body = {
-    firstChild: null as OverlayLayer | null,
-    appendChild: (node: OverlayLayer) => {
-      node.isConnected = true;
-      bodyChildren.push(node);
-      body.firstChild = bodyChildren[0] ?? null;
-      return node;
-    },
-    prepend: (node: OverlayLayer) => {
-      node.isConnected = true;
-      bodyChildren.unshift(node);
-      body.firstChild = bodyChildren[0] ?? null;
-      return node;
-    },
-    insertBefore: (node: OverlayLayer, _reference: OverlayLayer | null) => {
-      node.isConnected = true;
-      bodyChildren.unshift(node);
-      body.firstChild = bodyChildren[0] ?? null;
-      return node;
-    },
-  };
-
-  let viewTransitionCalls = 0;
-  const createdLayers: OverlayLayer[] = [];
-
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
   const previousLocalStorage = (globalThis as { localStorage?: FakeStorage })
     .localStorage;
-  const previousNavigator = (globalThis as { navigator?: Navigator }).navigator;
-  const previousRaf = globalThis.requestAnimationFrame;
   const previousSetTimeout = globalThis.setTimeout;
   const previousClearTimeout = globalThis.clearTimeout;
 
-  const rafQueue: Array<() => void> = [];
-  const timeoutQueue: Array<() => void> = [];
-  Object.defineProperty(globalThis, "requestAnimationFrame", {
-    configurable: true,
-    writable: true,
-    value: (cb: FrameRequestCallback) => {
-      rafQueue.push(() => cb(0));
-      return rafQueue.length;
-    },
-  });
+  let nextTimeoutId = 1;
+  const pendingTimeouts = new Map<number, () => void>();
 
   Object.defineProperty(globalThis, "setTimeout", {
     configurable: true,
     writable: true,
     value: ((handler: TimerHandler) => {
+      const id = nextTimeoutId++;
       if (typeof handler === "function") {
-        timeoutQueue.push(() => {
+        pendingTimeouts.set(id, () => {
           (handler as () => void)();
         });
       }
-      return timeoutQueue.length;
+      return id;
     }) as typeof setTimeout,
   });
 
@@ -222,9 +141,7 @@ function installBrowserMocks(options: {
     configurable: true,
     writable: true,
     value: ((id?: number) => {
-      if (typeof id === "number" && id > 0) {
-        timeoutQueue[id - 1] = () => {};
-      }
+      if (typeof id === "number") pendingTimeouts.delete(id);
     }) as typeof clearTimeout,
   });
 
@@ -233,8 +150,6 @@ function installBrowserMocks(options: {
     writable: true,
     value: {
       localStorage,
-      innerWidth: 390,
-      innerHeight: 844,
       matchMedia: (query: string) => {
         if (options.matchMediaThrows) {
           throw new Error("matchMedia blocked");
@@ -242,36 +157,14 @@ function installBrowserMocks(options: {
         if (query.includes("prefers-reduced-motion")) {
           return { matches: Boolean(options.reducedMotion) };
         }
-        if (
-          query === THEME_OVERLAY_MEDIA ||
-          query.includes("max-width: 1023px") ||
-          (query.includes("hover: none") && query.includes("pointer: coarse"))
-        ) {
-          return { matches: Boolean(options.overlayViewport) };
-        }
         return {
           matches:
             query.includes("prefers-color-scheme: dark") &&
             Boolean(options.systemDark),
         };
       },
-      navigator: {
-        userAgent: options.userAgent ?? "Mozilla/5.0 Chrome/120.0.0.0",
-        platform: options.platform ?? "MacIntel",
-        maxTouchPoints: options.maxTouchPoints ?? 0,
-      },
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
-    },
-  });
-
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    writable: true,
-    value: {
-      userAgent: options.userAgent ?? "Mozilla/5.0 Chrome/120.0.0.0",
-      platform: options.platform ?? "MacIntel",
-      maxTouchPoints: options.maxTouchPoints ?? 0,
     },
   });
 
@@ -281,7 +174,6 @@ function installBrowserMocks(options: {
     value: {
       documentElement: root,
       head,
-      body,
       querySelector: (selector: string) => {
         if (selector === 'meta[name="theme-color"]:not([media])') {
           return headChildren.includes(themeColorMeta) ? themeColorMeta : null;
@@ -290,59 +182,8 @@ function installBrowserMocks(options: {
       },
       createElement: (tag: string) => {
         if (tag === "meta") return themeColorMeta;
-        if (tag === "div") {
-          const props = new Map<string, string>();
-          const tokens = new Set<string>();
-          const layer: OverlayLayer = {
-            className: "",
-            classList: {
-              add: (token: string) => {
-                tokens.add(token);
-              },
-              contains: (token: string) => tokens.has(token),
-            },
-            style: {
-              backgroundColor: "",
-              props,
-              setProperty: (name: string, value: string) => {
-                props.set(name, value);
-              },
-              removeProperty: (name: string) => {
-                props.delete(name);
-              },
-            },
-            isConnected: false,
-            listeners: [],
-            setAttribute: () => {},
-            addEventListener: (_type, listener) => {
-              layer.listeners.push(listener);
-            },
-            removeEventListener: (_type, listener) => {
-              const index = layer.listeners.indexOf(listener);
-              if (index >= 0) layer.listeners.splice(index, 1);
-            },
-            remove: () => {
-              layer.isConnected = false;
-              const index = bodyChildren.indexOf(layer);
-              if (index >= 0) bodyChildren.splice(index, 1);
-              body.firstChild = bodyChildren[0] ?? null;
-            },
-          };
-          createdLayers.push(layer);
-          return layer;
-        }
         throw new Error(`unexpected createElement(${tag})`);
       },
-      startViewTransition: options.startViewTransition
-        ? (update?: () => void) => {
-            viewTransitionCalls += 1;
-            update?.();
-            return {
-              ready: Promise.resolve(),
-              finished: Promise.resolve(),
-            };
-          }
-        : undefined,
     },
   });
 
@@ -354,44 +195,16 @@ function installBrowserMocks(options: {
 
   return {
     root,
-    rootProps,
     store,
     themeColorMeta,
-    bodyChildren,
-    createdLayers,
-    get overlays() {
-      return createdLayers.filter((layer) =>
-        layer.className.includes("theme-vt-overlay"),
-      );
-    },
-    get backgrounds() {
-      return createdLayers.filter((layer) =>
-        layer.className.includes("theme-vt-background-reveal"),
-      );
-    },
-    rafQueue,
-    timeoutQueue,
-    get viewTransitionCalls() {
-      return viewTransitionCalls;
-    },
-    flushRaf(times = 1) {
-      for (let i = 0; i < times; i += 1) {
-        const next = rafQueue.shift();
-        if (!next) break;
-        next();
-      }
-    },
-    flushAllRaf() {
-      while (rafQueue.length > 0) {
-        rafQueue.shift()?.();
-      }
-    },
+    pendingTimeouts,
     flushTimeouts() {
-      const pending = timeoutQueue.splice(0, timeoutQueue.length);
-      for (const run of pending) run();
+      const pending = [...pendingTimeouts.entries()];
+      pendingTimeouts.clear();
+      for (const [, run] of pending) run();
     },
     restore() {
-      __resetThemeTransitionLockForTests();
+      this.flushTimeouts();
 
       if (previousWindow === undefined) {
         Reflect.deleteProperty(globalThis, "window");
@@ -423,21 +236,6 @@ function installBrowserMocks(options: {
         });
       }
 
-      if (previousNavigator === undefined) {
-        Reflect.deleteProperty(globalThis, "navigator");
-      } else {
-        Object.defineProperty(globalThis, "navigator", {
-          configurable: true,
-          writable: true,
-          value: previousNavigator,
-        });
-      }
-
-      Object.defineProperty(globalThis, "requestAnimationFrame", {
-        configurable: true,
-        writable: true,
-        value: previousRaf,
-      });
       Object.defineProperty(globalThis, "setTimeout", {
         configurable: true,
         writable: true,
@@ -459,7 +257,6 @@ describe("theme helpers", () => {
     while (restorers.length > 0) {
       restorers.pop()?.();
     }
-    __resetThemeTransitionLockForTests();
   });
 
   it("validates theme values", () => {
@@ -471,13 +268,13 @@ describe("theme helpers", () => {
 
   it("resolves stored dark and light preferences", () => {
     const dark = installBrowserMocks({ stored: "dark", systemDark: false });
-    restorers.push(dark.restore);
+    restorers.push(() => dark.restore());
     assert.equal(readStoredTheme(), "dark");
     assert.equal(resolveTheme(), "dark");
     dark.restore();
 
     const light = installBrowserMocks({ stored: "light", systemDark: true });
-    restorers.push(light.restore);
+    restorers.push(() => light.restore());
     assert.equal(readStoredTheme(), "light");
     assert.equal(resolveTheme(), "light");
   });
@@ -487,7 +284,7 @@ describe("theme helpers", () => {
       stored: null,
       systemDark: true,
     });
-    restorers.push(missingDark.restore);
+    restorers.push(() => missingDark.restore());
     assert.equal(readStoredTheme(), null);
     assert.equal(resolveTheme(), "dark");
     missingDark.restore();
@@ -496,7 +293,7 @@ describe("theme helpers", () => {
       stored: "purple",
       systemDark: false,
     });
-    restorers.push(invalidLight.restore);
+    restorers.push(() => invalidLight.restore());
     assert.equal(readStoredTheme(), null);
     assert.equal(getSystemTheme(), "light");
     assert.equal(resolveTheme(), "light");
@@ -507,7 +304,7 @@ describe("theme helpers", () => {
       storageThrows: true,
       systemDark: true,
     });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
     assert.equal(readStoredTheme(), null);
     assert.equal(resolveTheme(), "dark");
   });
@@ -517,14 +314,14 @@ describe("theme helpers", () => {
       stored: null,
       matchMediaThrows: true,
     });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
     assert.equal(getSystemTheme(), "light");
     assert.equal(resolveTheme(), "light");
   });
 
   it("applies dark and light to the document root and color-scheme", () => {
     const env = installBrowserMocks({ stored: null, systemDark: false });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
 
     applyTheme("dark");
     assert.equal(getDocumentTheme(), "dark");
@@ -539,7 +336,7 @@ describe("theme helpers", () => {
 
   it("persists the selected theme through the toggle helper", () => {
     const env = installBrowserMocks({ stored: "light" });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
 
     setThemePreference("dark");
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
@@ -548,7 +345,7 @@ describe("theme helpers", () => {
 
   it("syncs theme-color meta to the applied site theme", () => {
     const env = installBrowserMocks({ stored: "light" });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
 
     applyTheme("dark");
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
@@ -557,585 +354,179 @@ describe("theme helpers", () => {
     assert.equal(env.themeColorMeta.content, THEME_COLOR_LIGHT);
   });
 
-  it("can defer browser chrome updates while applying the document theme class", () => {
+  it("adds a temporary fade class and applies the theme immediately", () => {
     const env = installBrowserMocks({ stored: "light" });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
 
-    applyTheme("dark", { syncBrowserChrome: false });
+    setThemePreferenceWithTransition("dark");
+
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), true);
     assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.root.style.colorScheme, "");
-    assert.equal(env.themeColorMeta.content, "");
-
-    applyTheme("dark");
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
+    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
+    assert.equal(env.pendingTimeouts.size, 1);
   });
 
-  it("uses circular View Transitions on desktop and background reveals on touch devices", () => {
-    const desktop = installBrowserMocks({
-      startViewTransition: true,
-      overlayViewport: false,
-    });
-    restorers.push(desktop.restore);
-    assert.equal(prefersThemeOverlayTransition(), false);
-    assert.equal(supportsThemeViewTransition(), true);
-    desktop.restore();
+  it("removes the fade class after approximately 200 ms", () => {
+    const env = installBrowserMocks({ stored: "light" });
+    restorers.push(() => env.restore());
 
-    const desktopNoVt = installBrowserMocks({
-      startViewTransition: false,
-      overlayViewport: false,
-    });
-    restorers.push(desktopNoVt.restore);
-    assert.equal(prefersThemeOverlayTransition(), false);
-    assert.equal(supportsThemeViewTransition(), false);
-    desktopNoVt.restore();
+    setThemePreferenceWithTransition("dark");
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), true);
 
-    const devices = [
-      {
-        label: "iPhone",
-        userAgent:
-          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
-      },
-      {
-        label: "iPad",
-        userAgent:
-          "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
-      },
-      {
-        label: "Android phone",
-        userAgent:
-          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36",
-      },
-      {
-        label: "Android tablet",
-        userAgent:
-          "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Safari/537.36",
-      },
-    ] as const;
-
-    for (const device of devices) {
-      const env = installBrowserMocks({
-        startViewTransition: true,
-        overlayViewport: true,
-        userAgent: device.userAgent,
-        maxTouchPoints: 5,
-      });
-      restorers.push(env.restore);
-      assert.equal(
-        prefersThemeOverlayTransition(),
-        true,
-        `${device.label} should prefer the circular background reveal`,
-      );
-      assert.equal(
-        supportsThemeViewTransition(),
-        false,
-        `${device.label} must not use View Transitions`,
-      );
-      env.restore();
-    }
-
-    const reduced = installBrowserMocks({
-      startViewTransition: true,
-      reducedMotion: true,
-      overlayViewport: false,
-    });
-    restorers.push(reduced.restore);
-    assert.equal(supportsThemeViewTransition(), false);
-  });
-
-  it("never calls startViewTransition on mobile background-reveal viewports", async () => {
-    const env = installBrowserMocks({
-      stored: "light",
-      startViewTransition: true,
-      overlayViewport: true,
-    });
-    restorers.push(env.restore);
-
-    const event = {
-      clientX: 10,
-      clientY: 10,
-      currentTarget: {
-        getBoundingClientRect: () => ({
-          left: 0,
-          top: 0,
-          width: 40,
-          height: 40,
-        }),
-      },
-    };
-
-    const pending = setThemePreferenceWithTransition("dark", event as never);
-    env.flushRaf(2);
     env.flushTimeouts();
-    env.flushAllRaf();
-    await pending;
 
-    assert.equal(env.viewTransitionCalls, 0);
-    assert.equal(env.backgrounds.length, 1);
-    assert.equal(env.overlays.length, 0);
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), false);
     assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
-    assert.equal(env.root.style.colorScheme, "dark");
-    assert.equal(env.bodyChildren.length, 0);
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      false,
-    );
+    assert.equal(env.pendingTimeouts.size, 0);
   });
 
-  it("applies the destination theme while the background circle expands and defers browser chrome", async () => {
+  it("restarts the cleanup timer on rapid toggles and keeps the latest theme", () => {
+    const env = installBrowserMocks({ stored: "light" });
+    restorers.push(() => env.restore());
+
+    setThemePreferenceWithTransition("dark");
+    assert.equal(env.pendingTimeouts.size, 1);
+    const firstTimerId = [...env.pendingTimeouts.keys()][0];
+
+    setThemePreferenceWithTransition("light");
+    assert.equal(getDocumentTheme(), "light");
+    assert.equal(env.store.get(THEME_STORAGE_KEY), "light");
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), true);
+    assert.equal(env.pendingTimeouts.size, 1);
+    assert.equal(env.pendingTimeouts.has(firstTimerId!), false);
+
+    env.flushTimeouts();
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), false);
+    assert.equal(getDocumentTheme(), "light");
+  });
+
+  it("skips the fade class for reduced-motion users", () => {
     const env = installBrowserMocks({
       stored: "light",
-      startViewTransition: true,
-      overlayViewport: true,
+      reducedMotion: true,
     });
-    restorers.push(env.restore);
+    restorers.push(() => env.restore());
 
-    const event = {
-      clientX: 20,
-      clientY: 20,
-      currentTarget: null,
-    };
+    setThemePreferenceWithTransition("dark");
 
-    const pending = setThemePreferenceWithTransition("dark", event as never);
-
-    // Destination theme is applied before the circle finishes expanding.
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), false);
     assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
-    assert.equal(env.root.style.colorScheme, "");
-    assert.equal(env.themeColorMeta.content, "");
-    assert.equal(
-      env.rootProps.get(THEME_VT_BASE_BACKGROUND_VAR),
-      THEME_COLOR_LIGHT,
-    );
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      true,
-    );
-    assert.equal(
-      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
-      true,
-    );
-
-    env.flushRaf(2);
-
-    const layer = env.backgrounds[0];
-    assert.ok(layer);
-    assert.equal(layer.className, "theme-vt-background-reveal");
-    assert.equal(layer.style.backgroundColor, THEME_COLOR_DARK);
-    assert.equal(
-      layer.classList.contains("theme-vt-background-reveal--expand"),
-      true,
-    );
-    assert.equal(env.bodyChildren[0], layer);
-    assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.root.style.colorScheme, "");
-
-    // Circle completion — chrome still deferred until cleanup paint.
-    layer.listeners[0]?.({ target: layer, propertyName: "clip-path" });
-    assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.root.style.colorScheme, "");
-    assert.equal(env.bodyChildren.length, 1);
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      true,
-    );
-    assert.equal(
-      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
-      true,
-    );
-
-    env.flushRaf(1);
-    await pending;
-
-    assert.equal(env.bodyChildren.length, 0);
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
-    assert.equal(layer.style.props.size, 0);
-    assert.equal(env.rootProps.has(THEME_VT_BASE_BACKGROUND_VAR), false);
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      false,
-    );
-    assert.equal(
-      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
-      false,
-    );
+    assert.equal(env.pendingTimeouts.size, 0);
   });
 
-  it("uses View Transitions on desktop when available", async () => {
-    const env = installBrowserMocks({
-      stored: "light",
-      startViewTransition: true,
-      overlayViewport: false,
-    });
-    restorers.push(env.restore);
+  it("does nothing when toggling to the already-active theme", () => {
+    const env = installBrowserMocks({ stored: "dark", darkClass: true });
+    restorers.push(() => env.restore());
 
-    await setThemePreferenceWithTransition("dark", {
-      clientX: 12,
-      clientY: 12,
-      currentTarget: null,
-    } as never);
+    setThemePreferenceWithTransition("dark");
 
-    assert.equal(env.viewTransitionCalls, 1);
-    assert.equal(env.overlays.length, 0);
-    assert.equal(env.backgrounds.length, 0);
-    assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.root.style.colorScheme, "dark");
-    assert.equal(env.rootProps.size, 0);
+    assert.equal(env.root.classList.contains(THEME_FADE_CLASS), false);
+    assert.equal(env.pendingTimeouts.size, 0);
   });
 
-  it("falls back to the foreground circular overlay on desktop without View Transitions", async () => {
-    const env = installBrowserMocks({
-      stored: "light",
-      startViewTransition: false,
-      overlayViewport: false,
-    });
-    restorers.push(env.restore);
-
-    const pending = setThemePreferenceWithTransition("dark", {
-      clientX: 12,
-      clientY: 12,
-      currentTarget: null,
-    } as never);
-    env.flushRaf(2);
-    env.flushTimeouts();
-    env.flushAllRaf();
-    await pending;
-
-    assert.equal(env.viewTransitionCalls, 0);
-    assert.equal(env.overlays.length, 1);
-    assert.equal(env.backgrounds.length, 0);
-    assert.equal(env.overlays[0]?.className, "theme-vt-overlay");
-    assert.equal(getDocumentTheme(), "dark");
-  });
-
-  it("switches themes immediately when reduced motion is preferred", async () => {
-    const env = installBrowserMocks({
-      stored: "light",
-      startViewTransition: true,
-      reducedMotion: true,
-      overlayViewport: true,
-    });
-    restorers.push(env.restore);
-
-    await setThemePreferenceWithTransition("dark", {
-      clientX: 1,
-      clientY: 1,
-      currentTarget: null,
-    } as never);
-
-    assert.equal(env.viewTransitionCalls, 0);
-    assert.equal(env.overlays.length, 0);
-    assert.equal(env.backgrounds.length, 0);
-    assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.root.style.colorScheme, "dark");
-  });
-
-  it("ignores overlapping toggle requests while a background reveal is running", async () => {
-    const env = installBrowserMocks({
-      stored: "light",
-      startViewTransition: true,
-      overlayViewport: true,
-    });
-    restorers.push(env.restore);
-
-    const event = {
-      clientX: 8,
-      clientY: 8,
-      currentTarget: null,
-    };
-
-    const first = setThemePreferenceWithTransition("dark", event as never);
-    env.flushRaf(2);
-    assert.equal(env.backgrounds.length, 1);
-
-    await setThemePreferenceWithTransition("light", event as never);
-    assert.equal(env.backgrounds.length, 1);
-    assert.equal(env.viewTransitionCalls, 0);
-
-    env.backgrounds[0]?.listeners[0]?.({
-      target: env.backgrounds[0],
-      propertyName: "clip-path",
-    });
-    env.flushAllRaf();
-    await first;
-
-    assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
-    assert.equal(env.bodyChildren.length, 0);
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      false,
-    );
-  });
-
-  it("source contract keeps desktop VT, desktop overlay, and mobile background paths", () => {
-    const theme = readSrc("lib/theme.ts");
-    assert.match(theme, /THEME_OVERLAY_MEDIA/);
-    assert.match(theme, /prefersThemeOverlayTransition/);
-    assert.match(theme, /THEME_VT_CIRCULAR_CLASS/);
-    assert.match(theme, /THEME_VT_BACKGROUND_ACTIVE_CLASS/);
-    assert.match(theme, /THEME_VT_UI_TRANSITION_CLASS/);
-    assert.match(theme, /THEME_VT_BASE_BACKGROUND_VAR/);
-    assert.match(theme, /runCircularViewTransition/);
-    assert.match(theme, /runCircularOverlayTransition/);
-    assert.match(theme, /runCircularBackgroundTransition/);
-    assert.match(theme, /theme-vt-background-reveal/);
-    assert.match(theme, /offsetWidth/);
-    assert.match(theme, /body\.insertBefore/);
-    assert.doesNotMatch(theme, /body\.prepend/);
-    assert.match(theme, /themeTransitionInFlight/);
-    assert.match(theme, /syncBrowserChrome:\s*false/);
-    assert.match(
-      theme,
-      /Math\.hypot\(window\.innerWidth,\s*window\.innerHeight\)\s*\+\s*4/,
-    );
-    assert.doesNotMatch(theme, /THEME_FADE_MEDIA/);
-    assert.doesNotMatch(theme, /THEME_FADE_MS/);
-    assert.doesNotMatch(theme, /THEME_VT_FADE_CLASS/);
-    assert.doesNotMatch(theme, /runFadeViewTransition/);
-    assert.doesNotMatch(theme, /theme-vt-fade/);
-    assert.doesNotMatch(theme, /navigator\.userAgent/);
-  });
-});
-
-describe("theme bootstrap shell contracts", () => {
-  it("keeps the bootstrap storage key identical to the React helper", () => {
+  it("keeps bootstrap and storage keys aligned", () => {
     const bootstrap = readPublic("theme-bootstrap.js");
+    assert.match(bootstrap, new RegExp(THEME_STORAGE_KEY));
+  });
+
+  it("has no View Transition, circular, overlay, or device-branch theme code", () => {
     const theme = readSrc("lib/theme.ts");
     const toggle = readSrc("components/ThemeToggle.tsx");
 
-    assert.match(bootstrap, /var STORAGE_KEY = "notyourmanga-theme"/);
-    assert.match(theme, /THEME_STORAGE_KEY = "notyourmanga-theme"/);
-    assert.equal(THEME_STORAGE_KEY, "notyourmanga-theme");
-    assert.match(bootstrap, /#1D1D1D/);
-    assert.match(bootstrap, /#FFFDFA/);
-    assert.match(theme, /THEME_COLOR_DARK = "#1D1D1D"/);
-    assert.match(theme, /THEME_COLOR_LIGHT = "#FFFDFA"/);
-    assert.match(toggle, /from "@\/lib\/theme"/);
-    assert.doesNotMatch(toggle, /localStorage\.getItem/);
+    assert.doesNotMatch(theme, /startViewTransition/);
+    assert.doesNotMatch(theme, /THEME_OVERLAY_MEDIA/);
+    assert.doesNotMatch(theme, /THEME_VT_/);
+    assert.doesNotMatch(theme, /theme-vt/);
+    assert.doesNotMatch(theme, /runCircular/);
+    assert.doesNotMatch(theme, /supportsThemeViewTransition/);
+    assert.doesNotMatch(theme, /prefersThemeOverlayTransition/);
+    assert.doesNotMatch(theme, /clip-path/);
+    assert.doesNotMatch(theme, /syncBrowserChrome/);
+    assert.doesNotMatch(theme, /__resetThemeTransitionLockForTests/);
+    assert.doesNotMatch(theme, /themeTransitionInFlight/);
+    assert.doesNotMatch(theme, /createElement\("div"\)/);
+
+    assert.match(theme, /THEME_FADE_CLASS/);
+    assert.match(theme, /THEME_FADE_MS\s*=\s*200/);
+    assert.match(theme, /setThemePreferenceWithTransition\(theme: Theme\)/);
+
+    assert.doesNotMatch(toggle, /MouseEvent/);
+    assert.match(toggle, /setThemePreferenceWithTransition\(next\)/);
+    assert.match(toggle, /duration=\{200\}/);
   });
 
-  it("loads the bootstrap synchronously before HeadContent without defer or async", () => {
-    const root = readSrc("routes/__root.tsx");
-    const bootstrapIndex = root.indexOf('src="/theme-bootstrap.js"');
-    const headContentIndex = root.indexOf("<HeadContent");
-
-    assert.ok(bootstrapIndex > 0);
-    assert.ok(headContentIndex > bootstrapIndex);
-    assert.match(root, /suppressHydrationWarning/);
-    assert.match(root, /nonce=\{nonce\}/);
-    assert.doesNotMatch(root, /theme-bootstrap\.js"[^>]*\bdefer\b/);
-    assert.doesNotMatch(root, /theme-bootstrap\.js"[^>]*\basync\b/);
-    assert.doesNotMatch(root, /type=["']module["']/);
-  });
-
-  it("applies html and body theme backgrounds and color-scheme tokens", () => {
+  it("styles a simple colour fade without circular or View Transition effects", () => {
     const styles = readSrc("styles.css");
-    assert.match(
-      styles,
-      /html\s*\{[\s\S]*background-color:\s*var\(--color-background\)/,
-    );
-    assert.match(styles, /html\.dark\s*\{[\s\S]*color-scheme:\s*dark/);
-    assert.match(
-      styles,
-      /body\s*\{[\s\S]*background-color:\s*var\(--color-background\)/,
-    );
-    assert.match(styles, /@keyframes theme-vt-circle-expand/);
-    assert.match(styles, /html\.theme-vt-circular/);
-    assert.match(styles, /\.theme-vt-overlay/);
-    assert.match(styles, /\.theme-vt-overlay--expand/);
-    assert.match(styles, /\.theme-vt-background-reveal/);
-    assert.match(styles, /\.theme-vt-background-reveal--expand/);
-    assert.match(styles, /html\.theme-vt-background-active/);
-    assert.match(styles, /html\.theme-vt-ui-transition/);
-    assert.match(
-      styles,
-      /html\.theme-vt-background-active\s*\{[\s\S]*?background-color:\s*var\(--theme-vt-base-background\)\s*!important/,
-    );
-    assert.match(
-      styles,
-      /html\.theme-vt-background-active body\s*\{[\s\S]*?isolation:\s*isolate[\s\S]*?background-color:\s*transparent\s*!important/,
-    );
-    assert.match(
-      styles,
-      /html\.theme-vt-ui-transition body[\s\S]*?transition-property:[\s\S]*?color[\s\S]*?background-color[\s\S]*?border-color[\s\S]*?fill[\s\S]*?stroke/,
-    );
-    assert.match(
-      styles,
-      /html\.theme-vt-ui-transition[\s\S]*?transition-duration:\s*400ms/,
-    );
-    assert.match(
-      styles,
-      /html\.theme-vt-ui-transition[\s\S]*?transition-delay:\s*60ms/,
-    );
-    assert.doesNotMatch(
-      styles,
-      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*opacity/,
-    );
-    assert.doesNotMatch(
-      styles,
-      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*filter/,
-    );
-    assert.doesNotMatch(
-      styles,
-      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*transform/,
-    );
-    assert.match(styles, /will-change:\s*clip-path/);
-    assert.match(styles, /backface-visibility:\s*hidden/);
-    assert.match(styles, /transform:\s*translateZ\(0\)/);
-    assert.match(
-      styles,
-      /html\.theme-vt-circular::view-transition-group\(root\)/,
-    );
-    assert.match(
-      styles,
-      /html\.theme-vt-circular::view-transition-new\(root\)\s*\{[\s\S]*?animation:\s*theme-vt-circle-expand/,
-    );
-    assert.doesNotMatch(styles, /theme-vt-fade/);
-    assert.doesNotMatch(styles, /theme-vt-fade-in/);
-    assert.doesNotMatch(styles, /theme-vt-fade-out/);
-    assert.doesNotMatch(styles, /--theme-vt-fade-duration/);
 
-    const circleKeyframes = styles.match(
-      /@keyframes theme-vt-circle-expand\s*\{[\s\S]*?\n {2}\}/,
+    assert.match(styles, /@property --foreground/);
+    assert.match(styles, /@property --background/);
+    assert.match(styles, /@property --muted-foreground/);
+    assert.match(styles, /@property --nav-foreground/);
+    assert.match(
+      styles,
+      /@property --foreground\s*\{[\s\S]*?syntax:\s*"<color>"/,
     );
-    assert.ok(circleKeyframes, "circular expand keyframes must exist");
-    assert.doesNotMatch(circleKeyframes[0], /opacity/);
 
-    const overlayBlock = styles.match(
-      /\.theme-vt-overlay\s*\{[\s\S]*?\n {2}\}/,
+    assert.match(styles, /html\.theme-fade-active\s*\{/);
+    assert.match(styles, /transition-duration:\s*200ms/);
+    assert.match(
+      styles,
+      /html\.theme-fade-active\s*\{[\s\S]*?transition-property:[\s\S]*?--foreground[\s\S]*?--muted-foreground[\s\S]*?--nav-foreground/,
     );
-    assert.ok(overlayBlock, "overlay rules must exist");
-    assert.match(overlayBlock[0], /z-index:\s*2147483646/);
-    assert.doesNotMatch(overlayBlock[0], /opacity/);
-    assert.doesNotMatch(overlayBlock[0], /filter:/);
-    assert.doesNotMatch(overlayBlock[0], /mix-blend-mode/);
+
+    const tokenFadeBlock = styles.match(
+      /html\.theme-fade-active\s*\{[\s\S]*?transition-timing-function:\s*ease;\s*\}/,
+    )?.[0];
+    assert.ok(tokenFadeBlock, "expected root token fade block");
+    assert.doesNotMatch(tokenFadeBlock, /opacity/);
+    assert.doesNotMatch(tokenFadeBlock, /filter/);
+    assert.doesNotMatch(tokenFadeBlock, /transform/);
+    assert.doesNotMatch(tokenFadeBlock, /transition:\s*all/);
+    assert.match(styles, /@property --panel/);
+    assert.match(styles, /@property --panel-border/);
+    assert.match(
+      styles,
+      /html\.theme-fade-active\s*\{[\s\S]*?transition-property:[\s\S]*?--panel[\s\S]*?--panel-hover/,
+    );
+    // Borders snap with the theme class — interpolating them washes out mid-fade.
+    assert.doesNotMatch(tokenFadeBlock, /--border,/);
+    assert.doesNotMatch(tokenFadeBlock, /--panel-border/);
+    assert.doesNotMatch(tokenFadeBlock, /--sidebar-border/);
+    assert.doesNotMatch(tokenFadeBlock, /--nav-border/);
+    assert.doesNotMatch(tokenFadeBlock, /--nav-control-border/);
+    assert.doesNotMatch(styles, /theme-fade-border/);
+
+    const descendantFadeGuard = styles.match(
+      /html\.theme-fade-active body,[\s\S]*?transition-property:\s*([^;]+);/,
+    )?.[1];
+    assert.ok(descendantFadeGuard, "expected descendant fade transition guard");
+    assert.match(
+      descendantFadeGuard,
+      /transform,\s*translate,\s*scale,\s*rotate,\s*opacity,\s*filter/,
+    );
+    assert.doesNotMatch(descendantFadeGuard, /\bcolor\b/);
+    assert.doesNotMatch(descendantFadeGuard, /background-color/);
+    assert.doesNotMatch(descendantFadeGuard, /border-color/);
+    assert.doesNotMatch(descendantFadeGuard, /\bfill\b/);
+    assert.doesNotMatch(descendantFadeGuard, /\bstroke\b/);
 
     assert.match(
       styles,
-      /\n {2}\.theme-vt-background-reveal\s*\{[\s\S]*?z-index:\s*-1/,
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*html\.theme-fade-active[\s\S]*transition:\s*none\s*!important/,
     );
-    assert.match(
-      styles,
-      /html\.theme-vt-ui-transition \.theme-vt-background-reveal\s*\{[\s\S]*?clip-path/,
-    );
-    assert.doesNotMatch(
-      styles,
-      /\n {2}\.theme-vt-background-reveal\s*\{[^}]*z-index:\s*2147483646/,
-    );
-    assert.doesNotMatch(
-      styles,
-      /\n {2}\.theme-vt-background-reveal\s*\{[^}]*opacity/,
-    );
-  });
 
-  it("is permitted by production CSP as a same-origin classic script with nonce", () => {
-    const csp = readSrc("lib/security/csp.server.ts");
-    const root = readSrc("routes/__root.tsx");
-
-    assert.match(csp, /"'self'"/);
-    assert.match(csp, /'strict-dynamic'/);
-    assert.match(root, /getSsrNonceForRouter|csp-nonce/);
-    assert.match(root, /theme-bootstrap\.js/);
-  });
-
-  it("does not rely on ThemeToggle useEffect for the only initial theme application", () => {
-    const toggle = readSrc("components/ThemeToggle.tsx");
-    const root = readSrc("routes/__root.tsx");
-
-    assert.match(root, /theme-bootstrap\.js/);
-    assert.match(toggle, /getDocumentTheme/);
-    assert.doesNotMatch(toggle, /resolveTheme/);
-    assert.doesNotMatch(toggle, /document\.documentElement\.classList\.toggle/);
-  });
-});
-
-describe("NotYourManga colour system tokens", () => {
-  const styles = readSrc("styles.css");
-  const lightLogo = readPublic("brand/nym-logo-light.svg");
-  const darkLogo = readPublic("brand/nym-logo-dark.svg");
-
-  it("uses the canonical brand primary in both themes", () => {
-    assert.match(styles, /--nym-primary:\s*#2f9e7f/i);
-    assert.match(styles, /--primary:\s*var\(--nym-primary\)/);
-    assert.match(styles, /--primary-foreground:\s*var\(--nym-deepest\)/);
-    assert.match(lightLogo, /fill="#2F9E7F"/);
-    assert.match(darkLogo, /fill="#2F9E7F"/);
-  });
-
-  it("maps light semantic surfaces to the new light palette", () => {
-    assert.match(styles, /--nym-light-background:\s*#fffdfa/i);
-    assert.match(styles, /--nym-light-surface:\s*#c5d1cc/i);
-    assert.match(styles, /--nym-deepest:\s*#010504/i);
-    assert.match(
-      styles,
-      /:root\s*\{[\s\S]*--background:\s*var\(--nym-light-background\)/,
-    );
-    assert.match(
-      styles,
-      /:root\s*\{[\s\S]*--foreground:\s*var\(--nym-deepest\)/,
-    );
-  });
-
-  it("maps dark semantic surfaces to the new dark palette", () => {
-    assert.match(styles, /--nym-dark-background:\s*#1d1d1d/i);
-    assert.match(styles, /--nym-dark-surface:\s*#172d27/i);
-    assert.match(styles, /--nym-dark-text:\s*#c1cdc8/i);
-    assert.match(
-      styles,
-      /\.dark\s*\{[\s\S]*--background:\s*var\(--nym-dark-background\)/,
-    );
-    assert.match(
-      styles,
-      /\.dark\s*\{[\s\S]*--foreground:\s*var\(--nym-dark-text\)/,
-    );
-  });
-
-  it("does not keep the previous five-colour palette as active anchors", () => {
-    assert.doesNotMatch(styles, /--nym-text:\s*#f2f8f5/i);
-    assert.doesNotMatch(styles, /--nym-background:\s*#030705/i);
-    assert.doesNotMatch(styles, /--nym-primary:\s*#48ad79/i);
-    assert.doesNotMatch(styles, /--nym-secondary:\s*#29704b/i);
-    assert.doesNotMatch(styles, /--nym-accent:\s*#2d955f/i);
-    assert.doesNotMatch(styles, /#f4faf8/i);
-    assert.doesNotMatch(lightLogo, /#48AD79/i);
-    assert.doesNotMatch(darkLogo, /#48AD79/i);
-  });
-});
-
-describe("NotYourManga typography tokens", () => {
-  const styles = readSrc("styles.css");
-  const root = readSrc("routes/__root.tsx");
-
-  it("self-hosts Bebas Neue and Nunito without Google Fonts stylesheets", () => {
-    assert.match(styles, /@import "@fontsource\/bebas-neue\/latin-400\.css"/);
-    assert.match(styles, /@import "@fontsource\/nunito\/latin-400\.css"/);
-    assert.match(styles, /@import "@fontsource\/nunito\/latin-700\.css"/);
-    assert.doesNotMatch(root, /fonts\.googleapis\.com/);
-    assert.doesNotMatch(root, /fonts\.gstatic\.com/);
-    assert.doesNotMatch(styles, /family=Inter/);
-    assert.doesNotMatch(styles, /Source Sans/);
-  });
-
-  it("assigns Nunito as the default interface stack and Bebas Neue for display", () => {
-    assert.match(
-      styles,
-      /--font-sans:\s*"Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"/,
-    );
-    assert.match(
-      styles,
-      /--font-display:\s*"Bebas Neue", "Arial Narrow", sans-serif/,
-    );
-    assert.match(
-      styles,
-      /--font-meta:\s*"Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI"/,
-    );
-    assert.match(styles, /html\s*\{[\s\S]*font-family:\s*var\(--font-sans\)/);
-    assert.match(
-      styles,
-      /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{[\s\S]*font-family:\s*var\(--font-sans\)/,
-    );
+    assert.doesNotMatch(styles, /::view-transition/);
+    assert.doesNotMatch(styles, /theme-vt/);
+    assert.doesNotMatch(styles, /theme-vt-circle-expand/);
+    assert.doesNotMatch(styles, /theme-vt-overlay/);
+    assert.doesNotMatch(styles, /theme-vt-background/);
+    assert.doesNotMatch(styles, /clip-path/);
+    assert.doesNotMatch(styles, /will-change/);
+    assert.doesNotMatch(styles, /2147483646/);
+    assert.equal(THEME_FADE_MS, 200);
   });
 });

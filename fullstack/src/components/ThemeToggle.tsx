@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { DarkInner } from "@theme-toggles/react";
 import "@theme-toggles/react/styles/dark-inner.css";
 
@@ -10,14 +9,14 @@ import {
 import { cn } from "@/lib/utils";
 
 export function ThemeToggle({ className }: { className?: string }) {
-  function toggle(event: MouseEvent<HTMLButtonElement>) {
+  function toggle() {
     const next: Theme = getDocumentTheme() === "dark" ? "light" : "dark";
-    void setThemePreferenceWithTransition(next, event);
+    setThemePreferenceWithTransition(next);
   }
 
   return (
     <DarkInner
-      duration={500}
+      duration={200}
       onClick={toggle}
       aria-label="Toggle color theme"
       title="Toggle color theme"
