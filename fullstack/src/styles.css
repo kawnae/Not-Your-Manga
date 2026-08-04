@@ -292,9 +292,9 @@
   }
 
   /*
-   * Circular theme expand.
-   * Default VT crossfades are disabled; the grow animation is applied only
-   * while html.theme-vt-active is set (see theme.ts).
+   * Theme transitions.
+   * Desktop: circular expand (theme-vt-circular).
+   * Tablet / mobile: opacity fade (theme-vt-fade).
    */
   ::view-transition-old(root),
   ::view-transition-new(root) {
@@ -310,21 +310,22 @@
     z-index: 2;
   }
 
-  html.theme-vt-active {
+  html.theme-vt-running {
     --theme-vt-duration: 500ms;
+    --theme-vt-fade-duration: 280ms;
   }
 
-  html.theme-vt-active::view-transition-group(root) {
+  html.theme-vt-circular::view-transition-group(root) {
     animation-duration: var(--theme-vt-duration);
   }
 
-  html.theme-vt-active::view-transition-old(root) {
+  html.theme-vt-circular::view-transition-old(root) {
     z-index: 1;
     animation: none;
     mix-blend-mode: normal;
   }
 
-  html.theme-vt-active::view-transition-new(root) {
+  html.theme-vt-circular::view-transition-new(root) {
     z-index: 2;
     mix-blend-mode: normal;
     animation: theme-vt-circle-expand var(--theme-vt-duration) ease both;
@@ -341,22 +342,56 @@
     }
   }
 
+  html.theme-vt-fade::view-transition-group(root) {
+    animation-duration: var(--theme-vt-fade-duration);
+  }
+
+  html.theme-vt-fade::view-transition-old(root) {
+    z-index: 1;
+    mix-blend-mode: normal;
+    animation: theme-vt-fade-out var(--theme-vt-fade-duration) ease both;
+  }
+
+  html.theme-vt-fade::view-transition-new(root) {
+    z-index: 2;
+    mix-blend-mode: normal;
+    animation: theme-vt-fade-in var(--theme-vt-fade-duration) ease both;
+  }
+
+  @keyframes theme-vt-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes theme-vt-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
   /*
    * View Transition snapshots cannot keep live backdrop-filter. Solidify the
    * header glass for both old/new captures so blur does not appear to vanish.
    */
-  html.theme-vt-active .nym-liquid-glass__specular {
+  html.theme-vt-running .nym-liquid-glass__specular {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     background: color-mix(in srgb, var(--background) 92%, transparent);
     background-image: none;
   }
 
-  html.theme-vt-active.dark .nym-liquid-glass__specular {
+  html.theme-vt-running.dark .nym-liquid-glass__specular {
     background: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
   }
 
-  /* Overlay wipe when View Transitions are unavailable */
+  /* Overlay wipe when View Transitions are unavailable on desktop */
   .theme-vt-overlay {
     position: fixed;
     inset: 0;
@@ -376,7 +411,9 @@
       animation: none !important;
     }
 
-    html.theme-vt-active::view-transition-new(root) {
+    html.theme-vt-circular::view-transition-new(root),
+    html.theme-vt-fade::view-transition-old(root),
+    html.theme-vt-fade::view-transition-new(root) {
       animation: none !important;
     }
 
