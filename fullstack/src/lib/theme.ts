@@ -37,6 +37,12 @@ export const THEME_VT_CIRCULAR_CLASS = "theme-vt-circular";
 /** Active while the mobile/tablet background reveal is running. */
 export const THEME_VT_BACKGROUND_ACTIVE_CLASS = "theme-vt-background-active";
 
+/** Smoothly transitions foreground colours while the mobile circle expands. */
+export const THEME_VT_UI_TRANSITION_CLASS = "theme-vt-ui-transition";
+
+/** Freezes the pre-transition html background during mobile reveal. */
+export const THEME_VT_BASE_BACKGROUND_VAR = "--theme-vt-base-background";
+
 /** True while a theme transition (VT, overlay, or background) is in flight. */
 let themeTransitionInFlight = false;
 
@@ -323,7 +329,9 @@ function runCircularOverlayTransition(
 
 /**
  * Tablet/phone circular background reveal — expands behind website content.
- * Never calls startViewTransition. Keeps the current theme until expansion ends.
+ * Applies the destination theme early so UI colours transition with the circle,
+ * while freezing the original html background and deferring browser chrome.
+ * Never calls startViewTransition.
  */
 function runCircularBackgroundTransition(
   theme: Theme,
@@ -333,6 +341,10 @@ function runCircularBackgroundTransition(
 ): Promise<void> {
   return new Promise((resolve) => {
     const root = document.documentElement;
+    const originalTheme = getDocumentTheme();
+    const baseBackground =
+      originalTheme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+
     const layer = document.createElement("div");
     layer.className = "theme-vt-background-reveal";
     layer.setAttribute("aria-hidden", "true");
@@ -340,9 +352,19 @@ function runCircularBackgroundTransition(
     layer.style.backgroundColor =
       theme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
 
-    root.classList.add(THEME_VT_BACKGROUND_ACTIVE_CLASS);
+    root.style.setProperty(THEME_VT_BASE_BACKGROUND_VAR, baseBackground);
+    root.classList.add(
+      THEME_VT_BACKGROUND_ACTIVE_CLASS,
+      THEME_VT_UI_TRANSITION_CLASS,
+    );
     // insertBefore (not prepend) — Workers DOM typings collide with Body.prepend.
     document.body.insertBefore(layer, document.body.firstChild);
+
+    // Commit the frozen base background + UI transition class before flipping theme.
+    void root.offsetWidth;
+
+    applyTheme(theme, { syncBrowserChrome: false });
+    persistTheme(theme);
 
     let settled = false;
     let timeoutId = 0;
@@ -350,7 +372,11 @@ function runCircularBackgroundTransition(
     const cleanupLayer = () => {
       clearThemeVtGeometry(layer);
       if (layer.isConnected) layer.remove();
-      root.classList.remove(THEME_VT_BACKGROUND_ACTIVE_CLASS);
+      root.classList.remove(
+        THEME_VT_BACKGROUND_ACTIVE_CLASS,
+        THEME_VT_UI_TRANSITION_CLASS,
+      );
+      root.style.removeProperty(THEME_VT_BASE_BACKGROUND_VAR);
     };
 
     const finish = () => {
@@ -359,10 +385,7 @@ function runCircularBackgroundTransition(
       window.clearTimeout(timeoutId);
       layer.removeEventListener("transitionend", onTransitionEnd);
 
-      // Destination theme applies only after the circle fully covers behind content.
-      applyTheme(theme, { syncBrowserChrome: false });
-      persistTheme(theme);
-
+      // Theme is already applied; wait one paint then tear down animation chrome.
       requestAnimationFrame(() => {
         cleanupLayer();
         syncBrowserChrome(theme);

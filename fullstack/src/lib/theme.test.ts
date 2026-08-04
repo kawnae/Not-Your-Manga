@@ -10,6 +10,8 @@ import {
   THEME_OVERLAY_MEDIA,
   THEME_STORAGE_KEY,
   THEME_VT_BACKGROUND_ACTIVE_CLASS,
+  THEME_VT_BASE_BACKGROUND_VAR,
+  THEME_VT_UI_TRANSITION_CLASS,
   __resetThemeTransitionLockForTests,
   applyTheme,
   getDocumentTheme,
@@ -111,13 +113,14 @@ function installBrowserMocks(options: {
 
   const rootProps = new Map<string, string>();
   const root = {
+    offsetWidth: 390,
     classList: {
       contains: (token: string) => classList.has(token),
-      add: (token: string) => {
-        classList.add(token);
+      add: (...tokens: string[]) => {
+        for (const token of tokens) classList.add(token);
       },
-      remove: (token: string) => {
-        classList.delete(token);
+      remove: (...tokens: string[]) => {
+        for (const token of tokens) classList.delete(token);
       },
       toggle: (token: string, force?: boolean) => {
         const shouldHave = force ?? !classList.has(token);
@@ -680,7 +683,7 @@ describe("theme helpers", () => {
     );
   });
 
-  it("keeps the current theme while the background circle expands, then applies destination after", async () => {
+  it("applies the destination theme while the background circle expands and defers browser chrome", async () => {
     const env = installBrowserMocks({
       stored: "light",
       startViewTransition: true,
@@ -695,6 +698,25 @@ describe("theme helpers", () => {
     };
 
     const pending = setThemePreferenceWithTransition("dark", event as never);
+
+    // Destination theme is applied before the circle finishes expanding.
+    assert.equal(getDocumentTheme(), "dark");
+    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
+    assert.equal(env.root.style.colorScheme, "");
+    assert.equal(env.themeColorMeta.content, "");
+    assert.equal(
+      env.rootProps.get(THEME_VT_BASE_BACKGROUND_VAR),
+      THEME_COLOR_LIGHT,
+    );
+    assert.equal(
+      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      true,
+    );
+    assert.equal(
+      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
+      true,
+    );
+
     env.flushRaf(2);
 
     const layer = env.backgrounds[0];
@@ -706,21 +728,20 @@ describe("theme helpers", () => {
       true,
     );
     assert.equal(env.bodyChildren[0], layer);
-    assert.equal(
-      env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
-      true,
-    );
+    assert.equal(getDocumentTheme(), "dark");
     assert.equal(env.root.style.colorScheme, "");
-    assert.equal(getDocumentTheme(), "light");
 
-    // Simulate expand completion — theme applies under still-present layer.
+    // Circle completion — chrome still deferred until cleanup paint.
     layer.listeners[0]?.({ target: layer, propertyName: "clip-path" });
     assert.equal(getDocumentTheme(), "dark");
-    assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(env.root.style.colorScheme, "");
     assert.equal(env.bodyChildren.length, 1);
     assert.equal(
       env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      true,
+    );
+    assert.equal(
+      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
       true,
     );
 
@@ -731,8 +752,13 @@ describe("theme helpers", () => {
     assert.equal(env.root.style.colorScheme, "dark");
     assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
     assert.equal(layer.style.props.size, 0);
+    assert.equal(env.rootProps.has(THEME_VT_BASE_BACKGROUND_VAR), false);
     assert.equal(
       env.root.classList.contains(THEME_VT_BACKGROUND_ACTIVE_CLASS),
+      false,
+    );
+    assert.equal(
+      env.root.classList.contains(THEME_VT_UI_TRANSITION_CLASS),
       false,
     );
   });
@@ -850,10 +876,13 @@ describe("theme helpers", () => {
     assert.match(theme, /prefersThemeOverlayTransition/);
     assert.match(theme, /THEME_VT_CIRCULAR_CLASS/);
     assert.match(theme, /THEME_VT_BACKGROUND_ACTIVE_CLASS/);
+    assert.match(theme, /THEME_VT_UI_TRANSITION_CLASS/);
+    assert.match(theme, /THEME_VT_BASE_BACKGROUND_VAR/);
     assert.match(theme, /runCircularViewTransition/);
     assert.match(theme, /runCircularOverlayTransition/);
     assert.match(theme, /runCircularBackgroundTransition/);
     assert.match(theme, /theme-vt-background-reveal/);
+    assert.match(theme, /offsetWidth/);
     assert.match(theme, /body\.insertBefore/);
     assert.doesNotMatch(theme, /body\.prepend/);
     assert.match(theme, /themeTransitionInFlight/);
@@ -919,10 +948,39 @@ describe("theme bootstrap shell contracts", () => {
     assert.match(styles, /\.theme-vt-overlay--expand/);
     assert.match(styles, /\.theme-vt-background-reveal/);
     assert.match(styles, /\.theme-vt-background-reveal--expand/);
-    assert.match(styles, /html\.theme-vt-background-active body/);
+    assert.match(styles, /html\.theme-vt-background-active/);
+    assert.match(styles, /html\.theme-vt-ui-transition/);
     assert.match(
       styles,
-      /html\.theme-vt-background-active body\s*\{[\s\S]*?isolation:\s*isolate[\s\S]*?background-color:\s*transparent/,
+      /html\.theme-vt-background-active\s*\{[\s\S]*?background-color:\s*var\(--theme-vt-base-background\)\s*!important/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-background-active body\s*\{[\s\S]*?isolation:\s*isolate[\s\S]*?background-color:\s*transparent\s*!important/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-ui-transition body[\s\S]*?transition-property:[\s\S]*?color[\s\S]*?background-color[\s\S]*?border-color[\s\S]*?fill[\s\S]*?stroke/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-ui-transition[\s\S]*?transition-duration:\s*400ms/,
+    );
+    assert.match(
+      styles,
+      /html\.theme-vt-ui-transition[\s\S]*?transition-delay:\s*60ms/,
+    );
+    assert.doesNotMatch(
+      styles,
+      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*opacity/,
+    );
+    assert.doesNotMatch(
+      styles,
+      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*filter/,
+    );
+    assert.doesNotMatch(
+      styles,
+      /html\.theme-vt-ui-transition body[\s\S]{0,500}transition-property:[^;]*transform/,
     );
     assert.match(styles, /will-change:\s*clip-path/);
     assert.match(styles, /backface-visibility:\s*hidden/);
@@ -955,15 +1013,22 @@ describe("theme bootstrap shell contracts", () => {
     assert.doesNotMatch(overlayBlock[0], /filter:/);
     assert.doesNotMatch(overlayBlock[0], /mix-blend-mode/);
 
-    const backgroundBlock = styles.match(
-      /\.theme-vt-background-reveal\s*\{[\s\S]*?\n {2}\}/,
+    assert.match(
+      styles,
+      /\n {2}\.theme-vt-background-reveal\s*\{[\s\S]*?z-index:\s*-1/,
     );
-    assert.ok(backgroundBlock, "background reveal rules must exist");
-    assert.match(backgroundBlock[0], /z-index:\s*-1/);
-    assert.doesNotMatch(backgroundBlock[0], /z-index:\s*2147483646/);
-    assert.doesNotMatch(backgroundBlock[0], /opacity/);
-    assert.doesNotMatch(backgroundBlock[0], /filter:/);
-    assert.doesNotMatch(backgroundBlock[0], /mix-blend-mode/);
+    assert.match(
+      styles,
+      /html\.theme-vt-ui-transition \.theme-vt-background-reveal\s*\{[\s\S]*?clip-path/,
+    );
+    assert.doesNotMatch(
+      styles,
+      /\n {2}\.theme-vt-background-reveal\s*\{[^}]*z-index:\s*2147483646/,
+    );
+    assert.doesNotMatch(
+      styles,
+      /\n {2}\.theme-vt-background-reveal\s*\{[^}]*opacity/,
+    );
   });
 
   it("is permitted by production CSP as a same-origin classic script with nonce", () => {

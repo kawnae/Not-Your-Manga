@@ -403,12 +403,53 @@
 
   /*
    * Tablet / phone — circular destination-theme reveal behind website content.
-   * html keeps the current-theme background; body is transparent only while
-   * theme-vt-background-active so the layer sits above html and below content.
+   * --theme-vt-base-background freezes the original html colour so applying
+   * .dark mid-animation does not hide the expanding circle. Body stays
+   * transparent/isolated so the layer sits above html and below content.
    */
+  html.theme-vt-background-active {
+    background-color: var(--theme-vt-base-background) !important;
+  }
+
   html.theme-vt-background-active body {
     isolation: isolate;
-    background-color: transparent;
+    background-color: transparent !important;
+  }
+
+  /*
+   * Foreground colour crossfade while the circle expands. Scoped to the mobile
+   * path only; removed immediately on completion. Duration finishes with the
+   * 500ms circle (400ms + 60ms delay).
+   */
+  html.theme-vt-ui-transition body,
+  html.theme-vt-ui-transition body *,
+  html.theme-vt-ui-transition body *::before,
+  html.theme-vt-ui-transition body *::after {
+    transition-property:
+      color, background-color, border-color, outline-color,
+      text-decoration-color, box-shadow, fill, stroke !important;
+    transition-duration: 400ms !important;
+    transition-delay: 60ms !important;
+    transition-timing-function: ease !important;
+  }
+
+  html.theme-vt-ui-transition .theme-vt-background-reveal {
+    transition-property:
+      clip-path,
+      -webkit-clip-path !important;
+    transition-duration: 500ms !important;
+    transition-delay: 0ms !important;
+    transition-timing-function: ease !important;
+  }
+
+  html.theme-vt-ui-transition .theme-vt-background-reveal *,
+  html.theme-vt-ui-transition .theme-vt-overlay,
+  html.theme-vt-ui-transition .theme-vt-overlay *,
+  html.theme-vt-ui-transition .reader-scope img,
+  html.theme-vt-ui-transition video,
+  html.theme-vt-ui-transition canvas,
+  html.theme-vt-ui-transition iframe {
+    transition: none !important;
   }
 
   .theme-vt-background-reveal {
@@ -447,6 +488,13 @@
     .theme-vt-overlay,
     .theme-vt-background-reveal {
       transition: none;
+    }
+
+    html.theme-vt-ui-transition body,
+    html.theme-vt-ui-transition body *,
+    html.theme-vt-ui-transition body *::before,
+    html.theme-vt-ui-transition body *::after {
+      transition: none !important;
     }
   }
 
