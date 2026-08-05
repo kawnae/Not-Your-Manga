@@ -34,6 +34,7 @@ import {
   putFileToPresignedUrl,
   resolveFileMime,
 } from "@/features/media/media.upload";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 import { cn } from "@/lib/utils";
 
 type UploadPhase = "idle" | "uploading" | "finalizing" | "failed";
@@ -95,6 +96,7 @@ export function MangaCoverPanel({
 
   const coversQuery = useQuery({
     queryKey: mediaQueryKeys.covers(mangaId),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listMangaCoversAdmin({ data: { mangaId } });
       if (!result.ok) throw new Error(result.error.message);

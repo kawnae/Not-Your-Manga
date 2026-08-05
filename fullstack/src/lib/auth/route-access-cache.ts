@@ -1,4 +1,8 @@
 import type { RouteAccessSnapshot } from "@/lib/auth/route-access";
+import { invalidateAdminBootstrapCache } from "../admin/admin-bootstrap-cache";
+import { routeAccessCacheKey } from "./route-access-cache-key";
+
+export { routeAccessCacheKey } from "./route-access-cache-key";
 
 /**
  * Client-only cache for root `beforeLoad` auth context.
@@ -9,11 +13,17 @@ import type { RouteAccessSnapshot } from "@/lib/auth/route-access";
  * updates stay instant (same idea as comic reader sites), while pathname
  * changes still refetch (login → /library must not reuse signed_out).
  *
+ * Admin portal tabs share one cache bucket so `/admin/manga` → `/admin/users`
+ * does not repeat the auth snapshot round-trip on every sidebar click.
+ *
+ * Normal app pages (`/`, `/library`, `/browse`, …) share `@session` so home ↔
+ * library does not re-fetch auth on every click.
+ *
  * Never use this on the server — Workers can reuse isolates across requests.
  */
 
 type CacheEntry = {
-  pathname: string;
+  cacheKey: string;
   snapshot: RouteAccessSnapshot;
 };
 
@@ -27,7 +37,7 @@ export function readRouteAccessCache(
   pathname: string,
 ): RouteAccessSnapshot | null {
   if (!isClient() || !clientCache) return null;
-  if (clientCache.pathname !== pathname) return null;
+  if (clientCache.cacheKey !== routeAccessCacheKey(pathname)) return null;
   return clientCache.snapshot;
 }
 
@@ -36,10 +46,14 @@ export function writeRouteAccessCache(
   snapshot: RouteAccessSnapshot,
 ): void {
   if (!isClient()) return;
-  clientCache = { pathname, snapshot };
+  clientCache = {
+    cacheKey: routeAccessCacheKey(pathname),
+    snapshot,
+  };
 }
 
 /** Call after sign-in, sign-out, profile completion, account deletion, etc. */
 export function invalidateRouteAccessCache(): void {
   clientCache = null;
+  invalidateAdminBootstrapCache();
 }

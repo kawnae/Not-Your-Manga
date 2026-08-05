@@ -58,6 +58,7 @@ import type {
   AdminCommentListItem,
   AdminReportListItem,
 } from "@/features/community/moderation.types";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 
 const PAGE_SIZE = 20;
 
@@ -129,6 +130,7 @@ export function AdminCommentsPage() {
 
   const openCountQuery = useQuery({
     queryKey: moderationQueryKeys.openReportCount(),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await getOpenReportCount();
       if (!result.ok) throw new Error(result.error.message);
@@ -138,6 +140,7 @@ export function AdminCommentsPage() {
 
   const reportsQuery = useQuery({
     queryKey: moderationQueryKeys.reports(reportFilters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     enabled: tab === "reports",
     queryFn: async () => {
       const result = await listAdminReports({ data: reportFilters });
@@ -148,6 +151,7 @@ export function AdminCommentsPage() {
 
   const commentsQuery = useQuery({
     queryKey: moderationQueryKeys.comments(commentFilters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     enabled: tab === "comments",
     queryFn: async () => {
       const result = await listAdminModerationComments({

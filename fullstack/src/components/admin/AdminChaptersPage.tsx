@@ -51,6 +51,7 @@ import {
 import { listAdminManga } from "@/features/admin/catalogue/catalogue.functions";
 import type { AdminChapterListItem } from "@/features/admin/chapters/chapter.types";
 import type { PublicationStatus } from "@/features/manga/schema";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 
 const routeApi = getRouteApi("/admin/chapters");
 
@@ -166,6 +167,7 @@ export function AdminChaptersPage() {
 
   const chaptersQuery = useQuery({
     queryKey: adminChapterQueryKeys.list(filters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminChapters({ data: filters });
       if (!result.ok) throw new Error(result.error.message);
@@ -185,6 +187,7 @@ export function AdminChaptersPage() {
 
   const mangaOptionsQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.mangaList(mangaOptionsFilters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminManga({ data: mangaOptionsFilters });
       if (!result.ok) throw new Error(result.error.message);

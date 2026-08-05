@@ -9,6 +9,10 @@ import {
   getAdminPortalBootstrap,
   type AdminPortalAccess,
 } from "@/lib/admin/access.functions";
+import {
+  readAdminBootstrapCache,
+  writeAdminBootstrapCache,
+} from "@/lib/admin/admin-bootstrap-cache";
 import { applyRouteDecision } from "@/lib/auth/guest-route";
 import {
   decideAdminEntryAccess,
@@ -19,6 +23,8 @@ import {
 
 export const Route = createFileRoute("/admin")({
   ssr: true,
+  // Reuse bootstrap authorization between sidebar tabs for one minute.
+  staleTime: 60_000,
   beforeLoad: async ({ context, location }) => {
     const routeAccess = context.routeAccess ?? SIGNED_OUT_ROUTE_ACCESS;
     const isSignIn = location.pathname === "/admin/sign-in";
@@ -38,7 +44,11 @@ export const Route = createFileRoute("/admin")({
 
     if (!isSignIn && routeAccess.state === "complete_admin") {
       // Independent server-function authorization (route guard alone is not enough).
-      const bootstrap = await getAdminPortalBootstrap();
+      let bootstrap =
+        readAdminBootstrapCache() ?? (await getAdminPortalBootstrap());
+      if (bootstrap.ok) {
+        writeAdminBootstrapCache(bootstrap);
+      }
       if (!bootstrap.ok) {
         if (bootstrap.code === "MFA_ENROLLMENT_REQUIRED") {
           applyRouteDecision({

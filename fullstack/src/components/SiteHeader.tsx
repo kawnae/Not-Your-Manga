@@ -4,7 +4,6 @@ import { Search } from "lucide-react";
 
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
-import { LiquidGlassHeaderSurface } from "./LiquidGlassHeaderSurface";
 import { NavSignInLink } from "./NavSignInLink";
 import { MangaLiveSearch } from "./search/MangaLiveSearch";
 import { ThemeToggle } from "./ThemeToggle";
@@ -18,9 +17,7 @@ export function SiteHeader() {
 
   return (
     <header className="nym-site-header sticky top-0 z-30 w-full overflow-visible">
-      <LiquidGlassHeaderSurface />
-
-      <div className="relative z-10 mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-visible px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-visible px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
         <div className="flex shrink-0 items-center justify-self-start">
           <Link
             to="/"

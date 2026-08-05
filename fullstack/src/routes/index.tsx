@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
@@ -7,10 +6,20 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { MangaCard } from "@/components/MangaCard";
 import { listPublishedManga } from "@/features/catalogue/public-catalogue.functions";
-import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
+import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
+import type { PublicMangaListResult } from "@/features/catalogue/public-catalogue.types";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/")({
+  staleTime: 30_000,
+  loader: async (): Promise<{
+    catalogueResult: CatalogueResult<PublicMangaListResult>;
+  }> => {
+    const catalogueResult = await listPublishedManga({
+      data: { page: 1, pageSize: 24 },
+    });
+    return { catalogueResult };
+  },
   head: () => ({
     meta: [
       { title: "NotYourManga — Calm manga reading" },
@@ -28,18 +37,8 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const mangaQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.mangaList({ page: 1, pageSize: 24 }),
-    queryFn: async () => {
-      const result = await listPublishedManga({
-        data: { page: 1, pageSize: 24 },
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-  });
-
-  const items = mangaQuery.data?.items ?? [];
+  const { catalogueResult } = Route.useLoaderData();
+  const items = catalogueResult.ok ? catalogueResult.data.items : [];
   const featured = items[0] ?? null;
 
   return (
@@ -50,13 +49,7 @@ function HomePage() {
         <section className="border-b border-border">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:px-8 lg:py-20">
             <div className="order-2 lg:order-1">
-              {mangaQuery.isLoading ? (
-                <div className="space-y-4">
-                  <div className="h-4 w-40 animate-pulse rounded bg-surface" />
-                  <div className="h-12 w-3/4 animate-pulse rounded bg-surface" />
-                  <div className="h-24 w-full animate-pulse rounded bg-surface" />
-                </div>
-              ) : featured ? (
+              {featured ? (
                 <>
                   <p className="font-meta text-xs uppercase tracking-[0.18em] text-secondary">
                     Featured
@@ -122,7 +115,7 @@ function HomePage() {
           </div>
         </section>
 
-        {mangaQuery.isError ? (
+        {catalogueResult.ok === false ? (
           <div className="mx-auto max-w-7xl px-4 py-10 text-sm text-muted-foreground sm:px-6 lg:px-8">
             Could not load the catalogue. Please try again later.
           </div>

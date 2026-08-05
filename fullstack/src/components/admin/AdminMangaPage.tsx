@@ -66,6 +66,7 @@ import type {
   PublicationStatus,
   SeriesStatus,
 } from "@/features/manga/schema";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 import { MangaCoverPanel } from "@/components/admin/MangaCoverPanel";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -228,6 +229,7 @@ export function AdminMangaPage() {
 
   const mangaQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.mangaList(filters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminManga({ data: filters });
       if (!result.ok) throw new Error(result.error.message);
@@ -238,6 +240,7 @@ export function AdminMangaPage() {
 
   const genresQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.genres(),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listGenres();
       if (!result.ok) throw new Error(result.error.message);

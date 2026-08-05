@@ -5,6 +5,7 @@ import { getSecuritySettings } from "@/lib/auth/mfa.functions";
 
 export const Route = createFileRoute("/admin/security")({
   ssr: true,
+  staleTime: 30_000,
   validateSearch: (search: Record<string, unknown>) => ({
     enroll: typeof search.enroll === "string" ? search.enroll : undefined,
   }),

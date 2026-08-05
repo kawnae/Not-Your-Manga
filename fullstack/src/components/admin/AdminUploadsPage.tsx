@@ -57,6 +57,7 @@ import {
 } from "@/features/media/media.functions";
 import { mediaQueryKeys } from "@/features/media/media.query-keys";
 import type { UploadStatus } from "@/features/media/media.types";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 import {
   formatFileSize,
   naturalCompareFileName,
@@ -122,6 +123,7 @@ export function AdminUploadsPage() {
 
   const mangaQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.mangaList(mangaFilters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminManga({ data: mangaFilters });
       if (!result.ok) throw new Error(result.error.message);
@@ -143,6 +145,7 @@ export function AdminUploadsPage() {
 
   const chaptersQuery = useQuery({
     queryKey: adminChapterQueryKeys.list(chapterFilters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminChapters({ data: chapterFilters });
       if (!result.ok) throw new Error(result.error.message);
@@ -155,6 +158,7 @@ export function AdminUploadsPage() {
 
   const existingPagesQuery = useQuery({
     queryKey: mediaQueryKeys.pages(chapterId),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listChapterPagesAdmin({ data: { chapterId } });
       if (!result.ok) throw new Error(result.error.message);
@@ -165,6 +169,7 @@ export function AdminUploadsPage() {
 
   const overviewQuery = useQuery({
     queryKey: mediaQueryKeys.overview,
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await getMediaOverviewMetrics();
       if (!result.ok) throw new Error(result.error.message);

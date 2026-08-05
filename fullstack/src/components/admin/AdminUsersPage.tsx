@@ -48,6 +48,7 @@ import {
   type SuspensionDurationPresetId,
   validateSuspensionLocalDateTime,
 } from "@/features/community/suspension-datetime";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 
 const PAGE_SIZE = 20;
 
@@ -105,6 +106,7 @@ export function AdminUsersPage() {
 
   const usersQuery = useQuery({
     queryKey: moderationQueryKeys.users(filters),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listAdminUsers({ data: filters });
       if (!result.ok) throw new Error(result.error.message);
@@ -118,6 +120,7 @@ export function AdminUsersPage() {
       page: 1,
       pageSize: 10,
     }),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     enabled: Boolean(selected),
     queryFn: async () => {
       if (!selected) throw new Error("No user selected.");

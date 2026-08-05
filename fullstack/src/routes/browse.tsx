@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { MangaCard } from "@/components/MangaCard";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { listPublishedManga } from "@/features/catalogue/public-catalogue.functions";
-import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
+import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
+import type { PublicMangaListResult } from "@/features/catalogue/public-catalogue.types";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 const browseSearchSchema = z.object({
@@ -18,6 +18,18 @@ const PAGE_SIZE = 24;
 export const Route = createFileRoute("/browse")({
   validateSearch: (search: Record<string, unknown>) =>
     browseSearchSchema.parse(search),
+  staleTime: 30_000,
+  loaderDeps: ({ search }) => ({ page: search.page }),
+  loader: async ({
+    deps,
+  }): Promise<{
+    catalogueResult: CatalogueResult<PublicMangaListResult>;
+  }> => {
+    const catalogueResult = await listPublishedManga({
+      data: { page: deps.page, pageSize: PAGE_SIZE, sort: "title" },
+    });
+    return { catalogueResult };
+  },
   head: () => ({
     meta: [
       { title: "Browse all — NotYourManga" },
@@ -35,23 +47,11 @@ export const Route = createFileRoute("/browse")({
 
 function BrowsePage() {
   const { page } = Route.useSearch();
-  const mangaQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.mangaList({
-      page,
-      pageSize: PAGE_SIZE,
-      sort: "title",
-    }),
-    queryFn: async () => {
-      const result = await listPublishedManga({
-        data: { page, pageSize: PAGE_SIZE, sort: "title" },
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-  });
+  const { catalogueResult } = Route.useLoaderData();
+  const catalogue = catalogueResult.ok ? catalogueResult.data : null;
 
-  const totalPages = mangaQuery.data
-    ? Math.max(1, Math.ceil(mangaQuery.data.total / PAGE_SIZE))
+  const totalPages = catalogue
+    ? Math.max(1, Math.ceil(catalogue.total / PAGE_SIZE))
     : 1;
   const safePage = Math.min(page, totalPages);
 
@@ -73,22 +73,13 @@ function BrowsePage() {
           </p>
         </div>
 
-        {mangaQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {Array.from({ length: 12 }).map((_, index) => (
-              <div
-                key={index}
-                className="aspect-[3/4] animate-pulse rounded-md bg-surface"
-              />
-            ))}
-          </div>
-        ) : mangaQuery.isError ? (
+        {catalogueResult.ok === false ? (
           <div className="rounded-md border border-border bg-card p-8 text-center">
             <p className="text-sm text-muted-foreground">
               Could not load the catalogue. Please try again later.
             </p>
           </div>
-        ) : mangaQuery.data && mangaQuery.data.items.length === 0 ? (
+        ) : catalogue && catalogue.items.length === 0 ? (
           <div className="rounded-md border border-border bg-card p-8 text-center">
             <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
               No published titles yet
@@ -104,10 +95,10 @@ function BrowsePage() {
               Back to home
             </Link>
           </div>
-        ) : mangaQuery.data ? (
+        ) : catalogue ? (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {mangaQuery.data.items.map((manga) => (
+              {catalogue.items.map((manga) => (
                 <MangaCard key={manga.id} manga={manga} />
               ))}
             </div>

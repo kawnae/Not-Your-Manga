@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -11,6 +12,7 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
+import { RoutePendingScreen, isAdminPortalPath } from "@/components/RoutePendingLoader";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
@@ -199,13 +201,28 @@ function RootComponent() {
 }
 
 function AppProviders({ children }: { children: ReactNode }) {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, user, routeAccess } = Route.useRouteContext();
+  const isLoading = useRouterState({ select: (state) => state.isLoading });
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const showAdminShell =
+    isAdminPortalPath(pathname) && routeAccess.state === "complete_admin";
 
   return (
     <QueryClientProvider client={queryClient}>
       <Toaster />
-      {children}
-      <CookieConsentBanner />
+      {isLoading ? (
+        <RoutePendingScreen
+          user={user}
+          showAdminShell={showAdminShell}
+        />
+      ) : (
+        <>
+          {children}
+          <CookieConsentBanner />
+        </>
+      )}
     </QueryClientProvider>
   );
 }

@@ -1,12 +1,15 @@
 import {
   useEffect,
-  useMemo,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { SlidersHorizontal, X } from "lucide-react";
 
 import { MangaCard } from "@/components/MangaCard";
@@ -25,8 +28,11 @@ import {
   listPublicGenres,
   listPublishedManga,
 } from "@/features/catalogue/public-catalogue.functions";
-import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
-import type { PublicGenre } from "@/features/catalogue/public-catalogue.types";
+import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
+import type {
+  PublicGenre,
+  PublicMangaListResult,
+} from "@/features/catalogue/public-catalogue.types";
 import {
   countActiveSearchFilters,
   parseSearchPageSearch,
@@ -43,6 +49,35 @@ const PAGE_SIZE = 24;
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>) =>
     parseSearchPageSearch(search),
+  staleTime: 30_000,
+  loaderDeps: ({ search }) => ({
+    q: search.q,
+    genres: search.genres,
+    status: search.status ?? null,
+    sort: search.sort,
+    page: search.page,
+  }),
+  loader: async ({
+    deps,
+  }): Promise<{
+    mangaResult: CatalogueResult<PublicMangaListResult>;
+    genresResult: CatalogueResult<PublicGenre[]>;
+  }> => {
+    const [mangaResult, genresResult] = await Promise.all([
+      listPublishedManga({
+        data: {
+          search: deps.q,
+          genreSlugs: deps.genres,
+          seriesStatus: deps.status,
+          sort: deps.sort,
+          page: deps.page,
+          pageSize: PAGE_SIZE,
+        },
+      }),
+      listPublicGenres(),
+    ]);
+    return { mangaResult, genresResult };
+  },
   head: ({ match }) => {
     const q = match.search.q;
     const title = q
@@ -67,7 +102,9 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const search = Route.useSearch();
+  const { mangaResult, genresResult } = Route.useLoaderData();
   const navigate = useNavigate({ from: "/search" });
+  const router = useRouter();
   const [draftQuery, setDraftQuery] = useState(search.q);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [draftGenres, setDraftGenres] = useState(search.genres);
@@ -81,48 +118,11 @@ function SearchPage() {
     setDraftSort(search.sort);
   }, [search.q, search.genres, search.status, search.sort]);
 
-  const genresQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.genres(),
-    queryFn: async () => {
-      const result = await listPublicGenres();
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-    staleTime: 60_000,
-  });
+  const genres = genresResult.ok ? genresResult.data : [];
+  const manga = mangaResult.ok ? mangaResult.data : null;
 
-  const listFilters = useMemo(
-    () => ({
-      search: search.q,
-      genreSlugs: search.genres,
-      seriesStatus: search.status ?? null,
-      sort: search.sort,
-      page: search.page,
-      pageSize: PAGE_SIZE,
-    }),
-    [search],
-  );
-
-  const mangaQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.mangaList(listFilters),
-    queryFn: async () => {
-      const result = await listPublishedManga({
-        data: {
-          search: search.q,
-          genreSlugs: search.genres,
-          seriesStatus: search.status ?? null,
-          sort: search.sort,
-          page: search.page,
-          pageSize: PAGE_SIZE,
-        },
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-  });
-
-  const totalPages = mangaQuery.data
-    ? Math.max(1, Math.ceil(mangaQuery.data.total / PAGE_SIZE))
+  const totalPages = manga
+    ? Math.max(1, Math.ceil(manga.total / PAGE_SIZE))
     : 1;
   const safePage = Math.min(search.page, totalPages);
   const activeFilterCount = countActiveSearchFilters(search);
@@ -176,8 +176,8 @@ function SearchPage() {
   }
 
   const summary = search.q
-    ? `${mangaQuery.data?.total ?? 0} result${
-        (mangaQuery.data?.total ?? 0) === 1 ? "" : "s"
+    ? `${manga?.total ?? 0} result${
+        (manga?.total ?? 0) === 1 ? "" : "s"
       } for “${search.q}”`
     : "Browse published manga";
 
@@ -240,8 +240,8 @@ function SearchPage() {
         <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="hidden lg:block">
             <SearchFiltersPanel
-              genres={genresQuery.data ?? []}
-              genresLoading={genresQuery.isLoading}
+              genres={genres}
+              genresLoading={false}
               selectedGenres={search.genres}
               status={search.status}
               sort={search.sort}
@@ -253,16 +253,7 @@ function SearchPage() {
           </aside>
 
           <div className="min-w-0">
-            {mangaQuery.isLoading ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {Array.from({ length: 12 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="aspect-[3/4] animate-pulse rounded-md bg-surface"
-                  />
-                ))}
-              </div>
-            ) : mangaQuery.isError ? (
+            {mangaResult.ok === false ? (
               <div className="rounded-md border border-border bg-card p-8 text-center">
                 <p className="text-sm text-muted-foreground">
                   Could not load search results. Please try again.
@@ -272,12 +263,12 @@ function SearchPage() {
                   variant="outline"
                   size="sm"
                   className="mt-4"
-                  onClick={() => void mangaQuery.refetch()}
+                  onClick={() => void router.invalidate()}
                 >
                   Retry
                 </Button>
               </div>
-            ) : mangaQuery.data && mangaQuery.data.items.length === 0 ? (
+            ) : manga && manga.items.length === 0 ? (
               <div className="rounded-md border border-border bg-card p-8 text-center">
                 <p className="text-sm text-foreground">
                   No manga matched
@@ -296,11 +287,11 @@ function SearchPage() {
                   Clear filters
                 </Button>
               </div>
-            ) : mangaQuery.data ? (
+            ) : manga ? (
               <>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                  {mangaQuery.data.items.map((manga) => (
-                    <MangaCard key={manga.id} manga={manga} />
+                  {manga.items.map((mangaItem) => (
+                    <MangaCard key={mangaItem.id} manga={mangaItem} />
                   ))}
                 </div>
 
@@ -341,8 +332,8 @@ function SearchPage() {
           </SheetHeader>
           <div className="mt-4">
             <SearchFiltersPanel
-              genres={genresQuery.data ?? []}
-              genresLoading={genresQuery.isLoading}
+              genres={genres}
+              genresLoading={false}
               selectedGenres={draftGenres}
               status={draftStatus}
               sort={draftSort}

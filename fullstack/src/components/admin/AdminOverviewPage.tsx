@@ -30,6 +30,7 @@ import { getOpenReportCount } from "@/features/community/moderation.functions";
 import { moderationQueryKeys } from "@/features/community/comment.query-keys";
 import { getMediaOverviewMetrics } from "@/features/media/media.functions";
 import { mediaQueryKeys } from "@/features/media/media.query-keys";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 import type {
   MediaOverviewMetrics,
   UploadStatus,
@@ -60,6 +61,7 @@ function uploadStatusTone(status: UploadStatus) {
 export function AdminOverviewPage() {
   const overviewQuery = useQuery({
     queryKey: adminCatalogueQueryKeys.overview(),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await getAdminOverview();
       if (!result.ok) throw new Error(result.error.message);
@@ -69,6 +71,7 @@ export function AdminOverviewPage() {
 
   const mediaQuery = useQuery({
     queryKey: mediaQueryKeys.overview,
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await getMediaOverviewMetrics();
       if (!result.ok) throw new Error(result.error.message);
@@ -78,6 +81,7 @@ export function AdminOverviewPage() {
 
   const openReportsQuery = useQuery({
     queryKey: moderationQueryKeys.openReportCount(),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await getOpenReportCount();
       if (!result.ok) throw new Error(result.error.message);

@@ -21,7 +21,15 @@ export const getRouter = () => {
       routeAccess: SIGNED_OUT_ROUTE_ACCESS,
     },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    // Preload route modules + loader data on hover (desktop) and touchstart
+    // (mobile). Discover redirects keep `preload: false` on their links.
+    defaultPreload: "intent",
+    // Reuse preloaded loader data briefly so a tap right after touchstart
+    // does not repeat the same server round-trip.
+    defaultPreloadStaleTime: 30_000,
+    // Acknowledge slower navigations without flashing on fast ones.
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 0,
     ...(nonce ? { ssr: { nonce } } : {}),
   });
 

@@ -263,11 +263,6 @@
   inherits: true;
   initial-value: transparent;
 }
-@property --nav-glass-fill {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #ffffff6b;
-}
 @property --scrollbar-thumb {
   syntax: "<color>";
   inherits: true;
@@ -469,7 +464,6 @@
   --nav-shadow: none;
   --nav-blur: 12px;
   --nav-border: transparent;
-  --nav-glass-fill: color-mix(in srgb, white 42%, transparent);
   /* Header controls stay slightly rounded; outer header is square */
   --nav-control-radius: 8px;
   --scrollbar-thumb: #c4c4c4;
@@ -529,7 +523,11 @@
   --sidebar-ring: var(--ring);
 
   --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.4), 0 4px 14px rgb(1 5 4 / 0.5);
-  --nav-surface: rgb(0 0 0 / 0.88);
+  /* Match the site background color in dark mode (no pitch-black bar),
+   * keep a tiny bit of transparency so controls still feel like they
+   * float above the content under the blur.
+   */
+  --nav-surface: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
   --nav-foreground: #fffdfa;
   --nav-search: #2a2a2a;
   --nav-search-dropdown: #2a2a2a;
@@ -543,11 +541,6 @@
   --nav-shadow: none;
   --nav-blur: 12px;
   --nav-border: transparent;
-  --nav-glass-fill: color-mix(
-    in srgb,
-    var(--nym-dark-background) 78%,
-    transparent
-  );
   --scrollbar-thumb: #5a5a5a;
   --scrollbar-thumb-hover: #737373;
   --panel: #262626;
@@ -622,7 +615,7 @@
       --nav-surface, --nav-foreground, --nav-search, --nav-search-dropdown,
       --nav-search-skeleton, --nav-search-text, --nav-search-muted,
       --nav-search-row-hover, --nav-search-row-active, --nav-control-hover,
-      --nav-glass-fill, --scrollbar-thumb, --scrollbar-thumb-hover, --panel,
+      --scrollbar-thumb, --scrollbar-thumb-hover, --panel,
       --panel-muted, --panel-subtle, --panel-hover;
     transition-duration: 200ms;
     transition-timing-function: ease;
@@ -840,92 +833,27 @@
   }
 }
 
-/* Full-width sticky site header — liquid glass always on; blends when empty */
+/* Full-width sticky site header — simple opaque blur, no glass overlays */
 .nym-site-header {
   position: sticky;
   top: 0;
   color: var(--nav-foreground);
+  /* Fully transparent header fill; only backdrop blur should color the
+   * surface. This avoids any “edge line” caused by semi-opaque background
+   * interpolation during light/dark transitions.
+   */
   background-color: transparent;
-  box-shadow: none;
+  box-shadow: var(--nav-shadow);
   border: none;
   border-bottom: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/*
- * Liquid glass header backdrop — adapted from liquid-glass-background
- * LiquidGlassButton specular + rim, using live backdrop-filter so page
- * content under the sticky header is refracted. No bottom border/edge.
- */
-.nym-liquid-glass {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.nym-liquid-glass__specular {
-  position: absolute;
-  inset: 0;
-  background: var(--nav-glass-fill);
-  background-image: radial-gradient(
-    circle at 50% 0%,
-    rgba(255, 255, 255, 0.08) 0%,
-    transparent 55%
-  );
-  -webkit-backdrop-filter: blur(6px) saturate(130%);
-  backdrop-filter: blur(6px) saturate(130%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, white 4%, transparent);
-}
-
-.nym-liquid-glass__rim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.2;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, white 16%, transparent) 0%,
-    transparent 42%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  padding: 1px;
-}
-
-.dark .nym-liquid-glass__specular {
-  background: var(--nav-glass-fill);
-  background-image: none;
-  -webkit-backdrop-filter: blur(6px) saturate(130%);
-  backdrop-filter: blur(6px) saturate(130%);
-  box-shadow: none;
-}
-
-.dark .nym-liquid-glass__rim {
-  opacity: 0;
-  background: none;
+  -webkit-backdrop-filter: blur(var(--nav-blur)) saturate(130%);
+  backdrop-filter: blur(var(--nav-blur)) saturate(130%);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .nym-liquid-glass__specular {
-    background: color-mix(in srgb, white 88%, transparent);
+  .nym-site-header {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-
-  .dark .nym-liquid-glass__specular {
-    background: var(--nym-dark-background);
-    background-image: none;
   }
 }
 

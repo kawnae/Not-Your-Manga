@@ -41,6 +41,7 @@ import {
   resolveFileMime,
   runConcurrentUploads,
 } from "@/features/media/media.upload";
+import { ADMIN_QUERY_STALE_TIME } from "@/lib/admin/query-options";
 import { cn } from "@/lib/utils";
 
 type ChapterPageManagerDialogProps = {
@@ -75,6 +76,7 @@ export function ChapterPageManagerDialog({
 
   const pagesQuery = useQuery({
     queryKey: mediaQueryKeys.pages(chapterId),
+    staleTime: ADMIN_QUERY_STALE_TIME,
     queryFn: async () => {
       const result = await listChapterPagesAdmin({ data: { chapterId } });
       if (!result.ok) throw new Error(result.error.message);
