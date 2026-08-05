@@ -12,7 +12,10 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
-import { RoutePendingScreen, isAdminPortalPath } from "@/components/RoutePendingLoader";
+import {
+  RoutePendingScreen,
+  isAdminPortalPath,
+} from "@/components/RoutePendingLoader";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { Toaster } from "@/components/ui/sonner";
 import type { AuthUser } from "@/lib/auth";
@@ -213,10 +216,7 @@ function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <Toaster />
       {isLoading ? (
-        <RoutePendingScreen
-          user={user}
-          showAdminShell={showAdminShell}
-        />
+        <RoutePendingScreen user={user} showAdminShell={showAdminShell} />
       ) : (
         <>
           {children}

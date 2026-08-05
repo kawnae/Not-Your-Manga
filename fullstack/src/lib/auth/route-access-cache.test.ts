@@ -23,6 +23,9 @@ describe("routeAccessCacheKey", () => {
 
   it("keeps auth entry routes pathname-specific", () => {
     assert.equal(routeAccessCacheKey("/sign-in"), "/sign-in");
-    assert.equal(routeAccessCacheKey("/onboarding/profile"), "/onboarding/profile");
+    assert.equal(
+      routeAccessCacheKey("/onboarding/profile"),
+      "/onboarding/profile",
+    );
   });
 });

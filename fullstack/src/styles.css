@@ -527,7 +527,11 @@
    * keep a tiny bit of transparency so controls still feel like they
    * float above the content under the blur.
    */
-  --nav-surface: color-mix(in srgb, var(--nym-dark-background) 92%, transparent);
+  --nav-surface: color-mix(
+    in srgb,
+    var(--nym-dark-background) 92%,
+    transparent
+  );
   --nav-foreground: #fffdfa;
   --nav-search: #2a2a2a;
   --nav-search-dropdown: #2a2a2a;
@@ -615,8 +619,8 @@
       --nav-surface, --nav-foreground, --nav-search, --nav-search-dropdown,
       --nav-search-skeleton, --nav-search-text, --nav-search-muted,
       --nav-search-row-hover, --nav-search-row-active, --nav-control-hover,
-      --scrollbar-thumb, --scrollbar-thumb-hover, --panel,
-      --panel-muted, --panel-subtle, --panel-hover;
+      --scrollbar-thumb, --scrollbar-thumb-hover, --panel, --panel-muted,
+      --panel-subtle, --panel-hover;
     transition-duration: 200ms;
     transition-timing-function: ease;
   }

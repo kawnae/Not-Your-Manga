@@ -106,4 +106,6 @@ export function OrbitalLoader({
   );
 }
 
-export type OrbitalLoaderVariantProps = VariantProps<typeof orbitalLoaderVariants>;
+export type OrbitalLoaderVariantProps = VariantProps<
+  typeof orbitalLoaderVariants
+>;

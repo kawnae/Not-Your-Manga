@@ -17,10 +17,7 @@ describe("router navigation performance defaults", () => {
 
   it("shows route progress feedback without long pending flashes", () => {
     const routerSource = readFileSync(join(root, "router.tsx"), "utf8");
-    const rootSource = readFileSync(
-      join(root, "routes", "__root.tsx"),
-      "utf8",
-    );
+    const rootSource = readFileSync(join(root, "routes", "__root.tsx"), "utf8");
 
     assert.match(routerSource, /defaultPendingMs:\s*150/);
     assert.match(routerSource, /defaultPendingMinMs:\s*0/);

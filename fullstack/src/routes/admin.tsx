@@ -44,7 +44,7 @@ export const Route = createFileRoute("/admin")({
 
     if (!isSignIn && routeAccess.state === "complete_admin") {
       // Independent server-function authorization (route guard alone is not enough).
-      let bootstrap =
+      const bootstrap =
         readAdminBootstrapCache() ?? (await getAdminPortalBootstrap());
       if (bootstrap.ok) {
         writeAdminBootstrapCache(bootstrap);
