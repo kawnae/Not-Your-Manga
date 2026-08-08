@@ -18,7 +18,6 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { BrandLogo } from "@/components/BrandLogo";
 import { BrandWordmark } from "@/components/BrandWordmark";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -136,10 +135,6 @@ function SidebarFooter({
         <ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden />
         View public website
       </Link>
-      <div className="flex items-center justify-between gap-2 px-2">
-        <span className="font-meta text-xs text-muted-foreground">Theme</span>
-        <ThemeToggle />
-      </div>
       <div className="rounded-md border border-border bg-background px-3 py-2">
         <p className="truncate text-sm font-medium text-foreground">
           {user.username ? `@${user.username}` : "Reader"}

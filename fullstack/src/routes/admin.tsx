@@ -53,8 +53,8 @@ export const Route = createFileRoute("/admin")({
         if (bootstrap.code === "MFA_ENROLLMENT_REQUIRED") {
           applyRouteDecision({
             action: "redirect",
-            to: "/settings/security",
-            search: { enroll: "1" },
+            to: "/settings",
+            search: { tab: "security", enroll: "1" },
           });
         } else if (bootstrap.code === "AAL_REQUIRED") {
           applyRouteDecision({

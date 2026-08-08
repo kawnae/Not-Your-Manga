@@ -21,6 +21,8 @@ import type {
 import type { CommentStatus } from "./comment.schemas.ts";
 import type {
   CommentListResult,
+  OwnLibraryComment,
+  OwnLibraryCommentListResult,
   OwnReportStatus,
   PublicComment,
 } from "./comment.types.ts";
@@ -28,6 +30,17 @@ import { communityFrom } from "./community-db.server.ts";
 
 type ProfileEmbed = {
   username: string | null;
+} | null;
+
+type MangaEmbed = {
+  title: string;
+  slug: string;
+} | null;
+
+type ChapterEmbed = {
+  chapter_number: number;
+  manga_id: string;
+  manga: MangaEmbed | MangaEmbed[];
 } | null;
 
 type CommentRow = {
@@ -42,6 +55,17 @@ type CommentRow = {
   status: string;
   user_id: string;
   author: ProfileEmbed | ProfileEmbed[];
+};
+
+type OwnCommentRow = {
+  id: string;
+  body: string;
+  is_spoiler: boolean;
+  manga_id: string | null;
+  chapter_id: string | null;
+  created_at: string;
+  manga: MangaEmbed | MangaEmbed[];
+  chapter: ChapterEmbed | ChapterEmbed[];
 };
 
 const COMMENT_SELECT = `
@@ -60,11 +84,54 @@ const COMMENT_SELECT = `
   )
 `;
 
+const OWN_COMMENT_SELECT = `
+  id,
+  body,
+  is_spoiler,
+  manga_id,
+  chapter_id,
+  created_at,
+  manga:manga_id (
+    title,
+    slug
+  ),
+  chapter:chapter_id (
+    chapter_number,
+    manga_id,
+    manga:manga_id (
+      title,
+      slug
+    )
+  )
+`;
+
 function unwrapProfile(
   value: ProfileEmbed | ProfileEmbed[] | undefined,
 ): ProfileEmbed {
   if (!value) return null;
   return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+function mapOwnComment(row: OwnCommentRow): OwnLibraryComment {
+  const mangaDirect = unwrapOne(row.manga);
+  const chapter = unwrapOne(row.chapter);
+  const mangaFromChapter = unwrapOne(chapter?.manga ?? null);
+  const manga = mangaDirect ?? mangaFromChapter;
+
+  return {
+    id: row.id,
+    body: row.body,
+    isSpoiler: row.is_spoiler,
+    createdAt: row.created_at,
+    mangaTitle: manga?.title ?? null,
+    mangaSlug: manga?.slug ?? null,
+    chapterNumber: chapter?.chapter_number ?? null,
+  };
 }
 
 function mapComment(
@@ -174,6 +241,33 @@ export async function listComments(
     ),
     nextCursor:
       hasMore && last ? { createdAt: last.created_at, id: last.id } : null,
+  };
+}
+
+/** Visible comments authored by the signed-in user (library profile). */
+export async function listOwnComments(
+  userId: string,
+  limit = 50,
+): Promise<OwnLibraryCommentListResult> {
+  const supabase = createClient();
+  const safeLimit = Math.min(Math.max(limit, 1), 50);
+
+  const { data, error, count } = await communityFrom(supabase, "comments")
+    .select(OWN_COMMENT_SELECT, { count: "exact" })
+    .eq("user_id", userId)
+    .eq("status", "visible")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(safeLimit);
+
+  if (error) {
+    throw commentUnavailable();
+  }
+
+  const rows = (data as OwnCommentRow[] | null) ?? [];
+  return {
+    items: rows.map(mapOwnComment),
+    total: typeof count === "number" ? count : rows.length,
   };
 }
 

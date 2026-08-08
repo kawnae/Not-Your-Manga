@@ -1,13 +1,14 @@
 /**
  * Client theme preference helpers.
  *
- * THEME_STORAGE_KEY must stay identical to the key in
- * `public/theme-bootstrap.js` (pre-paint bootstrap cannot import this module).
+ * THEME_STORAGE_KEY must stay identical to the key in the pre-paint bootstrap
+ * in `src/routes/__root.tsx` (that inline script cannot import this module).
  */
 
 export type Theme = "light" | "dark";
+export type ThemePreference = Theme | "system";
 
-/** Keep in sync with `public/theme-bootstrap.js`. */
+/** Keep in sync with the inline bootstrap in `src/routes/__root.tsx`. */
 export const THEME_STORAGE_KEY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
@@ -30,6 +31,10 @@ export function isTheme(value: unknown): value is Theme {
   return value === "light" || value === "dark";
 }
 
+export function isThemePreference(value: unknown): value is ThemePreference {
+  return value === "system" || isTheme(value);
+}
+
 export function readStoredTheme(): Theme | null {
   if (typeof window === "undefined") return null;
 
@@ -39,6 +44,14 @@ export function readStoredTheme(): Theme | null {
   } catch {
     return null;
   }
+}
+
+export function readThemePreference(): ThemePreference {
+  if (typeof document !== "undefined") {
+    const active = document.documentElement.dataset.themePreference;
+    if (isThemePreference(active)) return active;
+  }
+  return readStoredTheme() ?? "system";
 }
 
 export function getSystemTheme(): Theme {
@@ -92,19 +105,28 @@ export function applyTheme(theme: Theme): void {
   syncThemeColorMeta(theme);
 }
 
-export function persistTheme(theme: Theme): void {
+export function persistTheme(preference: ThemePreference): void {
+  if (typeof document !== "undefined") {
+    const root = document.documentElement;
+    root.dataset.themePreference = preference;
+    if (preference === "system") root.style.colorScheme = "light dark";
+  }
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    if (preference === "system") {
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+    }
   } catch {
     // Storage may be unavailable (private mode, security errors).
   }
 }
 
-export function setThemePreference(theme: Theme): void {
-  applyTheme(theme);
-  persistTheme(theme);
+export function setThemePreference(preference: ThemePreference): void {
+  applyTheme(preference === "system" ? getSystemTheme() : preference);
+  persistTheme(preference);
 }
 
 function prefersReducedMotion(): boolean {
@@ -116,31 +138,22 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/**
- * Apply a theme with a short CSS colour fade on every device.
- * Reduced-motion users get an immediate change with no fade class.
- */
-export function setThemePreferenceWithTransition(theme: Theme): void {
-  if (typeof document === "undefined") {
-    setThemePreference(theme);
-    return;
-  }
-
+function applyResolvedThemeWithTransition(theme: Theme): void {
+  if (typeof document === "undefined") return;
   if (getDocumentTheme() === theme) return;
 
   if (prefersReducedMotion()) {
-    setThemePreference(theme);
+    applyTheme(theme);
     return;
   }
 
   const root = document.documentElement;
-
   root.classList.add(THEME_FADE_CLASS);
 
   // Commit the transition class before changing CSS variables.
   void root.offsetWidth;
 
-  setThemePreference(theme);
+  applyTheme(theme);
 
   if (fadeCleanupTimer !== null) {
     window.clearTimeout(fadeCleanupTimer);
@@ -150,4 +163,29 @@ export function setThemePreferenceWithTransition(theme: Theme): void {
     root.classList.remove(THEME_FADE_CLASS);
     fadeCleanupTimer = null;
   }, THEME_FADE_MS);
+}
+
+/**
+ * Apply a theme with a short CSS colour fade on every device.
+ * Reduced-motion users get an immediate change with no fade class.
+ */
+export function setThemePreferenceWithTransition(
+  preference: ThemePreference,
+): void {
+  const theme = preference === "system" ? getSystemTheme() : preference;
+
+  if (typeof document === "undefined") {
+    persistTheme(preference);
+    return;
+  }
+
+  if (getDocumentTheme() === theme && readThemePreference() === preference) {
+    return;
+  }
+
+  persistTheme(preference);
+  applyResolvedThemeWithTransition(theme);
+  if (preference === "system" && typeof document !== "undefined") {
+    document.documentElement.style.colorScheme = "light dark";
+  }
 }

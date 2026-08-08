@@ -35,6 +35,7 @@ import {
 import type {
   CommentListResult,
   CommunityAccessSummary,
+  OwnLibraryCommentListResult,
   OwnReportStatus,
   PublicComment,
 } from "./comment.types.ts";
@@ -91,6 +92,13 @@ export const listComments = createServerFn({ method: "POST" })
       runComment(() =>
         repository.listComments(data, context.authUser?.id ?? null),
       ),
+  );
+
+export const listOwnComments = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .handler(
+    async ({ context }): Promise<CommentResult<OwnLibraryCommentListResult>> =>
+      runComment(() => repository.listOwnComments(context.authUser.id)),
   );
 
 export const createComment = createServerFn({ method: "POST" })

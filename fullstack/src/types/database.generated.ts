@@ -678,6 +678,32 @@ export type Database = {
           },
         ]
       }
+      read_chapter_history: {
+        Row: {
+          chapter_id: string
+          first_read_at: string
+          user_id: string
+        }
+        Insert: {
+          chapter_id: string
+          first_read_at?: string
+          user_id: string
+        }
+        Update: {
+          chapter_id?: string
+          first_read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "read_chapter_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reading_progress: {
         Row: {
           chapter_id: string
@@ -1251,4 +1277,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

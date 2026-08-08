@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 
 import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
-import { ThemeToggle } from "./ThemeToggle";
 
 /** Minimal brand lockup for auth pages (no full site nav). */
 export function AuthPageHeader() {
@@ -21,10 +20,6 @@ export function AuthPageHeader() {
             className="text-[1.625rem] text-[var(--nav-foreground)]"
           />
         </Link>
-      </div>
-
-      <div className="absolute right-4 top-1/2 -translate-y-1/2 sm:right-6 lg:right-8">
-        <ThemeToggle className="text-[var(--nav-foreground)]" />
       </div>
     </header>
   );

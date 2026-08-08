@@ -20,6 +20,7 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminChaptersRouteImport } from './routes/admin.chapters'
 import { Route as AdminCommentsRouteImport } from './routes/admin.comments'
@@ -34,6 +35,7 @@ import { Route as AuthUpdatePasswordRouteImport } from './routes/auth.update-pas
 import { Route as DiscoverRandomRouteImport } from './routes/discover.random'
 import { Route as DiscoverThisWeekRouteImport } from './routes/discover.this-week'
 import { Route as AuthenticatedOnboardingProfileRouteImport } from './routes/_authenticated/onboarding.profile'
+import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedSettingsSecurityRouteImport } from './routes/_authenticated/settings.security'
 import { Route as MangaSlugIndexRouteImport } from './routes/manga.$slug.index'
 import { Route as MediaCoversCoverIdRouteImport } from './routes/media/covers.$coverId'
@@ -92,6 +94,11 @@ const SignUpRoute = SignUpRouteImport.update({
 const AuthenticatedLibraryRoute = AuthenticatedLibraryRouteImport.update({
   id: '/library',
   path: '/library',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -165,11 +172,17 @@ const AuthenticatedOnboardingProfileRoute =
     path: '/onboarding/profile',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSettingsIndexRoute =
+  AuthenticatedSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
 const AuthenticatedSettingsSecurityRoute =
   AuthenticatedSettingsSecurityRouteImport.update({
-    id: '/settings/security',
-    path: '/settings/security',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
 const MangaSlugIndexRoute = MangaSlugIndexRouteImport.update({
   id: '/manga/$slug/',
@@ -204,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/library': typeof AuthenticatedLibraryRoute
+  '/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/admin/chapters': typeof AdminChaptersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/manga': typeof AdminMangaRoute
@@ -221,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
   '/media/pages/$pageId': typeof MediaPagesPageIdRoute
+  '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -251,6 +266,7 @@ export interface FileRoutesByTo {
   '/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
   '/media/pages/$pageId': typeof MediaPagesPageIdRoute
+  '/settings': typeof AuthenticatedSettingsIndexRoute
   '/manga/$slug': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -267,6 +283,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/admin/chapters': typeof AdminChaptersRoute
   '/admin/comments': typeof AdminCommentsRoute
   '/admin/manga': typeof AdminMangaRoute
@@ -284,6 +301,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/security': typeof AuthenticatedSettingsSecurityRoute
   '/media/covers/$coverId': typeof MediaCoversCoverIdRoute
   '/media/pages/$pageId': typeof MediaPagesPageIdRoute
+  '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/manga/$slug/': typeof MangaSlugIndexRoute
   '/manga/$slug/chapter/$chapterId': typeof MangaSlugChapterChapterIdRoute
 }
@@ -300,6 +318,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/library'
+    | '/settings'
     | '/admin/chapters'
     | '/admin/comments'
     | '/admin/manga'
@@ -317,6 +336,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/media/covers/$coverId'
     | '/media/pages/$pageId'
+    | '/settings/'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesByTo: FileRoutesByTo
@@ -347,6 +367,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/media/covers/$coverId'
     | '/media/pages/$pageId'
+    | '/settings'
     | '/manga/$slug'
     | '/manga/$slug/chapter/$chapterId'
   id:
@@ -362,6 +383,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/_authenticated/library'
+    | '/_authenticated/settings'
     | '/admin/chapters'
     | '/admin/comments'
     | '/admin/manga'
@@ -379,6 +401,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/security'
     | '/media/covers/$coverId'
     | '/media/pages/$pageId'
+    | '/_authenticated/settings/'
     | '/manga/$slug/'
     | '/manga/$slug/chapter/$chapterId'
   fileRoutesById: FileRoutesById
@@ -484,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLibraryRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -582,12 +612,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOnboardingProfileRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings/': {
+      id: '/_authenticated/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
     '/_authenticated/settings/security': {
       id: '/_authenticated/settings/security'
-      path: '/settings/security'
+      path: '/security'
       fullPath: '/settings/security'
       preLoaderRoute: typeof AuthenticatedSettingsSecurityRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSettingsRoute
     }
     '/manga/$slug/': {
       id: '/manga/$slug/'
@@ -620,16 +657,31 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedSettingsRouteChildren {
+  AuthenticatedSettingsSecurityRoute: typeof AuthenticatedSettingsSecurityRoute
+  AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+}
+
+const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
+  AuthenticatedSettingsSecurityRoute: AuthenticatedSettingsSecurityRoute,
+  AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+}
+
+const AuthenticatedSettingsRouteWithChildren =
+  AuthenticatedSettingsRoute._addFileChildren(
+    AuthenticatedSettingsRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
   AuthenticatedOnboardingProfileRoute: typeof AuthenticatedOnboardingProfileRoute
-  AuthenticatedSettingsSecurityRoute: typeof AuthenticatedSettingsSecurityRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
   AuthenticatedOnboardingProfileRoute: AuthenticatedOnboardingProfileRoute,
-  AuthenticatedSettingsSecurityRoute: AuthenticatedSettingsSecurityRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

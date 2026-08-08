@@ -121,8 +121,8 @@ export function SecuritySettingsPanel({
       return;
     }
     await navigate({
-      to: "/settings/security",
-      search: { enroll: undefined },
+      to: "/settings",
+      search: { tab: "security", enroll: undefined },
       replace: true,
     });
   }
@@ -608,7 +608,7 @@ export function SecuritySettingsPanel({
                     type="text"
                     readOnly
                     value={enrollment.secret}
-                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-wide text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-wide text-foreground focus:border-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
                     aria-describedby="totp-secret-hint"
                   />
                   <p
@@ -641,14 +641,14 @@ export function SecuritySettingsPanel({
                       }
                       placeholder="000000"
                       required
-                      className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-[0.3em] text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                      className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 font-meta text-sm tracking-[0.3em] text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="submit"
                       disabled={pending || enrollCode.length !== 6}
-                      className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+                      className="inline-flex h-10 items-center justify-center rounded-md border border-panel-border bg-foreground px-4 text-sm font-medium text-background transition hover:bg-foreground/90 disabled:opacity-60"
                     >
                       {pending ? "Verifying…" : "Verify and enable"}
                     </button>
@@ -687,7 +687,7 @@ export function SecuritySettingsPanel({
                     value={deviceName}
                     onChange={(e) => setDeviceName(e.target.value)}
                     placeholder="iPhone Authenticator"
-                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                    className="h-11 w-full rounded-md border border-panel-border bg-panel-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
                   />
                   <p className="text-xs text-muted-foreground">
                     Leave blank to use a unique name such as “Authenticator 2”.
@@ -697,7 +697,7 @@ export function SecuritySettingsPanel({
                   <button
                     type="submit"
                     disabled={pending || Boolean(pendingServerFactor)}
-                    className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-md border border-panel-border bg-foreground px-4 text-sm font-medium text-background transition hover:bg-foreground/90 disabled:opacity-60"
                   >
                     {pending ? "Starting…" : "Continue"}
                   </button>

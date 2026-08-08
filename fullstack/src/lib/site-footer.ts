@@ -13,7 +13,7 @@ const FOOTER_EXCLUDED_PREFIXES = [
   "/forgot-password",
   "/auth",
   "/onboarding",
-  "/settings/security",
+  "/settings",
   "/admin",
   "/media",
   "/healthz",

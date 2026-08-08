@@ -179,8 +179,8 @@ describe("recovery and MFA route decisions", () => {
       }),
       {
         action: "redirect",
-        to: "/settings/security",
-        search: { enroll: "1" },
+        to: "/settings",
+        search: { tab: "security", enroll: "1" },
       },
     );
     assert.equal(safeMfaReturnPath("/auth/mfa", "/library"), "/library");

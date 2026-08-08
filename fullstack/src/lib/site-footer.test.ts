@@ -38,6 +38,7 @@ describe("site footer visibility", () => {
       "/forgot-password",
       "/auth/callback",
       "/onboarding/profile",
+      "/settings",
       "/settings/security",
       "/admin",
       "/admin/sign-in",

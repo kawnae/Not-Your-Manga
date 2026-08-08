@@ -44,6 +44,7 @@ import type {
   PublicChapterReader,
   PublicChapterSummary,
   PublicGenre,
+  PublicLibraryActivity,
   PublicLibraryItem,
   PublicLibraryProgress,
   PublicMangaCard,
@@ -818,6 +819,54 @@ export async function listLibraryForUser(
   }
 
   return items;
+}
+
+export async function getLibraryActivityForUser(
+  userId: string,
+): Promise<PublicLibraryActivity> {
+  const supabase = createClient();
+
+  const [profileResult, chaptersResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("created_at")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("read_chapter_history")
+      .select("chapter_id", { count: "exact", head: true })
+      .eq("user_id", userId),
+  ]);
+
+  if (profileResult.error) {
+    throw mapCatalogueDbError(profileResult.error, "manga");
+  }
+  const ledgerMissing =
+    chaptersResult.error?.code === "42P01" ||
+    chaptersResult.error?.code === "PGRST205";
+  if (chaptersResult.error && !ledgerMissing) {
+    throw mapCatalogueDbError(chaptersResult.error, "chapter");
+  }
+
+  let chaptersRead = chaptersResult.count ?? 0;
+  if (ledgerMissing) {
+    // Keep the page usable during a rolling deploy. The migration backfills
+    // these rows before the immutable ledger becomes the source of truth.
+    const fallbackResult = await supabase
+      .from("reading_progress")
+      .select("chapter_id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("completed", true);
+    if (fallbackResult.error) {
+      throw mapCatalogueDbError(fallbackResult.error, "chapter");
+    }
+    chaptersRead = fallbackResult.count ?? 0;
+  }
+
+  return {
+    chaptersRead: Math.max(0, chaptersRead),
+    memberSince: profileResult.data?.created_at ?? null,
+  };
 }
 
 export async function isMangaBookmarked(

@@ -1,59 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   createFileRoute,
   Link,
   redirect,
-  useNavigate,
-  useRouteContext,
-  useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  Search,
-  SlidersHorizontal,
-  LayoutGrid,
-  List,
-  UserRoundPen,
-  BookOpen,
-  Settings,
-  Save,
-  Menu,
-  X,
+  History,
+  LayoutDashboard,
+  LibraryBig,
+  MessageSquareText,
+  type LucideIcon,
 } from "lucide-react";
+
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CommunityStatusBanner } from "@/components/community/CommunityStatusBanner";
+import { LibraryActivityMeta } from "@/components/library/LibraryActivityMeta";
+import { LibraryCommentsTab } from "@/components/library/LibraryCommentsTab";
+import { LibraryHistoryTab } from "@/components/library/LibraryHistoryTab";
+import { LibraryListTab } from "@/components/library/LibraryListTab";
+import { LibraryProfileHeader } from "@/components/library/LibraryProfileHeader";
+import { LibraryStatusBreakdown } from "@/components/library/LibraryStatusBreakdown";
+import { LibraryTypeBreakdown } from "@/components/library/LibraryTypeBreakdown";
+import { OrbitalLoader } from "@/components/ui/orbital-loader";
 import {
-  SecuritySettingsPanel,
-  type SecuritySettingsLoadResult,
-} from "@/components/security/SecuritySettingsPanel";
-import {
+  getLibraryActivity,
   listLibrary,
-  listPublicGenres,
 } from "@/features/catalogue/public-catalogue.functions";
-import type {
-  PublicGenre,
-  PublicLibraryItem,
-} from "@/features/catalogue/public-catalogue.types";
+import { listOwnComments } from "@/features/community/comment.functions";
+import type { OwnLibraryCommentListResult } from "@/features/community/comment.types";
+import {
+  deriveLibraryHistory,
+  deriveLibraryProfileStats,
+  parseLibraryTab,
+  type LibraryTab,
+} from "@/features/library/library-profile";
 import { useAuth } from "@/lib/auth";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
-import {
-  checkUsernameAvailability,
-  requireUser,
-  updateCurrentUserProfile,
-} from "@/lib/auth.functions";
-import { getSecuritySettings } from "@/lib/auth/mfa.functions";
-import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
+import { requireUser } from "@/lib/auth.functions";
+import { cn } from "@/lib/utils";
 
-function sidebarFromTab(tab: string | undefined) {
-  if (tab === "edit-profile") return "Edit Profile";
-  if (tab === "security") return "Security Settings";
-  return "My Library";
-}
+const EMPTY_COMMENTS: OwnLibraryCommentListResult = { items: [], total: 0 };
 
 export const Route = createFileRoute("/_authenticated/library")({
   ssr: true,
-  // Tab search must not re-run the loader — sidebar switches are optimistic.
+  // Tab search must not re-run the loader — tab switches are optimistic via URL.
   loaderDeps: () => ({}),
   staleTime: 30_000,
   loader: async () => {
@@ -69,898 +61,180 @@ export const Route = createFileRoute("/_authenticated/library")({
       });
     }
 
-    const [libraryResult, genresResult, securityResult] = await Promise.all([
+    const [libraryResult, activityResult, commentsResult] = await Promise.all([
       listLibrary(),
-      listPublicGenres(),
-      getSecuritySettings(),
+      getLibraryActivity(),
+      listOwnComments(),
     ]);
 
     if (!libraryResult.ok) {
       throw new Error(libraryResult.error.message);
     }
-    if (!genresResult.ok) {
-      throw new Error(genresResult.error.message);
+    if (!activityResult.ok) {
+      throw new Error(activityResult.error.message);
     }
 
     return {
       user: userResult.user,
       library: libraryResult.data,
-      genres: genresResult.data,
-      securitySettings: securityResult as SecuritySettingsLoadResult,
+      activity: activityResult.data,
+      comments: commentsResult.ok ? commentsResult.data : EMPTY_COMMENTS,
     };
   },
-  validateSearch: (search: Record<string, unknown>) => ({
-    tab: typeof search.tab === "string" ? search.tab : undefined,
-  }),
-  head: () => ({
-    meta: [
-      { title: "My Library — NotYourManga" },
-      {
-        name: "description",
-        content:
-          "Your personal manga library. Track what you're reading, what you've completed, and what's on your list.",
-      },
-      { property: "og:title", content: "My Library — NotYourManga" },
-      { name: "robots", content: NOINDEX_ROBOTS },
-    ],
-    links: [{ rel: "canonical", href: toAbsolutePublicUrl("/library") }],
-  }),
+  validateSearch: (search: Record<string, unknown>): { tab?: LibraryTab } => {
+    if (search.tab === undefined || search.tab === null || search.tab === "") {
+      return { tab: undefined };
+    }
+    return { tab: parseLibraryTab(search.tab) };
+  },
+  head: ({ match }) => {
+    const tab = parseLibraryTab(match.search.tab);
+    const title =
+      tab === "summary"
+        ? "Library overview — NotYourManga"
+        : tab === "history"
+          ? "Reading history — NotYourManga"
+          : tab === "comments"
+            ? "Your comments — NotYourManga"
+            : "My Library — NotYourManga";
+    return {
+      meta: [
+        { title },
+        {
+          name: "description",
+          content:
+            "Your personal manga library. Track what you're reading, what you've completed, and what's on your list.",
+        },
+        { property: "og:title", content: title },
+        { name: "robots", content: NOINDEX_ROBOTS },
+      ],
+      links: [{ rel: "canonical", href: toAbsolutePublicUrl("/library") }],
+    };
+  },
   component: LibraryPage,
 });
 
-const sidebarItems = [
-  { label: "My Library", icon: BookOpen },
-  { label: "Edit Profile", icon: UserRoundPen },
-  { label: "Security Settings", icon: Settings },
-] as const;
-
-const libraryTabs = ["All", "Reading", "Completed"] as const;
-const sortOptions = [
-  "Recently updated",
-  "Recently added",
-  "Recently read",
-] as const;
-
-function libraryStats(items: PublicLibraryItem[]) {
-  const inProgress = items.filter((item) => item.progress).length;
-  return [
-    { label: "Titles", value: String(items.length) },
-    { label: "In progress", value: String(inProgress) },
-  ];
-}
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 function LibraryPage() {
   const loaderData = Route.useLoaderData();
-  const { library, genres, user: loaderUser, securitySettings } = loaderData;
+  const { activity, library, user: loaderUser, comments } = loaderData;
   const { user: authUser } = useAuth();
   const user = authUser ?? loaderUser;
-  const stats = libraryStats(library);
-  const navigate = useNavigate({ from: Route.fullPath });
   const { tab: searchTab } = Route.useSearch();
-  const isAdmin = useRouteContext({
-    from: "__root__",
-    select: (ctx) => ctx.routeAccess.admin,
+  const tab = parseLibraryTab(searchTab);
+  const isTabLoading = useRouterState({
+    select: (state) =>
+      state.isLoading &&
+      state.location.pathname === "/library" &&
+      state.resolvedLocation?.pathname === "/library",
   });
-  const [activeTab, setActiveTab] =
-    useState<(typeof libraryTabs)[number]>("All");
-  const [activeSort, setActiveSort] =
-    useState<(typeof sortOptions)[number]>("Recently updated");
-  const [view, setView] = useState<"grid" | "list">("grid");
-  // Optimistic local tab (same pattern as /information) — URL syncs after paint.
-  const [activeSidebar, setActiveSidebar] = useState(() =>
-    sidebarFromTab(searchTab),
+  const stats = useMemo(
+    () => deriveLibraryProfileStats(library, comments.total),
+    [library, comments.total],
   );
-  const [query, setQuery] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
-  const [minRating, setMinRating] = useState(0);
-  const isEditProfile = activeSidebar === "Edit Profile";
-  const isSecuritySettings = activeSidebar === "Security Settings";
+  const history = useMemo(() => deriveLibraryHistory(library), [library]);
 
-  useEffect(() => {
-    setActiveSidebar(sidebarFromTab(searchTab));
-  }, [searchTab]);
-
-  function selectSidebar(label: string) {
-    if (label === activeSidebar) return;
-    setActiveSidebar(label);
-    void navigate({
-      search: (prev) => ({
-        ...prev,
-        tab:
-          label === "Edit Profile"
-            ? "edit-profile"
-            : label === "Security Settings"
-              ? "security"
-              : undefined,
-      }),
-      replace: true,
-    });
-  }
-
-  const activeFilterCount = selectedGenres.length + (minRating > 0 ? 1 : 0);
-
-  const titles = useMemo(() => {
-    let items = [...library];
-
-    if (activeTab === "Reading") {
-      items = items.filter((item) => item.progress && !item.progress.completed);
-    } else if (activeTab === "Completed") {
-      items = items.filter((item) => item.progress?.completed);
-    }
-
-    const q = query.trim().toLowerCase();
-    items = items.filter((item) => {
-      const m = item.manga;
-      if (q) {
-        const hit =
-          m.title.toLowerCase().includes(q) ||
-          m.author.toLowerCase().includes(q) ||
-          m.genres.some((g: PublicGenre) => g.name.toLowerCase().includes(q));
-        if (!hit) return false;
-      }
-      if (
-        selectedGenres.length &&
-        !selectedGenres.every((g) =>
-          m.genres.some((mg: PublicGenre) => mg.name === g),
-        )
-      ) {
-        return false;
-      }
-      if (minRating > 0) {
-        if (m.ratingAverage == null || m.ratingAverage < minRating) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    items.sort((a, b) => {
-      if (activeSort === "Recently added") {
-        return (b.bookmarkedAt ?? "").localeCompare(a.bookmarkedAt ?? "");
-      }
-      if (activeSort === "Recently read") {
-        const aTime = a.progress?.updatedAt ?? "";
-        const bTime = b.progress?.updatedAt ?? "";
-        return bTime.localeCompare(aTime);
-      }
-      const aUpdated = a.manga.latestChapter?.publishedAt ?? "";
-      const bUpdated = b.manga.latestChapter?.publishedAt ?? "";
-      return bUpdated.localeCompare(aUpdated);
-    });
-
-    return items;
-  }, [library, activeTab, query, selectedGenres, minRating, activeSort]);
-
-  function toggle<T extends string>(
-    setter: (v: string[]) => void,
-    list: string[],
-    v: T,
-  ) {
-    setter(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  }
-
-  function clearFilters() {
-    setSelectedGenres([]);
-    setMinRating(0);
-  }
+  const tabs: ReadonlyArray<{
+    key: LibraryTab;
+    label: string;
+    Icon: LucideIcon;
+  }> = [
+    { key: "summary", label: "Overview", Icon: LayoutDashboard },
+    { key: "list", label: `List ${stats.totals.titles}`, Icon: LibraryBig },
+    { key: "history", label: "History", Icon: History },
+    {
+      key: "comments",
+      label: `Comments ${stats.totals.comments}`,
+      Icon: MessageSquareText,
+    },
+  ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-transparent text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-4">
+      <div className="library-monochrome flex flex-1 flex-col">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
           <CommunityStatusBanner />
         </div>
-        {/* Profile banner */}
-        <section className="rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-              <div
-                aria-hidden
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-full text-xl font-semibold text-primary-foreground sm:h-20 sm:w-20 sm:text-2xl"
-                style={{
-                  background:
-                    "linear-gradient(135deg, var(--primary), var(--accent))",
-                }}
-              >
-                {user.initial}
-              </div>
-              <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold sm:text-2xl">
-                  {user.username ? `@${user.username}` : "Choose a username"}
-                </h1>
-                <p className="mt-1 font-meta text-xs text-muted-foreground sm:text-sm">
-                  {user.email}
-                </p>
-              </div>
-            </div>
 
-            <dl className="grid grid-cols-2 gap-4 sm:gap-6 lg:border-l lg:border-panel-border lg:pl-8">
-              {stats.map((s) => (
-                <div key={s.label} className="min-w-0">
-                  <dt className="font-meta text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                    {s.label}
-                  </dt>
-                  <dd className="mt-1 text-lg font-semibold text-foreground sm:text-xl">
-                    {s.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
+        <LibraryProfileHeader user={user} stats={stats} />
 
-        {/* Mobile sidebar toggle */}
-        <div className="mt-6 lg:hidden">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md border border-panel-border bg-panel-muted px-3 py-2 text-sm text-foreground"
+        <div className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 sm:px-6 lg:px-8">
+          <nav
+            className="grid grid-cols-4 border-b border-border"
+            aria-label="Library sections"
           >
-            <Menu className="h-4 w-4" strokeWidth={1.5} />
-            Profile menu
-          </button>
-        </div>
-
-        <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* Sidebar (desktop) */}
-          <aside className="hidden lg:block">
-            <nav className="sticky top-20 rounded-xl border border-panel-border bg-panel p-2">
-              <SidebarList active={activeSidebar} onSelect={selectSidebar} />
-            </nav>
-          </aside>
-
-          {/* Sidebar (mobile drawer) */}
-          {sidebarOpen && (
-            <div className="fixed inset-0 z-40 lg:hidden">
-              <div
-                className="absolute inset-0 bg-[rgb(var(--overlay)/0.6)]"
-                onClick={() => setSidebarOpen(false)}
-              />
-              <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] overflow-y-auto border-r border-panel-border bg-panel p-3">
-                <div className="mb-2 flex items-center justify-between px-2 py-1">
-                  <span className="text-sm font-semibold">Profile</span>
-                  <button
-                    aria-label="Close menu"
-                    onClick={() => setSidebarOpen(false)}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-panel-hover hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
-                </div>
-                <SidebarList
-                  active={activeSidebar}
-                  onSelect={(l) => {
-                    selectSidebar(l);
-                    setSidebarOpen(false);
-                  }}
+            {tabs.map(({ key, label, Icon }) => (
+              <Link
+                key={key}
+                to="/library"
+                search={{ tab: key }}
+                replace
+                aria-current={tab === key ? "page" : undefined}
+                data-active={tab === key ? "true" : undefined}
+                className={cn(
+                  "nym-info-nav-link group relative flex min-h-12 min-w-0 items-center justify-center overflow-hidden px-1 py-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-inset dark:focus-visible:ring-neutral-500 sm:px-3 sm:text-sm",
+                  tab === key
+                    ? "font-bold text-foreground"
+                    : "text-muted-foreground hover:font-bold hover:text-foreground",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="nym-info-nav-link__underline absolute inset-x-0 bottom-0 h-0.5 bg-primary"
                 />
-              </aside>
-            </div>
-          )}
+                <span
+                  aria-hidden
+                  className="nym-info-nav-link__icon relative z-10"
+                >
+                  <Icon
+                    className="nym-info-nav-link__icon-glyph"
+                    strokeWidth={1.75}
+                  />
+                </span>
+                <span className="relative z-10 truncate">{label}</span>
+              </Link>
+            ))}
+          </nav>
 
-          {/* Main */}
-          <main id="main-content" className="min-w-0">
-            <header className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold sm:text-3xl">
-                  {isEditProfile
-                    ? "Edit Profile"
-                    : isSecuritySettings
-                      ? "Security Settings"
-                      : "My Library"}
-                </h2>
-                <p className="mt-1 font-meta text-sm text-muted-foreground">
-                  {isEditProfile
-                    ? "Update your public username and private account details."
-                    : isSecuritySettings
-                      ? isAdmin
-                        ? "Admin account security is managed in the admin portal."
-                        : "Manage multi-factor authentication and signed-in devices."
-                      : `${titles.length} titles in your library`}
-                </p>
+          <div className="pt-8" aria-busy={isTabLoading || undefined}>
+            {isTabLoading ? (
+              <div className="grid min-h-80 place-items-center">
+                <OrbitalLoader />
               </div>
-            </header>
-
-            {isEditProfile ? (
-              <LibraryProfileEditor />
-            ) : isSecuritySettings ? (
-              isAdmin ? (
-                <section className="mt-6 rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
-                  <h3 className="text-lg font-semibold text-foreground">
-                    Use the admin portal
-                  </h3>
-                  <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-                    Because this account has admin access, MFA and signed-in
-                    devices are managed in the admin security page instead of
-                    here.
-                  </p>
-                  <Link
-                    to="/admin/security"
-                    search={{ enroll: undefined }}
-                    className="mt-5 inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                  >
-                    Open admin security
-                  </Link>
-                </section>
-              ) : (
-                <SecuritySettingsPanel
-                  showIntro={false}
-                  initialResult={securitySettings}
-                />
-              )
-            ) : (
-              <>
-                {/* Tabs */}
-                <div className="mt-5 -mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-                  {libraryTabs.map((t) => {
-                    const isActive = t === activeTab;
-                    return (
-                      <button
-                        key={t}
-                        onClick={() => setActiveTab(t)}
-                        className={
-                          "whitespace-nowrap rounded-md px-3.5 py-1.5 font-meta text-sm transition " +
-                          (isActive
-                            ? "bg-secondary/15 text-secondary"
-                            : "text-muted-foreground hover:bg-panel-hover hover:text-foreground")
-                        }
-                      >
-                        {t}
-                      </button>
-                    );
-                  })}
+            ) : tab === "summary" ? (
+              <div className="grid items-stretch md:grid-cols-2 xl:grid-cols-3">
+                <div className="md:border-r md:border-border">
+                  <LibraryStatusBreakdown stats={stats} />
                 </div>
-
-                {/* Search + filters row */}
-                <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto]">
-                  <div className="relative min-w-0">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="search"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search titles in your library…"
-                      className="h-10 w-full rounded-md border border-panel-border bg-panel-muted pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-                    />
-                  </div>
-                  <button
-                    onClick={() => setFiltersOpen((v) => !v)}
-                    aria-expanded={filtersOpen}
-                    className={
-                      "inline-flex h-10 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition " +
-                      (filtersOpen || activeFilterCount > 0
-                        ? "border-secondary/50 bg-secondary/10 text-secondary"
-                        : "border-panel-border bg-panel-muted text-foreground hover:border-secondary/40 hover:text-secondary")
-                    }
-                  >
-                    <SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} />
-                    Advanced filters
-                    {activeFilterCount > 0 && (
-                      <span className="ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
+                <div className="border-t border-border md:border-t-0 xl:border-r">
+                  <LibraryTypeBreakdown stats={stats} />
                 </div>
-
-                {filtersOpen && (
-                  <div className="mt-4 space-y-5 rounded-xl border border-panel-border bg-panel p-4 sm:p-5">
-                    <FilterGroup label="Genres">
-                      <div className="flex flex-wrap gap-2">
-                        {genres.map((g: PublicGenre) => {
-                          const on = selectedGenres.includes(g.name);
-                          return (
-                            <button
-                              key={g.id}
-                              type="button"
-                              onClick={() =>
-                                toggle(
-                                  setSelectedGenres,
-                                  selectedGenres,
-                                  g.name,
-                                )
-                              }
-                              className={
-                                "rounded-full border px-3 py-1 font-meta text-xs transition " +
-                                (on
-                                  ? "border-accent/50 bg-secondary/15 text-secondary"
-                                  : "border-panel-border bg-panel-muted text-muted-foreground hover:text-foreground")
-                              }
-                            >
-                              {g.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </FilterGroup>
-
-                    <div className="grid gap-5 sm:grid-cols-1">
-                      <FilterGroup
-                        label={`Min rating: ${minRating.toFixed(1)}`}
-                      >
-                        <input
-                          type="range"
-                          min={0}
-                          max={5}
-                          step={0.5}
-                          value={minRating}
-                          onChange={(e) => setMinRating(Number(e.target.value))}
-                          className="w-full accent-primary"
-                        />
-                      </FilterGroup>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <p className="font-meta text-xs text-muted-foreground">
-                        {activeFilterCount} filter
-                        {activeFilterCount === 1 ? "" : "s"} applied
-                      </p>
-                      <button
-                        type="button"
-                        onClick={clearFilters}
-                        className="rounded-md border border-panel-border bg-panel-muted px-3 py-1.5 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
-                      >
-                        Clear all
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Sort + view toggle */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap gap-2">
-                    {sortOptions.map((s) => {
-                      const isActive = s === activeSort;
-                      return (
-                        <button
-                          key={s}
-                          onClick={() => setActiveSort(s)}
-                          className={
-                            "rounded-full border px-3 py-1 font-meta text-xs transition " +
-                            (isActive
-                              ? "border-secondary/50 bg-secondary/10 text-secondary"
-                              : "border-panel-border bg-panel-muted text-muted-foreground hover:text-foreground")
-                          }
-                        >
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-1 rounded-md border border-panel-border bg-panel-muted p-1">
-                    <button
-                      aria-label="Grid view"
-                      onClick={() => setView("grid")}
-                      className={
-                        "rounded p-1.5 transition " +
-                        (view === "grid"
-                          ? "bg-secondary/15 text-secondary"
-                          : "text-muted-foreground hover:text-foreground")
-                      }
-                    >
-                      <LayoutGrid className="h-4 w-4" strokeWidth={1.5} />
-                    </button>
-                    <button
-                      aria-label="List view"
-                      onClick={() => setView("list")}
-                      className={
-                        "rounded p-1.5 transition " +
-                        (view === "list"
-                          ? "bg-secondary/15 text-secondary"
-                          : "text-muted-foreground hover:text-foreground")
-                      }
-                    >
-                      <List className="h-4 w-4" strokeWidth={1.5} />
-                    </button>
-                  </div>
+                <div className="border-t border-border md:col-span-2 xl:col-span-1 xl:border-t-0">
+                  <LibraryActivityMeta activity={activity} stats={stats} />
                 </div>
+              </div>
+            ) : null}
 
-                {titles.length === 0 ? (
-                  <div className="mt-6 rounded-xl border border-panel-border bg-panel p-10 text-center">
-                    <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
-                      {library.length === 0 ? "Empty library" : "No matches"}
-                    </p>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {library.length === 0
-                        ? "Bookmark titles from the catalogue to see them here."
-                        : "Try adjusting your search or filters."}
-                    </p>
-                    {library.length === 0 ? (
-                      <Link
-                        to="/"
-                        className="mt-4 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                      >
-                        Browse catalogue
-                      </Link>
-                    ) : null}
-                  </div>
-                ) : view === "grid" ? (
-                  <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-                    {titles.map((item) => (
-                      <li key={item.manga.id}>
-                        <LibraryCard item={item} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <ul className="mt-6 divide-y divide-panel-border rounded-xl border border-panel-border bg-panel">
-                    {titles.map((item) => (
-                      <li key={item.manga.id}>
-                        <LibraryRow item={item} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </main>
+            {!isTabLoading && tab === "list" ? (
+              <LibraryListTab items={library} />
+            ) : null}
+
+            {!isTabLoading && tab === "history" ? (
+              <LibraryHistoryTab entries={history} />
+            ) : null}
+
+            {!isTabLoading && tab === "comments" ? (
+              <LibraryCommentsTab
+                comments={comments.items}
+                total={comments.total}
+              />
+            ) : null}
+          </div>
         </div>
       </div>
+
       <SiteFooter />
     </div>
-  );
-}
-
-function SidebarList({
-  active,
-  onSelect,
-}: {
-  active: string;
-  onSelect: (label: string) => void;
-}) {
-  return (
-    <ul className="flex flex-col gap-0.5">
-      {sidebarItems.map((item) => {
-        const Icon = item.icon;
-        const isActive = active === item.label;
-        return (
-          <li key={item.label}>
-            <button
-              onClick={() => onSelect(item.label)}
-              className={
-                "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left font-meta text-sm transition " +
-                (isActive
-                  ? "bg-secondary/15 text-secondary"
-                  : "text-muted-foreground hover:bg-panel-hover hover:text-foreground")
-              }
-            >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-              <span className="truncate">{item.label}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function LibraryCard({ item }: { item: PublicLibraryItem }) {
-  const { manga, progress } = item;
-  const latest = manga.latestChapter;
-  return (
-    <Link
-      to="/manga/$slug"
-      params={{ slug: manga.slug }}
-      className="group block"
-    >
-      <div className="overflow-hidden rounded-md bg-panel-subtle">
-        <div className="aspect-[3/4] w-full overflow-hidden">
-          {manga.coverUrl ? (
-            <img
-              src={manga.coverUrl}
-              alt={manga.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.02]"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-panel-subtle font-meta text-[10px] text-muted-foreground">
-              No cover
-            </div>
-          )}
-        </div>
-        {progress ? (
-          <div className="h-0.5 w-full bg-panel-hover">
-            <div className="h-full bg-primary" style={{ width: "100%" }} />
-          </div>
-        ) : null}
-      </div>
-      <div className="mt-2.5 space-y-1">
-        <h3 className="line-clamp-2 text-sm font-medium text-foreground group-hover:text-secondary">
-          {manga.title}
-        </h3>
-        <p className="font-meta text-[11px] text-muted-foreground">
-          {progress
-            ? `Ch. ${progress.chapterNumber} · p. ${progress.lastPageNumber}`
-            : latest
-              ? `Ch. ${latest.chapterNumber}`
-              : "No chapters yet"}
-        </p>
-        <p className="font-meta text-[11px] text-muted-foreground">
-          Updated{" "}
-          {formatDate(
-            progress?.updatedAt ?? latest?.publishedAt ?? item.bookmarkedAt,
-          )}
-        </p>
-      </div>
-    </Link>
-  );
-}
-
-function LibraryRow({ item }: { item: PublicLibraryItem }) {
-  const { manga, progress } = item;
-  const latest = manga.latestChapter;
-  return (
-    <Link
-      to="/manga/$slug"
-      params={{ slug: manga.slug }}
-      className="flex items-center gap-4 p-3 transition hover:bg-panel-hover/80"
-    >
-      <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-panel-subtle">
-        {manga.coverUrl ? (
-          <img
-            src={manga.coverUrl}
-            alt={manga.title}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-panel-subtle font-meta text-[8px] text-muted-foreground">
-            —
-          </div>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="truncate text-sm font-medium text-foreground">
-          {manga.title}
-        </h3>
-        <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
-          {manga.author} ·{" "}
-          {manga.genres
-            .slice(0, 2)
-            .map((g) => g.name)
-            .join(", ")}
-        </p>
-      </div>
-      <div className="hidden text-right sm:block">
-        <p className="font-meta text-xs text-foreground">
-          {progress
-            ? `Ch. ${progress.chapterNumber}`
-            : latest
-              ? `Ch. ${latest.chapterNumber}`
-              : "—"}
-        </p>
-        <p className="font-meta text-[11px] text-muted-foreground">
-          {formatDate(
-            progress?.updatedAt ?? latest?.publishedAt ?? item.bookmarkedAt,
-          )}
-        </p>
-      </div>
-    </Link>
-  );
-}
-
-function FilterGroup({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <p className="mb-2 font-meta text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      {children}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="font-meta text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-      <div className="[&_input]:border-panel-border [&_input]:bg-panel-muted [&_input]:text-foreground [&_select]:border-panel-border [&_select]:bg-panel-muted [&_select]:text-foreground [&_textarea]:border-panel-border [&_textarea]:bg-panel-muted [&_textarea]:text-foreground">
-        {children}
-      </div>
-    </label>
-  );
-}
-
-function LibraryProfileEditor() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [usernameHint, setUsernameHint] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    if (!user) return;
-    setUsername(user.username ?? "");
-    setEmail(user.email);
-  }, [user]);
-
-  async function onUsernameBlur() {
-    if (!username.trim() || username === user?.username) {
-      setUsernameHint(null);
-      return;
-    }
-    const result = await checkUsernameAvailability({
-      data: { username },
-    });
-    setUsernameHint(
-      result.available
-        ? "Username is available."
-        : (result.reason ?? "That username is taken"),
-    );
-  }
-
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!username.trim() || pending) return;
-
-    setPending(true);
-    setError(null);
-    setSaved(false);
-
-    try {
-      const result = await updateCurrentUserProfile({
-        data: {
-          username,
-        },
-      });
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
-      setUsername(result.user.username ?? "");
-      setEmail(result.user.email);
-      setSaved(true);
-      await queryClient.invalidateQueries();
-      invalidateRouteAccessCache();
-      await router.invalidate();
-      setTimeout(() => setSaved(false), 2000);
-    } catch {
-      setError("Could not save your profile. Please try again.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <section className="mt-6 rounded-2xl border border-panel-border bg-panel p-5 sm:p-7">
-      <div className="flex items-center gap-5">
-        <div
-          aria-hidden
-          className="grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-semibold text-primary-foreground"
-          style={{
-            background:
-              "linear-gradient(135deg, var(--primary), var(--accent))",
-          }}
-        >
-          {user?.initial ?? "?"}
-        </div>
-        <div className="min-w-0">
-          <p className="text-lg font-semibold">
-            {username ? `@${username}` : "Choose a username"}
-          </p>
-          <p className="mt-0.5 truncate font-meta text-xs text-muted-foreground">
-            {email || "you@example.com"}
-          </p>
-          <button
-            type="button"
-            className="mt-2 rounded-md border border-panel-border bg-panel-muted px-3 py-1 font-meta text-xs text-foreground transition hover:border-secondary/40 hover:text-secondary"
-          >
-            Change avatar
-          </button>
-        </div>
-      </div>
-
-      <form className="mt-8 grid gap-5 sm:grid-cols-2" onSubmit={onSubmit}>
-        <Field label="Username">
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            onBlur={() => {
-              void onUsernameBlur();
-            }}
-            className="input-base"
-            placeholder="reader_01"
-            autoComplete="username"
-            required
-          />
-          {usernameHint ? (
-            <p className="mt-1 font-meta text-[11px] text-muted-foreground">
-              {usernameHint}
-            </p>
-          ) : null}
-        </Field>
-        <div className="sm:col-span-2">
-          <Field label="Email">
-            <input
-              value={email}
-              type="email"
-              className="input-base"
-              placeholder="you@example.com"
-              disabled
-              readOnly
-            />
-          </Field>
-          <p className="mt-1 font-meta text-[11px] text-muted-foreground">
-            Email stays private in your account settings.
-          </p>
-        </div>
-
-        <div className="sm:col-span-2 flex items-center justify-between gap-3 pt-2">
-          <p className="font-meta text-xs text-muted-foreground">
-            {error
-              ? error
-              : saved
-                ? "Saved."
-                : "Updates apply to your signed-in account."}
-          </p>
-          <button
-            type="submit"
-            disabled={pending}
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" strokeWidth={1.5} />
-            {pending ? "Saving…" : "Save changes"}
-          </button>
-        </div>
-      </form>
-
-      <style>{`
-        .input-base {
-          height: 2.5rem;
-          width: 100%;
-          border-radius: 0.375rem;
-          border: 1px solid var(--border);
-          background: var(--surface, transparent);
-          padding-left: 0.75rem;
-          padding-right: 0.75rem;
-          font-size: 0.875rem;
-          color: inherit;
-        }
-        .input-base:focus {
-          outline: none;
-          border-color: var(--ring);
-          box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent);
-        }
-        .input-base:disabled {
-          opacity: 0.7;
-          cursor: not-allowed;
-        }
-      `}</style>
-    </section>
   );
 }

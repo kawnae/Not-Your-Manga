@@ -56,15 +56,15 @@ export const Route = createFileRoute("/auth/mfa")({
 
     if (search.mode === "enroll" || (ctx.factors.length === 0 && isAdminPath)) {
       throw redirect({
-        to: "/settings/security",
-        search: { enroll: "1" },
+        to: "/settings",
+        search: { tab: "security", enroll: "1" },
       });
     }
 
     if (ctx.factors.length === 0) {
       throw redirect({
-        to: "/settings/security",
-        search: { enroll: "1" },
+        to: "/settings",
+        search: { tab: "security", enroll: "1" },
       });
     }
 

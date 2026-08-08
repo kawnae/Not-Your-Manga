@@ -9,6 +9,7 @@ type MangaSearchFieldProps = {
   onChange: (value: string) => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: () => void;
+  label?: string;
   placeholder?: string;
   size?: "nav" | "page";
   className?: string;
@@ -28,6 +29,7 @@ export function MangaSearchField({
   onChange,
   onKeyDown,
   onFocus,
+  label = "Search manga",
   placeholder = "Search manga...",
   size = "nav",
   className,
@@ -49,7 +51,7 @@ export function MangaSearchField({
       )}
     >
       <label htmlFor={id} className="sr-only">
-        Search manga
+        {label}
       </label>
       <div
         className={cn(

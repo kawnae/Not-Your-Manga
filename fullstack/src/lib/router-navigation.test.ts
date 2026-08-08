@@ -36,6 +36,60 @@ describe("router navigation performance defaults", () => {
     assert.match(orbitalLoader, /border-t-black dark:border-t-white/);
     assert.match(rootSource, /isLoading \?/);
   });
+
+  it("keeps the library shell visible while a tab transition loads", () => {
+    const rootSource = readFileSync(join(root, "routes", "__root.tsx"), "utf8");
+    const librarySource = readFileSync(
+      join(root, "routes", "_authenticated", "library.tsx"),
+      "utf8",
+    );
+
+    assert.match(rootSource, /isLibraryTabLoading/);
+    assert.match(rootSource, /resolvedPathname === ["']\/library["']/);
+    assert.match(librarySource, /isTabLoading/);
+    assert.match(librarySource, /<OrbitalLoader \/>/);
+    assert.match(librarySource, /min-h-80 place-items-center/);
+  });
+
+  it("keeps library navigation equal-width and moves account controls to settings", () => {
+    const librarySource = readFileSync(
+      join(root, "routes", "_authenticated", "library.tsx"),
+      "utf8",
+    );
+    const settingsSource = readFileSync(
+      join(root, "routes", "_authenticated", "settings.index.tsx"),
+      "utf8",
+    );
+
+    assert.match(librarySource, /grid grid-cols-4 border-b/);
+    assert.match(librarySource, /nym-info-nav-link__icon/);
+    assert.match(librarySource, /LayoutDashboard/);
+    assert.match(librarySource, /LibraryBig/);
+    assert.doesNotMatch(librarySource, /LibraryProfileEditor/);
+    assert.doesNotMatch(librarySource, /SecuritySettingsPanel/);
+    assert.match(settingsSource, /Edit Profile/);
+    assert.match(settingsSource, /Security/);
+    assert.match(settingsSource, /search=\{\{ tab: id, enroll: undefined \}\}/);
+    assert.match(settingsSource, /<AnimatePresence mode="wait"/);
+  });
+
+  it("maps the account menu and keeps admin conditional", () => {
+    const menuSource = readFileSync(
+      join(root, "components", "UserMenu.tsx"),
+      "utf8",
+    );
+
+    assert.match(menuSource, /tab: "summary"[\s\S]*Profile/);
+    assert.match(menuSource, /tab: "list"[\s\S]*My List/);
+    assert.match(menuSource, /tab: "history"[\s\S]*Read History/);
+    assert.match(menuSource, /to="\/settings"[\s\S]*Settings/);
+    assert.match(menuSource, /\{admin \? \(/);
+    assert.match(menuSource, /to="\/admin"/);
+    assert.match(menuSource, /user\.username[\s\S]*user\.email/);
+    assert.match(menuSource, /Light[\s\S]*Dark[\s\S]*System/);
+    assert.match(menuSource, /Sign out/);
+    assert.match(menuSource, /handleSignOut/);
+  });
 });
 
 describe("home route catalogue loading", () => {

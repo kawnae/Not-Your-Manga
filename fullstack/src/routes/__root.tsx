@@ -29,6 +29,11 @@ import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import { getSsrNonceForRouter } from "@/lib/security/ssr-nonce-bridge";
 
+// Runs once, before paint. Live System-mode changes are intentionally owned by
+// CSS `prefers-color-scheme` rules rather than a JavaScript media-query listener.
+// Keep the storage key and theme colours aligned with `src/lib/theme.ts`.
+const THEME_BOOTSTRAP_SCRIPT = `(function(){var k="notyourmanga-theme",s=null,t="light";try{try{s=localStorage.getItem(k)}catch(e){}if(s==="light"||s==="dark")t=s;else if(matchMedia("(prefers-color-scheme: dark)").matches)t="dark"}catch(e){}var r=document.documentElement;r.dataset.themePreference=s==="light"||s==="dark"?s:"system";r.classList.toggle("dark",t==="dark");r.style.colorScheme=r.dataset.themePreference==="system"?"light dark":t;try{var m=document.querySelector('meta[name="theme-color"]:not([media])');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=t==="dark"?"#1D1D1D":"#FFFDFA"}catch(e){}})();`;
+
 function NotFoundComponent() {
   return (
     <AppProviders>
@@ -138,8 +143,8 @@ export const Route = createRootRouteWithContext<{
       { property: "og:url", content: toAbsolutePublicUrl("/") },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "color-scheme", content: "light dark" },
-      // theme-color is owned by theme-bootstrap.js / applyTheme so it tracks the
-      // site theme (not OS prefers-color-scheme) before first paint.
+      // theme-color is owned by the bootstrap / applyTheme so it tracks the
+      // selected site theme before first paint.
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -178,7 +183,10 @@ function RootShell({ children }: { children: ReactNode }) {
           runs before body paint so the theme is applied before the first frame.
           Nonce is required under script-src 'strict-dynamic'.
         */}
-        <script src="/theme-bootstrap.js" nonce={nonce} />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
+        />
         <HeadContent />
       </head>
       <body>
@@ -205,10 +213,15 @@ function RootComponent() {
 
 function AppProviders({ children }: { children: ReactNode }) {
   const { queryClient, user, routeAccess } = Route.useRouteContext();
-  const isLoading = useRouterState({ select: (state) => state.isLoading });
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
+  const { isLoading, pathname, resolvedPathname } = useRouterState({
+    select: (state) => ({
+      isLoading: state.isLoading,
+      pathname: state.location.pathname,
+      resolvedPathname: state.resolvedLocation?.pathname,
+    }),
   });
+  const isLibraryTabLoading =
+    isLoading && pathname === "/library" && resolvedPathname === "/library";
   const showAdminShell =
     isAdminPortalPath(pathname) && routeAccess.state === "complete_admin";
 
@@ -216,7 +229,14 @@ function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <Toaster />
       {isLoading ? (
-        <RoutePendingScreen user={user} showAdminShell={showAdminShell} />
+        isLibraryTabLoading ? (
+          <>
+            {children}
+            <CookieConsentBanner />
+          </>
+        ) : (
+          <RoutePendingScreen user={user} showAdminShell={showAdminShell} />
+        )
       ) : (
         <>
           {children}

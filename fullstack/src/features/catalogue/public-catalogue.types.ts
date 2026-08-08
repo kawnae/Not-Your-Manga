@@ -116,3 +116,8 @@ export type PublicLibraryItem = {
   bookmarkedAt: string;
   progress: PublicLibraryProgress | null;
 };
+
+export type PublicLibraryActivity = {
+  chaptersRead: number;
+  memberSince: string | null;
+};

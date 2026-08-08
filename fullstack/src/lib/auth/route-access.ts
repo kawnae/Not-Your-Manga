@@ -122,6 +122,16 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
     file: "_authenticated/library.tsx",
   },
   {
+    path: "/settings",
+    category: "authenticated-user",
+    file: "_authenticated/settings.tsx",
+  },
+  {
+    path: "/settings/",
+    category: "authenticated-user",
+    file: "_authenticated/settings.index.tsx",
+  },
+  {
     path: "/settings/security",
     category: "authenticated-user",
     file: "_authenticated/settings.security.tsx",
@@ -413,8 +423,8 @@ export function decideAuthCallbackDestination(input: {
   if (input.mfa === "enroll") {
     return {
       action: "redirect",
-      to: "/settings/security",
-      search: { enroll: "1" },
+      to: "/settings",
+      search: { tab: "security", enroll: "1" },
     };
   }
 

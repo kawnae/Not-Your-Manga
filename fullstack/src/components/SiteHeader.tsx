@@ -6,7 +6,6 @@ import { BrandLogo } from "./BrandLogo";
 import { BrandWordmark } from "./BrandWordmark";
 import { NavSignInLink } from "./NavSignInLink";
 import { MangaLiveSearch } from "./search/MangaLiveSearch";
-import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { useAuth } from "@/lib/auth";
@@ -48,7 +47,6 @@ export function SiteHeader() {
           >
             <Search className="size-5" />
           </button>
-          <ThemeToggle className="text-[var(--nav-foreground)]" />
           {user ? <UserMenu user={user} /> : <NavSignInLink />}
         </div>
       </div>

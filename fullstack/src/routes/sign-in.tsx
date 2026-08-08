@@ -137,8 +137,8 @@ function SignInPage() {
         });
       } else if (result.mfa === "enroll") {
         await navigate({
-          to: "/settings/security",
-          search: { enroll: "1" },
+          to: "/settings",
+          search: { tab: "security", enroll: "1" },
         });
       } else if (!result.user.profileComplete) {
         await navigate({

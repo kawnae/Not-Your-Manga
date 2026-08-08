@@ -35,6 +35,7 @@ import type {
   PublicChapterReader,
   PublicChapterSummary,
   PublicGenre,
+  PublicLibraryActivity,
   PublicLibraryItem,
   PublicMangaCard,
   PublicMangaDetail,
@@ -139,6 +140,15 @@ export const listLibrary = createServerFn({ method: "GET" })
     runPublicCatalogue(() =>
       repository.listLibraryForUser(context.authUser.id),
     ),
+  );
+
+export const getLibraryActivity = createServerFn({ method: "GET" })
+  .middleware([requireAuthMiddleware])
+  .handler(
+    async ({ context }): Promise<CatalogueResult<PublicLibraryActivity>> =>
+      runPublicCatalogue(() =>
+        repository.getLibraryActivityForUser(context.authUser.id),
+      ),
   );
 
 export const getMangaBookmarkStatus = createServerFn({ method: "GET" })

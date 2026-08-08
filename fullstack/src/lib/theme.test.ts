@@ -14,7 +14,9 @@ import {
   getDocumentTheme,
   getSystemTheme,
   isTheme,
+  isThemePreference,
   readStoredTheme,
+  readThemePreference,
   resolveTheme,
   setThemePreference,
   setThemePreferenceWithTransition,
@@ -22,14 +24,8 @@ import {
 } from "./theme.ts";
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const publicRoot = join(srcRoot, "..", "public");
-
 function readSrc(relativePath: string): string {
   return readFileSync(join(srcRoot, relativePath), "utf8");
-}
-
-function readPublic(relativePath: string): string {
-  return readFileSync(join(publicRoot, relativePath), "utf8");
 }
 
 type FakeStorage = {
@@ -74,6 +70,7 @@ function installBrowserMocks(options: {
 
   const root = {
     offsetWidth: 1280,
+    dataset: {} as Record<string, string>,
     classList: {
       contains: (token: string) => classList.has(token),
       add: (...tokens: string[]) => {
@@ -119,9 +116,14 @@ function installBrowserMocks(options: {
     .localStorage;
   const previousSetTimeout = globalThis.setTimeout;
   const previousClearTimeout = globalThis.clearTimeout;
+  const previousSetInterval = globalThis.setInterval;
+  const previousClearInterval = globalThis.clearInterval;
 
   let nextTimeoutId = 1;
   const pendingTimeouts = new Map<number, () => void>();
+  const pendingIntervals = new Map<number, () => void>();
+  const colorSchemeListeners = new Set<() => void>();
+  let systemDark = Boolean(options.systemDark);
 
   Object.defineProperty(globalThis, "setTimeout", {
     configurable: true,
@@ -145,6 +147,26 @@ function installBrowserMocks(options: {
     }) as typeof clearTimeout,
   });
 
+  Object.defineProperty(globalThis, "setInterval", {
+    configurable: true,
+    writable: true,
+    value: ((handler: TimerHandler) => {
+      const id = nextTimeoutId++;
+      if (typeof handler === "function") {
+        pendingIntervals.set(id, handler as () => void);
+      }
+      return id;
+    }) as typeof setInterval,
+  });
+
+  Object.defineProperty(globalThis, "clearInterval", {
+    configurable: true,
+    writable: true,
+    value: ((id?: number) => {
+      if (typeof id === "number") pendingIntervals.delete(id);
+    }) as typeof clearInterval,
+  });
+
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     writable: true,
@@ -155,16 +177,28 @@ function installBrowserMocks(options: {
           throw new Error("matchMedia blocked");
         }
         if (query.includes("prefers-reduced-motion")) {
-          return { matches: Boolean(options.reducedMotion) };
+          return {
+            matches: Boolean(options.reducedMotion),
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+          };
         }
         return {
-          matches:
-            query.includes("prefers-color-scheme: dark") &&
-            Boolean(options.systemDark),
+          get matches() {
+            return query.includes("prefers-color-scheme: dark") && systemDark;
+          },
+          addEventListener: (_event: string, listener: () => void) => {
+            colorSchemeListeners.add(listener);
+          },
+          removeEventListener: (_event: string, listener: () => void) => {
+            colorSchemeListeners.delete(listener);
+          },
         };
       },
       setTimeout: globalThis.setTimeout,
       clearTimeout: globalThis.clearTimeout,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
     },
   });
 
@@ -198,6 +232,15 @@ function installBrowserMocks(options: {
     store,
     themeColorMeta,
     pendingTimeouts,
+    setSystemDark(next: boolean, notify = true) {
+      systemDark = next;
+      if (notify) {
+        for (const listener of colorSchemeListeners) listener();
+      }
+    },
+    flushIntervals() {
+      for (const run of pendingIntervals.values()) run();
+    },
     flushTimeouts() {
       const pending = [...pendingTimeouts.entries()];
       pendingTimeouts.clear();
@@ -205,6 +248,7 @@ function installBrowserMocks(options: {
     },
     restore() {
       this.flushTimeouts();
+      pendingIntervals.clear();
 
       if (previousWindow === undefined) {
         Reflect.deleteProperty(globalThis, "window");
@@ -246,6 +290,16 @@ function installBrowserMocks(options: {
         writable: true,
         value: previousClearTimeout,
       });
+      Object.defineProperty(globalThis, "setInterval", {
+        configurable: true,
+        writable: true,
+        value: previousSetInterval,
+      });
+      Object.defineProperty(globalThis, "clearInterval", {
+        configurable: true,
+        writable: true,
+        value: previousClearInterval,
+      });
     },
   };
 }
@@ -264,6 +318,8 @@ describe("theme helpers", () => {
     assert.equal(isTheme("dark"), true);
     assert.equal(isTheme("auto"), false);
     assert.equal(isTheme(null), false);
+    assert.equal(isThemePreference("system"), true);
+    assert.equal(isThemePreference("auto"), false);
   });
 
   it("resolves stored dark and light preferences", () => {
@@ -286,6 +342,7 @@ describe("theme helpers", () => {
     });
     restorers.push(() => missingDark.restore());
     assert.equal(readStoredTheme(), null);
+    assert.equal(readThemePreference(), "system");
     assert.equal(resolveTheme(), "dark");
     missingDark.restore();
 
@@ -341,6 +398,16 @@ describe("theme helpers", () => {
     setThemePreference("dark");
     assert.equal(env.store.get(THEME_STORAGE_KEY), "dark");
     assert.equal(getDocumentTheme(), "dark");
+  });
+
+  it("clears the stored override when system mode is selected", () => {
+    const env = installBrowserMocks({ stored: "light", systemDark: false });
+    restorers.push(() => env.restore());
+
+    setThemePreference("system");
+    assert.equal(env.store.has(THEME_STORAGE_KEY), false);
+    assert.equal(readThemePreference(), "system");
+    assert.equal(getDocumentTheme(), "light");
   });
 
   it("syncs theme-color meta to the applied site theme", () => {
@@ -429,13 +496,15 @@ describe("theme helpers", () => {
   });
 
   it("keeps bootstrap and storage keys aligned", () => {
-    const bootstrap = readPublic("theme-bootstrap.js");
+    const bootstrap = readSrc("routes/__root.tsx");
     assert.match(bootstrap, new RegExp(THEME_STORAGE_KEY));
+    assert.match(bootstrap, /dataset\.themePreference/);
+    assert.doesNotMatch(bootstrap, /addEventListener\(["']change/);
   });
 
   it("has no View Transition, circular, overlay, or device-branch theme code", () => {
     const theme = readSrc("lib/theme.ts");
-    const toggle = readSrc("components/ThemeToggle.tsx");
+    const rootRoute = readSrc("routes/__root.tsx");
 
     assert.doesNotMatch(theme, /startViewTransition/);
     assert.doesNotMatch(theme, /THEME_OVERLAY_MEDIA/);
@@ -449,18 +518,29 @@ describe("theme helpers", () => {
     assert.doesNotMatch(theme, /__resetThemeTransitionLockForTests/);
     assert.doesNotMatch(theme, /themeTransitionInFlight/);
     assert.doesNotMatch(theme, /createElement\("div"\)/);
+    assert.doesNotMatch(theme, /subscribeToSystemThemeChanges/);
+    assert.doesNotMatch(theme, /setInterval/);
+    assert.doesNotMatch(rootRoute, /subscribeToSystemThemeChanges/);
 
     assert.match(theme, /THEME_FADE_CLASS/);
     assert.match(theme, /THEME_FADE_MS\s*=\s*200/);
-    assert.match(theme, /setThemePreferenceWithTransition\(theme: Theme\)/);
-
-    assert.doesNotMatch(toggle, /MouseEvent/);
-    assert.match(toggle, /setThemePreferenceWithTransition\(next\)/);
-    assert.match(toggle, /duration=\{200\}/);
+    assert.match(
+      theme,
+      /setThemePreferenceWithTransition\([\s\S]*preference: ThemePreference/,
+    );
   });
 
   it("styles a simple colour fade without circular or View Transition effects", () => {
     const styles = readSrc("styles.css");
+
+    assert.match(
+      styles,
+      /@media \(prefers-color-scheme: dark\)[\s\S]*:root\[data-theme-preference="system"\]/,
+    );
+    assert.match(
+      styles,
+      /@custom-variant dark[\s\S]*data-theme-preference="system"/,
+    );
 
     assert.match(styles, /@property --foreground/);
     assert.match(styles, /@property --background/);

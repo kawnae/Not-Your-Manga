@@ -37,6 +37,22 @@ export type OwnReportStatus = {
   latestReason: ReportReason | null;
 };
 
+/** Signed-in user's own comments for library profile. */
+export type OwnLibraryComment = {
+  id: string;
+  body: string;
+  isSpoiler: boolean;
+  createdAt: string;
+  mangaTitle: string | null;
+  mangaSlug: string | null;
+  chapterNumber: number | null;
+};
+
+export type OwnLibraryCommentListResult = {
+  items: OwnLibraryComment[];
+  total: number;
+};
+
 export type CommunityAccessSummary = {
   status: "active" | "suspended" | "banned";
   suspendedUntil: string | null;
