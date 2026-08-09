@@ -3,6 +3,12 @@
  *
  * THEME_STORAGE_KEY must stay identical to the key in the pre-paint bootstrap
  * in `src/routes/__root.tsx` (that inline script cannot import this module).
+ *
+ * System mode resolves to light/dark via `matchMedia` and applies the same
+ * `.dark` class as an explicit Dark choice. Do not rely on CSS
+ * `prefers-color-scheme` for token colours — `@property` + higher-specificity
+ * `:root[data-theme-preference=system]` rules previously left the UI half
+ * light / half dark.
  */
 
 export type Theme = "light" | "dark";
@@ -66,8 +72,11 @@ export function getSystemTheme(): Theme {
   }
 }
 
-export function resolveTheme(): Theme {
-  return readStoredTheme() ?? getSystemTheme();
+export function resolveTheme(
+  preference: ThemePreference = readThemePreference(),
+): Theme {
+  if (preference === "system") return getSystemTheme();
+  return preference;
 }
 
 export function getDocumentTheme(): Theme {
@@ -101,15 +110,16 @@ export function applyTheme(theme: Theme): void {
 
   const root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
+  // Always pin to the resolved theme so UA form controls match our tokens.
+  // Never leave `color-scheme: light dark` — that lets the browser paint
+  // native widgets from the OS while our CSS stays on a stale class.
   root.style.colorScheme = theme;
   syncThemeColorMeta(theme);
 }
 
 export function persistTheme(preference: ThemePreference): void {
   if (typeof document !== "undefined") {
-    const root = document.documentElement;
-    root.dataset.themePreference = preference;
-    if (preference === "system") root.style.colorScheme = "light dark";
+    document.documentElement.dataset.themePreference = preference;
   }
   if (typeof window === "undefined") return;
 
@@ -125,7 +135,7 @@ export function persistTheme(preference: ThemePreference): void {
 }
 
 export function setThemePreference(preference: ThemePreference): void {
-  applyTheme(preference === "system" ? getSystemTheme() : preference);
+  applyTheme(resolveTheme(preference));
   persistTheme(preference);
 }
 
@@ -140,7 +150,11 @@ function prefersReducedMotion(): boolean {
 
 function applyResolvedThemeWithTransition(theme: Theme): void {
   if (typeof document === "undefined") return;
-  if (getDocumentTheme() === theme) return;
+  if (getDocumentTheme() === theme) {
+    // Still refresh meta / color-scheme when the class already matches.
+    applyTheme(theme);
+    return;
+  }
 
   if (prefersReducedMotion()) {
     applyTheme(theme);
@@ -172,20 +186,58 @@ function applyResolvedThemeWithTransition(theme: Theme): void {
 export function setThemePreferenceWithTransition(
   preference: ThemePreference,
 ): void {
-  const theme = preference === "system" ? getSystemTheme() : preference;
+  const theme = resolveTheme(preference);
 
   if (typeof document === "undefined") {
     persistTheme(preference);
     return;
   }
 
-  if (getDocumentTheme() === theme && readThemePreference() === preference) {
-    return;
-  }
-
   persistTheme(preference);
   applyResolvedThemeWithTransition(theme);
-  if (preference === "system" && typeof document !== "undefined") {
-    document.documentElement.style.colorScheme = "light dark";
+}
+
+type MediaChangeListener = (event: MediaQueryListEvent) => void;
+
+function listenToMediaChange(
+  media: MediaQueryList,
+  listener: MediaChangeListener,
+): () => void {
+  if (typeof media.addEventListener === "function") {
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
   }
+
+  // Safari < 14
+  const legacy = media as MediaQueryList & {
+    addListener?: (listener: MediaChangeListener) => void;
+    removeListener?: (listener: MediaChangeListener) => void;
+  };
+  legacy.addListener?.(listener);
+  return () => legacy.removeListener?.(listener);
+}
+
+/**
+ * Keep the resolved `.dark` class in sync while preference is `system`.
+ * Call once from the root layout; returns an unsubscribe.
+ */
+export function subscribeToSystemThemeChanges(): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  let media: MediaQueryList;
+  try {
+    media = window.matchMedia(THEME_COLOR_SCHEME_MEDIA);
+  } catch {
+    return () => undefined;
+  }
+
+  const sync = () => {
+    if (readThemePreference() !== "system") return;
+    applyResolvedThemeWithTransition(getSystemTheme());
+  };
+
+  // Align immediately after hydration (bootstrap may be stale vs OS).
+  sync();
+
+  return listenToMediaChange(media, sync);
 }

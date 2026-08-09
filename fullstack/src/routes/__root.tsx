@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { CookieConsentBanner } from "@/components/CookieConsentBanner";
@@ -28,11 +28,17 @@ import {
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import { getSsrNonceForRouter } from "@/lib/security/ssr-nonce-bridge";
+import { subscribeToSystemThemeChanges } from "@/lib/theme";
 
-// Runs once, before paint. Live System-mode changes are intentionally owned by
-// CSS `prefers-color-scheme` rules rather than a JavaScript media-query listener.
-// Keep the storage key and theme colours aligned with `src/lib/theme.ts`.
-const THEME_BOOTSTRAP_SCRIPT = `(function(){var k="notyourmanga-theme",s=null,t="light";try{try{s=localStorage.getItem(k)}catch(e){}if(s==="light"||s==="dark")t=s;else if(matchMedia("(prefers-color-scheme: dark)").matches)t="dark"}catch(e){}var r=document.documentElement;r.dataset.themePreference=s==="light"||s==="dark"?s:"system";r.classList.toggle("dark",t==="dark");r.style.colorScheme=r.dataset.themePreference==="system"?"light dark":t;try{var m=document.querySelector('meta[name="theme-color"]:not([media])');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=t==="dark"?"#1D1D1D":"#FFFDFA"}catch(e){}})();`;
+// Runs once, before paint. Live System-mode updates are handled by
+// `subscribeToSystemThemeChanges` after hydration. Keep the storage key and
+// theme colours aligned with `src/lib/theme.ts`.
+const THEME_BOOTSTRAP_SCRIPT = `(function(){var k="notyourmanga-theme",s=null,t="light";try{try{s=localStorage.getItem(k)}catch(e){}if(s==="light"||s==="dark")t=s;else if(matchMedia("(prefers-color-scheme: dark)").matches)t="dark"}catch(e){}var r=document.documentElement;r.dataset.themePreference=s==="light"||s==="dark"?s:"system";r.classList.toggle("dark",t==="dark");r.style.colorScheme=t;try{var m=document.querySelector('meta[name="theme-color"]:not([media])');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.content=t==="dark"?"#1D1D1D":"#FFFDFA"}catch(e){}})();`;
+
+function ThemeSync() {
+  useEffect(() => subscribeToSystemThemeChanges(), []);
+  return null;
+}
 
 function NotFoundComponent() {
   return (
@@ -227,6 +233,7 @@ function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
       <Toaster />
       {isLoading ? (
         isLibraryTabLoading ? (

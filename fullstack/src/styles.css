@@ -16,17 +16,8 @@
 /* Brand wordmark only — preserve existing logo lockup styling */
 @import "@fontsource/story-script/latin-400.css";
 
-@custom-variant dark {
-  &:is(.dark:not([data-theme-preference="system"]) *) {
-    @slot;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    &:is([data-theme-preference="system"] *) {
-      @slot;
-    }
-  }
-}
+/* Resolved theme is always the `.dark` class (Light / Dark / System). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Register semantic colour tokens so theme toggles can interpolate them.
@@ -389,8 +380,7 @@
   --container-7xl: 100rem;
 }
 
-:root,
-:root[data-theme-preference="system"] {
+:root {
   --radius: 0.5rem;
 
   /* Canonical palette anchors */
@@ -499,7 +489,7 @@
   --site-header-height: 4rem;
 }
 
-.dark:not([data-theme-preference="system"]) {
+.dark {
   --background: var(--nym-dark-background);
   --foreground: var(--nym-dark-text);
   --surface: var(--nym-dark-surface);
@@ -587,95 +577,6 @@
 }
 
 /*
- * System preference is CSS-native. The browser applies this block directly
- * from the device colour scheme, even if JavaScript media-query events are
- * delayed or unavailable. Its specificity also overrides a stale `.dark`
- * class left behind during an operating-system theme transition.
- */
-@media (prefers-color-scheme: dark) {
-  :root[data-theme-preference="system"] {
-    --background: var(--nym-dark-background);
-    --foreground: var(--nym-dark-text);
-    --surface: var(--nym-dark-surface);
-    --card: var(--nym-dark-surface);
-    --card-foreground: var(--nym-dark-text);
-    --popover: var(--nym-dark-elevated);
-    --popover-foreground: var(--nym-dark-text);
-
-    --primary: var(--nym-primary);
-    --primary-foreground: var(--nym-deepest);
-    --accent: var(--nym-dark-accent);
-    --accent-foreground: var(--nym-deepest);
-    --accent-soft: var(--nym-dark-soft);
-    --secondary: var(--nym-dark-border);
-    --secondary-foreground: var(--nym-dark-text);
-
-    --muted: var(--nym-dark-elevated);
-    --muted-foreground: var(--nym-dark-muted-text);
-    --disabled: var(--nym-dark-disabled);
-
-    --destructive: var(--nym-deepest);
-    --destructive-foreground: var(--nym-dark-text);
-    --border: var(--nym-dark-border);
-    --input: var(--nym-dark-surface);
-    --ring: var(--nym-dark-soft);
-    --overlay: 1 5 4;
-
-    --footer-background: #000;
-    --footer-foreground: #fff;
-    --footer-muted: rgb(255 255 255 / 0.65);
-    --footer-heading: var(--nym-light-secondary);
-    --footer-link-hover: var(--nym-primary);
-    --footer-ring: var(--nym-primary);
-
-    --sidebar: var(--surface);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: var(--nym-dark-elevated);
-    --sidebar-accent-foreground: var(--foreground);
-    --sidebar-border: var(--border);
-    --sidebar-ring: var(--ring);
-
-    --elevation-soft: 0 1px 2px rgb(1 5 4 / 0.4), 0 4px 14px rgb(1 5 4 / 0.5);
-    --nav-surface: color-mix(
-      in srgb,
-      var(--nym-dark-background) 92%,
-      transparent
-    );
-    --nav-foreground: #fffdfa;
-    --nav-search: #2a2a2a;
-    --nav-search-dropdown: #2a2a2a;
-    --nav-search-skeleton: #454545;
-    --nav-search-text: #fff;
-    --nav-search-muted: #a3a3a3;
-    --nav-search-row-hover: #353535;
-    --nav-search-row-active: #3f3f3f;
-    --nav-control-hover: rgb(255 255 255 / 0.1);
-    --nav-control-border: rgb(255 255 255 / 0.2);
-    --nav-shadow: none;
-    --nav-blur: 12px;
-    --nav-border: transparent;
-    --scrollbar-thumb: #5a5a5a;
-    --scrollbar-thumb-hover: #737373;
-    --panel: #262626;
-    --panel-muted: rgb(255 255 255 / 0.05);
-    --panel-subtle: rgb(255 255 255 / 0.05);
-    --panel-border: rgb(255 255 255 / 0.1);
-    --panel-hover: rgb(255 255 255 / 0.1);
-    --panel-muted-foreground: #a3a3a3;
-    --library-status-reading: #358b7d;
-    --library-status-completed: #4aa58d;
-    --library-status-on-hold: #65c09e;
-    --library-status-plan-to-read: #82cbb0;
-    --library-status-dropped: #b8e1d1;
-    --library-type-manga: #42baee;
-    --library-type-manhwa: #80909c;
-    --library-type-manhua: #2d73a3;
-  }
-}
-
-/*
  * Account/library surfaces follow the same monochrome language as the user
  * dropdown. Keep the brand palette available globally, but remap semantic
  * component tokens inside this route so nested tabs and settings panels do
@@ -736,18 +637,8 @@
     scrollbar-color: var(--scrollbar-thumb) var(--background);
   }
 
-  html.dark:not([data-theme-preference="system"]) {
+  html.dark {
     color-scheme: dark;
-  }
-
-  html[data-theme-preference="system"] {
-    color-scheme: light;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    html[data-theme-preference="system"] {
-      color-scheme: dark;
-    }
   }
 
   /*
@@ -805,9 +696,10 @@
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
+    /* Tailwind equivalent of the canonical global light/dark body pattern.
+     * Keep the NotYourManga palette instead of replacing it with gray-*.
+     */
+    @apply bg-[var(--nym-light-background)] text-[var(--nym-deepest)] font-sans dark:bg-[var(--nym-dark-background)] dark:text-[var(--nym-dark-text)];
     min-height: 100%;
     overscroll-behavior: none;
   }
@@ -1148,7 +1040,7 @@
   opacity: 0;
 }
 
-.dark:not([data-theme-preference="system"]) .nym-auth-field-input {
+.dark .nym-auth-field-input {
   border-bottom-color: color-mix(in oklab, #fff 22%, transparent);
   color: #fff;
 }
@@ -1166,8 +1058,7 @@
   border-bottom-color: #dc2626;
 }
 
-.dark:not([data-theme-preference="system"])
-  .nym-auth-field-input[aria-invalid="true"] {
+.dark .nym-auth-field-input[aria-invalid="true"] {
   border-bottom-color: #f87171;
 }
 
@@ -1209,7 +1100,7 @@
   max-width: calc(100% - 2.5rem);
 }
 
-.dark:not([data-theme-preference="system"]) .nym-auth-field-label {
+.dark .nym-auth-field-label {
   color: color-mix(in oklab, #fff 45%, transparent);
 }
 
@@ -1253,7 +1144,7 @@
   opacity: 0.5;
 }
 
-.dark:not([data-theme-preference="system"]) .nym-auth-field-toggle {
+.dark .nym-auth-field-toggle {
   color: #fff;
 }
 
@@ -1264,7 +1155,7 @@
   color: color-mix(in oklab, var(--foreground) 72%, transparent);
 }
 
-.dark:not([data-theme-preference="system"]) .nym-auth-field-description {
+.dark .nym-auth-field-description {
   color: color-mix(in oklab, #fff 72%, transparent);
 }
 
@@ -1274,9 +1165,8 @@
   color: #dc2626;
 }
 
-.dark:not([data-theme-preference="system"])
-  .nym-auth-field-description.nym-auth-field-error,
-.dark:not([data-theme-preference="system"]) .nym-auth-field-error {
+.dark .nym-auth-field-description.nym-auth-field-error,
+.dark .nym-auth-field-error {
   color: #f87171;
 }
 
@@ -1290,53 +1180,11 @@
   background-color: transparent !important;
 }
 
-.dark:not([data-theme-preference="system"])
-  .nym-auth-field-input:-webkit-autofill,
-.dark:not([data-theme-preference="system"])
-  .nym-auth-field-input:-webkit-autofill:hover,
-.dark:not([data-theme-preference="system"])
-  .nym-auth-field-input:-webkit-autofill:focus {
+.dark .nym-auth-field-input:-webkit-autofill,
+.dark .nym-auth-field-input:-webkit-autofill:hover,
+.dark .nym-auth-field-input:-webkit-autofill:focus {
   -webkit-text-fill-color: #fff;
   caret-color: #fff;
-}
-
-@media (prefers-color-scheme: dark) {
-  html[data-theme-preference="system"] .nym-auth-field-input {
-    border-bottom-color: color-mix(in oklab, #fff 22%, transparent);
-    color: #fff;
-  }
-
-  html[data-theme-preference="system"]
-    .nym-auth-field-input[aria-invalid="true"] {
-    border-bottom-color: #f87171;
-  }
-
-  html[data-theme-preference="system"] .nym-auth-field-label {
-    color: color-mix(in oklab, #fff 45%, transparent);
-  }
-
-  html[data-theme-preference="system"] .nym-auth-field-toggle {
-    color: #fff;
-  }
-
-  html[data-theme-preference="system"] .nym-auth-field-description {
-    color: color-mix(in oklab, #fff 72%, transparent);
-  }
-
-  html[data-theme-preference="system"]
-    .nym-auth-field-description.nym-auth-field-error,
-  html[data-theme-preference="system"] .nym-auth-field-error {
-    color: #f87171;
-  }
-
-  html[data-theme-preference="system"] .nym-auth-field-input:-webkit-autofill,
-  html[data-theme-preference="system"]
-    .nym-auth-field-input:-webkit-autofill:hover,
-  html[data-theme-preference="system"]
-    .nym-auth-field-input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #fff;
-    caret-color: #fff;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

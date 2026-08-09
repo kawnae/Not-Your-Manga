@@ -20,6 +20,7 @@ import {
   resolveTheme,
   setThemePreference,
   setThemePreferenceWithTransition,
+  subscribeToSystemThemeChanges,
   syncThemeColorMeta,
 } from "./theme.ts";
 
@@ -410,6 +411,43 @@ describe("theme helpers", () => {
     assert.equal(getDocumentTheme(), "light");
   });
 
+  it("follows live device colour-scheme changes while system mode is active", () => {
+    const env = installBrowserMocks({ stored: null, systemDark: false });
+    restorers.push(() => env.restore());
+
+    setThemePreference("system");
+    const stop = subscribeToSystemThemeChanges();
+    restorers.push(stop);
+
+    assert.equal(getDocumentTheme(), "light");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_LIGHT);
+
+    env.setSystemDark(true);
+    assert.equal(getDocumentTheme(), "dark");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_DARK);
+    assert.equal(env.root.dataset.themePreference, "system");
+    assert.equal(env.root.style.colorScheme, "dark");
+
+    env.setSystemDark(false);
+    env.flushTimeouts();
+    assert.equal(getDocumentTheme(), "light");
+    assert.equal(env.themeColorMeta.content, THEME_COLOR_LIGHT);
+    assert.equal(env.root.style.colorScheme, "light");
+  });
+
+  it("ignores device colour-scheme changes while an explicit theme is selected", () => {
+    const env = installBrowserMocks({ stored: "light", systemDark: false });
+    restorers.push(() => env.restore());
+
+    setThemePreference("light");
+    const stop = subscribeToSystemThemeChanges();
+    restorers.push(stop);
+
+    env.setSystemDark(true);
+    assert.equal(getDocumentTheme(), "light");
+    assert.equal(env.store.get(THEME_STORAGE_KEY), "light");
+  });
+
   it("syncs theme-color meta to the applied site theme", () => {
     const env = installBrowserMocks({ stored: "light" });
     restorers.push(() => env.restore());
@@ -518,9 +556,9 @@ describe("theme helpers", () => {
     assert.doesNotMatch(theme, /__resetThemeTransitionLockForTests/);
     assert.doesNotMatch(theme, /themeTransitionInFlight/);
     assert.doesNotMatch(theme, /createElement\("div"\)/);
-    assert.doesNotMatch(theme, /subscribeToSystemThemeChanges/);
     assert.doesNotMatch(theme, /setInterval/);
-    assert.doesNotMatch(rootRoute, /subscribeToSystemThemeChanges/);
+    assert.match(theme, /subscribeToSystemThemeChanges/);
+    assert.match(rootRoute, /subscribeToSystemThemeChanges/);
 
     assert.match(theme, /THEME_FADE_CLASS/);
     assert.match(theme, /THEME_FADE_MS\s*=\s*200/);
@@ -533,13 +571,19 @@ describe("theme helpers", () => {
   it("styles a simple colour fade without circular or View Transition effects", () => {
     const styles = readSrc("styles.css");
 
+    assert.match(styles, /\.dark\s*\{/);
     assert.match(
+      styles,
+      /@custom-variant dark\s*\(&:where\(\.dark,\s*\.dark \*\)\)/,
+    );
+    assert.doesNotMatch(styles, /:root\[data-theme-preference="system"\]\s*\{/);
+    assert.doesNotMatch(
       styles,
       /@media \(prefers-color-scheme: dark\)[\s\S]*:root\[data-theme-preference="system"\]/,
     );
     assert.match(
       styles,
-      /@custom-variant dark[\s\S]*data-theme-preference="system"/,
+      /body\s*\{[\s\S]*@apply[\s\S]*dark:bg-\[var\(--nym-dark-background\)\][\s\S]*dark:text-\[var\(--nym-dark-text\)\]/,
     );
 
     assert.match(styles, /@property --foreground/);
