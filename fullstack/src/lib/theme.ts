@@ -15,7 +15,10 @@ export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
 
 /** Keep in sync with the inline bootstrap in `src/routes/__root.tsx`. */
-export const THEME_STORAGE_KEY = "notyourmanga-theme";
+export const THEME_STORAGE_KEY = "notyourmanga-theme-v2";
+
+/** Pre-v2 key — cleared on boot so stale Light/Dark pins do not block System. */
+export const THEME_STORAGE_KEY_LEGACY = "notyourmanga-theme";
 
 export const THEME_COLOR_SCHEME_MEDIA = "(prefers-color-scheme: dark)";
 
@@ -45,6 +48,8 @@ export function readStoredTheme(): Theme | null {
   if (typeof window === "undefined") return null;
 
   try {
+    // Drop the pre-v2 key once so older Light/Dark pins cannot override System.
+    window.localStorage.removeItem(THEME_STORAGE_KEY_LEGACY);
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     return isTheme(raw) ? raw : null;
   } catch {

@@ -10,6 +10,7 @@ import {
   THEME_FADE_CLASS,
   THEME_FADE_MS,
   THEME_STORAGE_KEY,
+  THEME_STORAGE_KEY_LEGACY,
   applyTheme,
   getDocumentTheme,
   getSystemTheme,
@@ -533,9 +534,22 @@ describe("theme helpers", () => {
     assert.equal(env.pendingTimeouts.size, 0);
   });
 
+  it("clears the legacy storage key so old Light/Dark pins do not stick", () => {
+    const env = installBrowserMocks({ stored: null, systemDark: true });
+    restorers.push(() => env.restore());
+    env.store.set(THEME_STORAGE_KEY_LEGACY, "light");
+
+    assert.equal(readStoredTheme(), null);
+    assert.equal(env.store.has(THEME_STORAGE_KEY_LEGACY), false);
+    assert.equal(readThemePreference(), "system");
+    assert.equal(resolveTheme(), "dark");
+  });
+
   it("keeps bootstrap and storage keys aligned", () => {
     const bootstrap = readSrc("routes/__root.tsx");
     assert.match(bootstrap, new RegExp(THEME_STORAGE_KEY));
+    assert.match(bootstrap, new RegExp(THEME_STORAGE_KEY_LEGACY));
+    assert.match(bootstrap, /removeItem\(legacy\)/);
     assert.match(bootstrap, /dataset\.themePreference/);
     assert.doesNotMatch(bootstrap, /addEventListener\(["']change/);
   });
