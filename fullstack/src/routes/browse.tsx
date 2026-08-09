@@ -4,9 +4,8 @@ import { z } from "zod";
 
 import { MangaCard } from "@/components/MangaCard";
 import { PublicPageShell } from "@/components/PublicPageShell";
-import { listPublishedManga } from "@/features/catalogue/public-catalogue.functions";
-import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
-import type { PublicMangaListResult } from "@/features/catalogue/public-catalogue.types";
+import { browseManga } from "@/features/catalogue/catalogue.functions";
+import type { CatalogueListResult } from "@/features/catalogue/catalogue.types";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 const browseSearchSchema = z.object({
@@ -23,19 +22,25 @@ export const Route = createFileRoute("/browse")({
   loader: async ({
     deps,
   }): Promise<{
-    catalogueResult: CatalogueResult<PublicMangaListResult>;
+    catalogue: CatalogueListResult | null;
   }> => {
-    const catalogueResult = await listPublishedManga({
-      data: { page: deps.page, pageSize: PAGE_SIZE, sort: "title" },
-    });
-    return { catalogueResult };
+    try {
+      return {
+        catalogue: await browseManga({
+          data: { page: deps.page, pageSize: PAGE_SIZE, sort: "title_asc" },
+        }),
+      };
+    } catch {
+      return { catalogue: null };
+    }
   },
   head: () => ({
     meta: [
       { title: "Browse all — NotYourManga" },
       {
         name: "description",
-        content: "Browse every published manga in the NotYourManga catalogue.",
+        content:
+          "Browse and discover manga, manhwa and manhua to track on NotYourManga.",
       },
       { property: "og:title", content: "Browse all — NotYourManga" },
       { property: "og:url", content: toAbsolutePublicUrl("/browse") },
@@ -47,11 +52,13 @@ export const Route = createFileRoute("/browse")({
 
 function BrowsePage() {
   const { page } = Route.useSearch();
-  const { catalogueResult } = Route.useLoaderData();
-  const catalogue = catalogueResult.ok ? catalogueResult.data : null;
+  const { catalogue } = Route.useLoaderData();
 
   const totalPages = catalogue
-    ? Math.max(1, Math.ceil(catalogue.total / PAGE_SIZE))
+    ? Math.max(
+        1,
+        Math.ceil((catalogue.total ?? catalogue.items.length) / PAGE_SIZE),
+      )
     : 1;
   const safePage = Math.min(page, totalPages);
 
@@ -69,11 +76,12 @@ function BrowsePage() {
             Browse all
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Every published title in the NotYourManga catalogue.
+            Explore provider-backed metadata and add titles to your personal
+            tracker.
           </p>
         </div>
 
-        {catalogueResult.ok === false ? (
+        {catalogue === null ? (
           <div className="rounded-md border border-border bg-card p-8 text-center">
             <p className="text-sm text-muted-foreground">
               Could not load the catalogue. Please try again later.
@@ -82,11 +90,10 @@ function BrowsePage() {
         ) : catalogue && catalogue.items.length === 0 ? (
           <div className="rounded-md border border-border bg-card p-8 text-center">
             <p className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
-              No published titles yet
+              No titles found
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Published manga will appear here when they are added to the
-              catalogue.
+              Try another page or search for a title, author or genre.
             </p>
             <Link
               to="/"
@@ -99,7 +106,10 @@ function BrowsePage() {
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {catalogue.items.map((manga) => (
-                <MangaCard key={manga.id} manga={manga} />
+                <MangaCard
+                  key={`${manga.source}:${manga.externalId ?? manga.slug}`}
+                  manga={manga}
+                />
               ))}
             </div>
 

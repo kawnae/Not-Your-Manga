@@ -23,7 +23,6 @@ import type {
   CommentListResult,
   OwnLibraryComment,
   OwnLibraryCommentListResult,
-  OwnReportStatus,
   PublicComment,
 } from "./comment.types.ts";
 import { communityFrom } from "./community-db.server.ts";
@@ -37,18 +36,13 @@ type MangaEmbed = {
   slug: string;
 } | null;
 
-type ChapterEmbed = {
-  chapter_number: number;
-  manga_id: string;
-  manga: MangaEmbed | MangaEmbed[];
-} | null;
-
 type CommentRow = {
   id: string;
   body: string;
   is_spoiler: boolean;
-  manga_id: string | null;
-  chapter_id: string | null;
+  manga_id: string;
+  legacy_chapter_number: number | null;
+  legacy_chapter_title: string | null;
   created_at: string;
   updated_at: string;
   edited_at: string | null;
@@ -61,11 +55,10 @@ type OwnCommentRow = {
   id: string;
   body: string;
   is_spoiler: boolean;
-  manga_id: string | null;
-  chapter_id: string | null;
+  manga_id: string;
+  legacy_chapter_number: number | null;
   created_at: string;
   manga: MangaEmbed | MangaEmbed[];
-  chapter: ChapterEmbed | ChapterEmbed[];
 };
 
 const COMMENT_SELECT = `
@@ -73,7 +66,8 @@ const COMMENT_SELECT = `
   body,
   is_spoiler,
   manga_id,
-  chapter_id,
+  legacy_chapter_number,
+  legacy_chapter_title,
   created_at,
   updated_at,
   edited_at,
@@ -89,19 +83,11 @@ const OWN_COMMENT_SELECT = `
   body,
   is_spoiler,
   manga_id,
-  chapter_id,
+  legacy_chapter_number,
   created_at,
   manga:manga_id (
     title,
     slug
-  ),
-  chapter:chapter_id (
-    chapter_number,
-    manga_id,
-    manga:manga_id (
-      title,
-      slug
-    )
   )
 `;
 
@@ -119,9 +105,7 @@ function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
 
 function mapOwnComment(row: OwnCommentRow): OwnLibraryComment {
   const mangaDirect = unwrapOne(row.manga);
-  const chapter = unwrapOne(row.chapter);
-  const mangaFromChapter = unwrapOne(chapter?.manga ?? null);
-  const manga = mangaDirect ?? mangaFromChapter;
+  const manga = mangaDirect;
 
   return {
     id: row.id,
@@ -130,7 +114,7 @@ function mapOwnComment(row: OwnCommentRow): OwnLibraryComment {
     createdAt: row.created_at,
     mangaTitle: manga?.title ?? null,
     mangaSlug: manga?.slug ?? null,
-    chapterNumber: chapter?.chapter_number ?? null,
+    chapterNumber: row.legacy_chapter_number,
   };
 }
 
@@ -145,7 +129,8 @@ function mapComment(
     body: row.body,
     isSpoiler: row.is_spoiler,
     mangaId: row.manga_id,
-    chapterId: row.chapter_id,
+    legacyChapterNumber: row.legacy_chapter_number,
+    legacyChapterTitle: row.legacy_chapter_title,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     editedAt: row.edited_at,
@@ -189,11 +174,7 @@ export async function listComments(
     .order("id", { ascending: false })
     .limit(limit + 1);
 
-  if (input.mangaId) {
-    query = query.eq("manga_id", input.mangaId).is("chapter_id", null);
-  } else if (input.chapterId) {
-    query = query.eq("chapter_id", input.chapterId).is("manga_id", null);
-  }
+  query = query.eq("manga_id", input.mangaId);
 
   if (input.cursor) {
     // Keyset: (created_at, id) < cursor in desc order.
@@ -279,8 +260,7 @@ export async function createComment(
   const insert = {
     body: input.body,
     is_spoiler: input.isSpoiler,
-    manga_id: input.mangaId ?? null,
-    chapter_id: input.chapterId ?? null,
+    manga_id: input.mangaId,
     user_id: userId,
     status: "visible",
   };
@@ -393,39 +373,4 @@ export async function reportComment(
   }
 
   return { id: (data as { id: string }).id };
-}
-
-export async function getOwnReportStatus(
-  userId: string,
-  commentId: string,
-): Promise<OwnReportStatus> {
-  const supabase = createClient();
-  const { data, error } = await communityFrom(supabase, "comment_reports")
-    .select("status, reason")
-    .eq("comment_id", commentId)
-    .eq("reporter_user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1);
-
-  if (error) {
-    throw commentUnavailable();
-  }
-
-  const rows = (data as { status: string; reason: string }[] | null) ?? [];
-  const latest = rows[0];
-  if (!latest) {
-    return {
-      commentId,
-      hasOpenReport: false,
-      latestStatus: null,
-      latestReason: null,
-    };
-  }
-
-  return {
-    commentId,
-    hasOpenReport: latest.status === "open" || latest.status === "reviewing",
-    latestStatus: latest.status as OwnReportStatus["latestStatus"],
-    latestReason: latest.reason as OwnReportStatus["latestReason"],
-  };
 }

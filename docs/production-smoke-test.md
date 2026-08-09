@@ -1,95 +1,56 @@
-# Production manual smoke-test checklist
+# Production smoke test
 
-Execute after deployment to `https://app.notyourmanga.workers.dev`. Use disposable accounts for destructive moderation tests.
+Run after an approved provider adapter is configured, migrations are applied through reviewed release operations, and the Worker deployment succeeds. Do not use this checklist to approve a provider’s terms.
 
-## Public
+## Public discovery
 
-- [ ] Homepage loads (SSR)
-- [ ] Published catalogue lists manga
-- [ ] Manga detail page shows synopsis, genres, chapters
-- [ ] Cover images load via `/media/covers/*`
-- [ ] Chapter list links work
-- [ ] Reader shows panels in order
-- [ ] Previous / next chapter navigation works
-- [ ] Unknown route shows “Page not found”
-- [ ] `/terms`, `/privacy`, `/cookies`, `/copyright` return 404
-- [ ] Light and dark themes
-- [ ] Mobile, tablet, laptop, desktop layouts
-- [ ] `/robots.txt` references sitemap
-- [ ] `/sitemap.xml` lists homepage and published manga
-- [ ] `/healthz` returns `{"status":"ok"}`
+- [ ] `/healthz` returns liveness without secrets or dependency details.
+- [ ] Home discovery loads through the provider server boundary.
+- [ ] Browse pagination works and provider failures show a safe error state.
+- [ ] Search by title and filters works; live search debounces and navigates correctly.
+- [ ] Current/random discovery resolves safely and falls back when no candidate exists.
+- [ ] Manga detail displays normalized metadata, creator/genre/totals, local rating/tracked/comment aggregates, and any required attribution.
+- [ ] Cover images load only from approved CSP/provider origins or same-origin assets.
+- [ ] Related titles work where supported and degrade safely where unsupported.
+- [ ] No reader, hosted chapter, media-delivery, or publishing route is reachable.
 
-## Authentication
+## Authentication and tracker
 
-- [ ] Email sign-up
-- [ ] Confirmation email received
-- [ ] Confirmation resend
-- [ ] Email sign-in
-- [ ] Username sign-in
-- [ ] Invalid credentials show generic error
-- [ ] Google OAuth new account
-- [ ] Google OAuth existing account
-- [ ] OAuth cancellation returns safely
-- [ ] Profile onboarding saves username
-- [ ] Sign-out
-- [ ] Refresh keeps session
-- [ ] Forgot password email
-- [ ] Password recovery completion
-- [ ] Password update in security settings
-- [ ] Global sign-out
-- [ ] Turnstile challenge on public auth
-- [ ] Safe redirect after sign-in (`redirect` param)
+- [ ] Email/password and Google OAuth complete through SSR cookie sessions.
+- [ ] Incomplete profiles reach onboarding; complete profiles reach `/library`.
+- [ ] Add a manga to the list and select each of the five statuses.
+- [ ] Refresh confirms persisted status, chapter progress, and volume progress.
+- [ ] Decrease progress and remove/re-add the title; lifetime chapters do not decrease or double-count.
+- [ ] Library Overview/List/Activity/Comments tabs load in-section and show real status filters.
+- [ ] A local 1–5 rating persists and updates local aggregate copy without provider score blending.
+- [ ] Signed-out tracker controls direct the user to sign in.
 
-## MFA and administration
+## Profile media
 
-- [ ] Admin sign-in
-- [ ] AAL1 admin blocked from `/admin`
-- [ ] MFA enrollment
-- [ ] MFA verification
-- [ ] AAL2 admin access
-- [ ] Manga CRUD
-- [ ] Chapter CRUD
-- [ ] Cover upload and replacement
-- [ ] Chapter panel batch upload
-- [ ] Page reordering
-- [ ] Upload cancellation and cleanup
-- [ ] Publish manga/chapter to public catalogue
-- [ ] Admin comments moderation
-- [ ] Comment reports queue
-- [ ] User suspension
-- [ ] User ban
-- [ ] Reinstatement
-- [ ] Audit log entries on Users page
+- [ ] JPEG, PNG, and WebP avatar uploads work from Settings; unsupported or undersized files fail safely.
+- [ ] Profile cover upload/removal updates Settings and Library without exposing an R2 object key.
+- [ ] Public media reads return no-sniff and revalidation headers.
+- [ ] Account deletion removes the current avatar and cover objects.
 
-## User activity
+## Community and enforcement
 
-- [ ] Add bookmark from manga detail
-- [ ] Remove bookmark
-- [ ] Library shows bookmarked titles
-- [ ] Reading progress updates in reader
-- [ ] Post comment
-- [ ] Spoiler comment markup
-- [ ] Edit own comment
-- [ ] Report comment (seven reasons)
-- [ ] Suspended user denied community actions
-- [ ] Banned user denied community actions
+- [ ] Create/edit/delete a manga comment and verify visible-comment statistics.
+- [ ] Migrated legacy chapter comments show manga-level placement with subtle chapter context.
+- [ ] Report another user’s visible comment; duplicate unresolved reports are rejected safely.
+- [ ] Admin AAL2 can review reports, hide/restore/remove comments, and audits are recorded.
+- [ ] Suspend/ban/reinstate an ordinary account and confirm tracker/community writes fail or resume as intended.
 
-## Security and operations
+## Settings and security
 
-- [ ] CSP enforced (`content-security-policy`, not report-only)
-- [ ] Security headers present (`X-Content-Type-Options`, `X-Request-Id`)
-- [ ] Authenticated routes use private cache headers
-- [ ] No secrets in HTML, JS bundles, or network payloads
-- [ ] Generic 500 page (no stack traces)
-- [ ] Request IDs in responses
-- [ ] Cloudflare Worker logs show no unexpected errors
-- [ ] Supabase logs clean for test accounts
-- [ ] Supabase Security / Performance Advisors reviewed
-- [ ] R2 presigned upload CORS works for admin
+- [ ] Light, dark, and System themes work; System follows a live OS appearance change.
+- [ ] Profile/security settings tabs load and account deletion copy matches tracker cascades.
+- [ ] Admin sign-in requires trusted role and TOTP AAL2; ordinary users remain denied.
+- [ ] CSRF, Turnstile, CSP, HSTS, frame, referrer, and permissions headers match the production runbook.
+- [ ] No server/provider/Supabase secret or raw provider payload appears in client assets, responses, or logs.
 
-## Sign-off
+## Operational acceptance
 
-| Role | Name | Date | Result |
-| --- | --- | --- | --- |
-| Operator | | | |
-| Reviewer | | | |
+- [ ] Production preflight passes—including an adapter name present in the approved-provider allow-list.
+- [ ] Supabase schema/types match the reviewed migration.
+- [ ] Error/log dashboards contain request IDs and safe structured provider codes, never credentials or signed URLs.
+- [ ] Sitemap includes static pages and locally materialized manga only; it does not bulk-crawl the provider.

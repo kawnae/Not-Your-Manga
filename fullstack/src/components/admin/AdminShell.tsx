@@ -1,14 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
-  BookOpen,
-  Files,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
   Shield,
-  Upload,
   Users,
   ExternalLink,
 } from "lucide-react";
@@ -34,9 +31,6 @@ import { cn } from "@/lib/utils";
 
 const iconMap = {
   overview: LayoutDashboard,
-  manga: BookOpen,
-  chapters: Files,
-  uploads: Upload,
   comments: MessageSquare,
   users: Users,
   security: Shield,

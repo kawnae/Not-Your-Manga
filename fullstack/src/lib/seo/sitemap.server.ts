@@ -33,18 +33,17 @@ function createPublicSitemapClient() {
   );
 }
 
-async function listPublishedMangaSitemapEntries(): Promise<
+async function listMaterializedMangaSitemapEntries(): Promise<
   Array<{ slug: string; updatedAt: string }>
 > {
   const supabase = createPublicSitemapClient();
   const { data, error } = await supabase
     .from("manga")
     .select("slug, updated_at")
-    .eq("publication_status", "published")
     .order("updated_at", { ascending: false });
 
   if (error) {
-    throw new Error("Could not load published manga for sitemap.");
+    throw new Error("Could not load materialized manga for sitemap.");
   }
 
   return (data ?? []).map((row) => ({
@@ -54,10 +53,13 @@ async function listPublishedMangaSitemapEntries(): Promise<
 }
 
 export async function buildSitemapXml(): Promise<string> {
-  const entries = await listPublishedMangaSitemapEntries();
+  const entries = await listMaterializedMangaSitemapEntries();
   const homepage = getProductionAppUrl();
   const urls = [
     `<url><loc>${escapeXml(homepage)}</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${escapeXml(`${homepage}/browse`)}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>`,
+    `<url><loc>${escapeXml(`${homepage}/search`)}</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`,
+    `<url><loc>${escapeXml(`${homepage}/information`)}</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
     ...entries.map((entry) => {
       const loc = `${homepage}/manga/${entry.slug}`;
       const lastmod = formatLastmod(entry.updatedAt);

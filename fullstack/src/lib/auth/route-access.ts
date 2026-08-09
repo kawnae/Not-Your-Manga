@@ -68,26 +68,31 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
     file: "discover.this-week.tsx",
   },
   { path: "/healthz", category: "public", file: "healthz.ts" },
+  {
+    path: "/media/profiles/$userId/avatar",
+    category: "public",
+    file: "media.profiles.$userId.avatar.ts",
+  },
+  {
+    path: "/media/profiles/$userId/cover",
+    category: "public",
+    file: "media.profiles.$userId.cover.ts",
+  },
+  {
+    path: "/media/profile/avatar",
+    category: "authenticated-user",
+    file: "media.profile.avatar.ts",
+  },
+  {
+    path: "/media/profile/cover",
+    category: "authenticated-user",
+    file: "media.profile.cover.ts",
+  },
   { path: "/information", category: "public", file: "information.tsx" },
   {
     path: "/manga/$slug/",
     category: "public",
     file: "manga.$slug.index.tsx",
-  },
-  {
-    path: "/manga/$slug/chapter/$chapterId",
-    category: "public",
-    file: "manga.$slug.chapter.$chapterId.tsx",
-  },
-  {
-    path: "/media/covers/$coverId",
-    category: "public",
-    file: "media/covers.$coverId.ts",
-  },
-  {
-    path: "/media/pages/$pageId",
-    category: "public",
-    file: "media/pages.$pageId.ts",
   },
   { path: "/sign-in", category: "guest-only", file: "sign-in.tsx" },
   { path: "/sign-up", category: "guest-only", file: "sign-up.tsx" },
@@ -143,17 +148,6 @@ export const ROUTE_ACCESS_INVENTORY: readonly RouteInventoryEntry[] = [
   },
   { path: "/admin", category: "admin-only", file: "admin.index.tsx" },
   { path: "/admin/", category: "admin-only", file: "admin.index.tsx" },
-  { path: "/admin/manga", category: "admin-only", file: "admin.manga.tsx" },
-  {
-    path: "/admin/chapters",
-    category: "admin-only",
-    file: "admin.chapters.tsx",
-  },
-  {
-    path: "/admin/uploads",
-    category: "admin-only",
-    file: "admin.uploads.tsx",
-  },
   {
     path: "/admin/comments",
     category: "admin-only",

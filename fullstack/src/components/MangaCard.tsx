@@ -1,14 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { PublicMangaCard } from "@/features/catalogue/public-catalogue.types";
+import type { CatalogueManga } from "@/features/catalogue/catalogue.types";
 
-export function MangaCard({
-  manga,
-  progress = null,
-}: {
-  manga: PublicMangaCard;
-  /** 0–1 continue-reading progress. Omit when unknown. */
-  progress?: number | null;
-}) {
+export function MangaCard({ manga }: { manga: CatalogueManga }) {
   return (
     <Link
       to="/manga/$slug"
@@ -34,27 +27,13 @@ export function MangaCard({
             </div>
           )}
         </div>
-        {progress !== null && (
-          <div className="h-1 w-full bg-surface">
-            <div
-              className="h-full bg-primary"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
-          </div>
-        )}
       </div>
       <div className="mt-3 space-y-1">
         <h3 className="text-sm font-medium leading-snug text-foreground line-clamp-2 group-hover:text-secondary">
           {manga.title}
         </h3>
         <p className="font-meta text-xs text-muted-foreground">
-          {manga.latestChapter
-            ? `Ch. ${manga.latestChapter.chapterNumber}${
-                manga.latestChapter.title
-                  ? ` · ${manga.latestChapter.title}`
-                  : ""
-              }`
-            : "No chapters yet"}
+          {manga.authors?.[0] ?? manga.genres?.[0] ?? "Author unknown"}
         </p>
       </div>
     </Link>

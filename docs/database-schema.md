@@ -1,137 +1,93 @@
-# Database schema (Task 7)
+# Database schema
 
-Version-controlled PostgreSQL schema for NotYourManga catalogue, media metadata, and community activity.
+NotYourManga stores locally owned tracker/community data and lightweight references to externally sourced manga metadata. It does not store readable chapters, pages, image binaries, or a complete external catalogue mirror.
 
-**Admin portal catalogue CRUD and R2 media uploads are connected** (manga, genres, chapters, covers, pages, dashboard metrics). Public homepage, manga detail, reader, and library use live Supabase/R2 data under RLS. Comment moderation, reporting, suspensions/bans, and audit logs are connected (Task 15).
+Migrations live in `supabase/migrations/`. The tracker transition is split into expansion, application cutover, and post-acceptance cleanup migrations.
 
-Migrations live in `supabase/migrations/`. Do not store email addresses or image binaries in PostgreSQL. Store R2 **object keys** only (never permanent signed URLs).
-
-## Tables
-
-| Table | Purpose |
-| --- | --- |
-| `manga` | Series catalogue metadata |
-| `genres` / `manga_genres` | Controlled genre vocabulary + relationships |
-| `chapters` | Chapter metadata (no page blobs) |
-| `manga_covers` | Cover history + active cover metadata |
-| `chapter_pages` | Ordered page metadata (R2 keys) |
-| `manga_statistics` | Trigger-maintained public aggregates |
-| `ratings` | Private 1–5 ratings |
-| `bookmarks` | Private library bookmarks |
-| `reading_progress` | Private chapter progress |
-| `comments` | Manga/chapter comments + moderation status |
-| `comment_reports` | User reports on comments |
-
-Existing auth tables remain: `profiles`, `user_roles`.
-
-## ER diagram
+## Entity model
 
 ```mermaid
 erDiagram
-  profiles ||--o{ manga : created_by
-  profiles ||--o{ chapters : created_by
-  profiles ||--o{ manga_covers : uploaded_by
-  profiles ||--o{ chapter_pages : uploaded_by
+  auth_users ||--|| profiles : owns
+  profiles ||--o| profile_media : has
+  profiles ||--o{ library_entries : tracks
+  profiles ||--|| tracking_statistics : accumulates
   profiles ||--o{ ratings : rates
-  profiles ||--o{ bookmarks : bookmarks
-  profiles ||--o{ reading_progress : tracks
-  profiles ||--o{ comments : authors
-  profiles ||--o{ comment_reports : reports
+  profiles ||--o{ comments : writes
+  profiles ||--o{ comment_reports : submits
+  profiles ||--o{ user_roles : assigned
+  profiles ||--o| user_moderation_status : receives
+  profiles ||--o{ moderation_actions : appears_in
 
-  manga ||--o{ manga_genres : has
-  genres ||--o{ manga_genres : tagged
-  manga ||--o{ chapters : contains
   manga ||--|| manga_statistics : aggregates
-  manga ||--o{ manga_covers : covers
-  manga ||--o{ ratings : rated
-  manga ||--o{ bookmarks : bookmarked
-  manga ||--o{ comments : discussed
-
-  chapters ||--o{ chapter_pages : pages
-  chapters ||--o{ reading_progress : progress
-  chapters ||--o{ comments : discussed
-
-  comments ||--o{ comment_reports : flagged
+  manga ||--o{ library_entries : tracked_in
+  manga ||--o{ ratings : rated_on
+  manga ||--o{ comments : discussed_on
+  comments ||--o{ comment_reports : reported_by
 ```
 
-## Cascades vs R2
+## Catalogue references
 
-| Action | Database | R2 objects |
+`manga.id` remains the canonical internal UUID for every local foreign key. `source` and `external_id` identify an external record; a partial unique index prevents duplicate materialization. Legacy rows retain their UUID/slug with `source = 'legacy'` and a null external ID until deliberately reconciled.
+
+Normalized metadata includes title/alternative titles, synopsis, creators, format, series status, release year, genres, optional chapter/volume totals, source URL, cover URL, and sync timestamp. Raw provider payloads are not retained.
+
+The trusted server may materialize/update a reference after provider validation. Anonymous and authenticated browser roles may select materialized rows but cannot insert, update, or delete them.
+
+## Tracker
+
+`library_entries` has a composite `(user_id, manga_id)` primary key and these statuses:
+
+- `reading`
+- `completed`
+- `on_hold`
+- `plan_to_read`
+- `dropped`
+
+Chapter and volume progress are non-negative numeric values so unknown totals and fractional provider numbering are supported. Completion/started timestamps are maintained consistently.
+
+`progress_chapters_high_water` is internal. A trigger adds only new progress above the prior high-water value to `tracking_statistics.chapters_read_lifetime`. Decreases and entry deletion do not reduce the permanent total or cause the same chapters to be counted twice.
+
+## Ratings and aggregates
+
+`ratings` remains one private 1–5 value per user/manga. Trigger-managed `manga_statistics` stores only NotYourManga aggregates: rating count/average, tracked count, visible comment count, and the retained view count. No provider score is mixed into the local rating.
+
+## Comments and moderation
+
+All comments now require `manga_id`. During migration, chapter-targeted comments are moved to the parent manga and their old chapter number/title are copied into nullable `legacy_chapter_*` columns. IDs, bodies, reports, status, author, timestamps, moderation reason, and audit links remain intact.
+
+Ordinary new comments cannot set legacy or moderation fields. Owners may edit visible comments or mark them deleted. Admin AAL2 may hide, restore, or remove comments through existing audited moderation operations. Comment reports retain deduplication, related-report resolution, reporter ownership, and admin review policies.
+
+## RLS summary
+
+| Data | Read | Write |
 | --- | --- | --- |
-| Delete manga | Cascades chapters, pages, covers, genres links, ratings, bookmarks, comments, reports, progress, statistics | **Not deleted** — future admin workflow must delete objects then DB rows |
-| Delete chapter | Cascades pages, chapter comments/reports, progress | **Not deleted** |
-| Delete profile | Cascades owned ratings/bookmarks/progress/reports/comments; `created_by` / `uploaded_by` become null | Unchanged |
+| Materialized manga/statistics | Public | Trusted server only |
+| Library entries | Owner | Owner while community-active |
+| Lifetime tracking statistics | Owner | Trigger only |
+| Profile-media object pointers | Trusted server only | Trusted server only |
+| Ratings | Owner | Owner while community-active |
+| Visible comments | Public | Owner/community-active; moderation fields admin AAL2 |
+| Reports | Reporter or admin AAL2 | Reporter create; admin AAL2 review |
+| Sanctions/audits | Admin AAL2 | Audited admin AAL2 operations |
 
-Never use DB triggers to call external R2 APIs.
+Suspended/banned users fail closed for comments, reports, ratings, and tracker mutations. Server functions derive the user from the verified session; client-supplied ownership fields are rejected.
 
-## Public vs private data
+## Retired structures
 
-**Safe for direct public reads (RLS):** published manga; published chapters of published manga; active ready covers; ready pages of public chapters; genres; statistics for published manga; visible comments on published content.
+The expansion migration adds and backfills tracker structures while the legacy app remains operable. The application-cutover migration captures final writes, disables legacy access, reparents comments, and switches shared policies/columns. Only the cleanup migration removes `chapters`, `chapter_pages`, `manga_covers`, `bookmarks`, `reading_progress`, `read_chapter_history`, `genres`, and `manga_genres`.
 
-**Private (own rows only):** ratings, bookmarks, reading progress, own comment reports. Admins **do not** automatically read other users’ ratings/bookmarks/progress.
+The SQL migration does not delete Cloudflare objects or infrastructure. Any old bucket cleanup is a separately approved manual operation after backups and production verification.
 
-**Admin-only writes:** catalogue + media metadata, genre management, comment moderation fields, report review.
+## Account deletion
 
-## Statistics
+Deleting an ordinary account removes its profile and user-owned tracker entries, ratings, comments, reports, sanctions, related auth data, and its current avatar/cover R2 objects. Shared materialized manga references remain. Administrators are blocked from self-deletion through the ordinary settings flow.
 
-`manga_statistics` is created with each manga. Clients have **SELECT only**. Triggers refresh:
+## Validation
 
-- `rating_average` / `rating_count`
-- `bookmark_count`
-- `published_chapter_count`
-- visible `comment_count` (manga + chapter comments on that series)
-
-`view_count` stays `0` until a controlled server function exists. Do not accept browser-supplied aggregates.
-
-## Comment moderation approach
-
-Ordinary users may update only `body` / `is_spoiler` on their own **visible** comments. A `BEFORE UPDATE` trigger (`protect_comment_moderation_fields`) blocks changes to ownership, target, and moderation columns unless `public.is_admin_aal2()`. This prevents resetting `status` to `visible` after moderation. Hard delete by users is not granted; future privileged server ops may soft-remove.
-
-## Reading progress note
-
-`last_page_number` is not constrained to the current page count in SQL because pages can be reordered/replaced. Future TanStack server operations must validate against live ready pages.
-
-## Authz model
-
-- Catalogue admin checks: `public.is_admin_aal2()` (trusted `public.user_roles` **and** JWT `aal=aal2`). Never `user_metadata` / email. Role-only helper `public.is_admin()` remains for non-AAL checks if needed.
-- Migration `20260725150000_admin_aal2_enforcement.sql` upgrades admin RLS policies, catalogue RPCs, and the comment moderation trigger to `is_admin_aal2()`.
-- Migration `20260726020000_rls_performance_advisor.sql` keeps the same authorization semantics while clearing Performance Advisor noise: wraps `auth.uid()` / `auth.jwt()` in scalar subqueries, splits admin `FOR ALL` writes into insert/update/delete, and OR-combines overlapping permissive SELECT/UPDATE policies per role.
-- Ownership: `(select auth.uid())`.
-- Future mutations must use TanStack Start + `requireUser()` / `requireAdmin()`; route guards are not enough.
-
-## Shared TypeScript / Zod
-
-Under `fullstack/src/features/{manga,chapters,comments,library,uploads}/schema.ts`. Client input schemas use `.strict()` and omit privileged IDs (`user_id`, `created_by`, moderation fields, etc.). DB constraints remain authoritative.
-
-## Admin catalogue RPCs
-
-Migration `20260725140000_admin_catalogue_rpcs.sql` (updated by `20260725150000_admin_aal2_enforcement.sql`) adds `SECURITY INVOKER` functions (locked `search_path`, `is_admin_aal2()` check, execute granted to `authenticated` only):
-
-| Function | Purpose |
-| --- | --- |
-| `admin_create_manga_with_genres` | Atomic manga insert + genre links; `created_by = auth.uid()` |
-| `admin_update_manga_with_genres` | Atomic manga update + genre replacement |
-| `admin_delete_manga_safe` | Title-confirmed hard delete; blocked if covers/pages metadata exist |
-| `admin_delete_chapter_safe` | Hard delete; blocked if `chapter_pages` exist |
-
-App catalogue CRUD uses the SSR cookie client + `requireAdmin()` — never the secret/service-role client.
-
-## Migration application (manual — do not auto-push)
-
-1. Review pending files in `supabase/migrations/` (`20260725130000_*` … `20260725130200_*`).
-2. Install CLI + Docker; from repo root: `npx supabase link` (if needed).
-3. Dry run / local: `npx supabase db reset` (destroys local DB) or apply SQL in a branch project.
-4. Apply: `npx supabase db push` **only when you intentionally target the linked project**.
-5. Confirm tables + RLS in Dashboard → Table Editor / Authentication policies.
-6. Run advisors in Dashboard; run `npx supabase db lint` when available.
-7. Run `npx supabase test db` for pgTAP under `supabase/tests/database/`.
-8. Smoke-test existing Auth, profiles, and admin role bootstrap — they must still work.
-9. Do **not** insert production catalogue data or new admins in this task.
-
-### Rollback considerations
-
-Prefer forward-fix migrations. Rolling back drops dependent community/catalogue objects and statistics. R2 keys in deleted rows are orphaned until a cleanup job runs.
-
-## Local test requirements
-
-pgTAP tests require Docker and the Supabase CLI. This environment may not have them; static SQL assertions live in `fullstack/src/lib/admin/catalogue-migration.test.ts` and Zod tests under `fullstack/src/features/**`.
+```bash
+npx supabase db reset
+npm run db:types
+npm run db:test
+npm run db:lint
+```

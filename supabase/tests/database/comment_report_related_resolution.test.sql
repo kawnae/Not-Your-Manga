@@ -95,19 +95,19 @@ select extensions.lives_ok(
     on conflict do nothing;
 
     insert into public.manga (
-      id, slug, title, synopsis, author, artist, manga_type,
-      series_status, publication_status, published_at, created_by
+      id, source, external_id, slug, title, synopsis, authors, artists,
+      manga_type, series_status, created_by
     ) values (
       'a5555555-5555-4555-8555-555555555555',
+      'fixture',
+      'related-report-1',
       'related-report-manga',
       'Related Report Manga',
       'Synopsis',
-      'Author',
-      'Artist',
+      array['Author'],
+      array['Artist'],
       'manga',
       'ongoing',
-      'published',
-      now(),
       'a4444444-4444-4444-8444-444444444444'
     );
 

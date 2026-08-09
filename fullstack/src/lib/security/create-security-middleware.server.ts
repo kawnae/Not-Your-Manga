@@ -68,11 +68,6 @@ export function createSecurityRequestMiddleware() {
 
   const securityHeadersMiddleware = createMiddleware().server(
     async ({ next, request, handlerType }) => {
-      const pathname = new URL(request.url).pathname;
-      if (pathname.startsWith("/media/")) {
-        return next();
-      }
-
       const requestId = resolveRequestId(request);
       const nonce = createRequestNonce();
       const kind = handlerType === "serverFn" ? "server-fn" : "document";

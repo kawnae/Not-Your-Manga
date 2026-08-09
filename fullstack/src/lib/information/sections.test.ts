@@ -70,9 +70,11 @@ describe("information route contracts", () => {
     assert.doesNotMatch(contentSource, /to: "\/copyright"/);
   });
 
-  it("renders only one active section at a time", () => {
-    assert.match(contentSource, /switch \(section\)/);
-    assert.match(contentSource, /case "about"/);
-    assert.match(contentSource, /case "privacy"/);
+  it("renders only the selected section", () => {
+    assert.match(contentSource, /section === "about"/);
+    assert.match(contentSource, /section === "how-it-works"/);
+    assert.match(contentSource, /section === "faq"/);
+    assert.match(contentSource, /section === "terms"/);
+    assert.match(contentSource, /return <PrivacyContent/);
   });
 });

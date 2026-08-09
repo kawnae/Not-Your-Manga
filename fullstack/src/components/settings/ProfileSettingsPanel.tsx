@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth.functions";
 import { invalidateRouteAccessCache } from "@/lib/auth/route-access-cache";
 import { cn } from "@/lib/utils";
+import { ProfileMediaSettings } from "./ProfileMediaSettings";
 
 function Field({
   label,
@@ -106,13 +107,21 @@ export function ProfileSettingsPanel() {
       <div className="flex items-center gap-5">
         <div
           aria-hidden
-          className="grid size-20 shrink-0 place-items-center rounded-sm border-2 border-border text-2xl font-semibold text-foreground"
+          className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-sm border-2 border-border text-2xl font-semibold text-foreground"
           style={{
             background:
               "linear-gradient(135deg, color-mix(in oklab, var(--foreground) 12%, var(--panel)), var(--panel))",
           }}
         >
           {user?.initial ?? "?"}
+          {user ? (
+            <img
+              src={user.avatarUrl}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+              onError={(event) => event.currentTarget.remove()}
+            />
+          ) : null}
         </div>
         <div className="min-w-0">
           <p className="text-lg font-semibold">
@@ -134,7 +143,7 @@ export function ProfileSettingsPanel() {
               setUsernameHint(null);
             }}
             onBlur={() => void onUsernameBlur()}
-            placeholder="reader_01"
+            placeholder="tracker_01"
             autoComplete="username"
             required
             aria-invalid={usernameHint?.tone === "error" || undefined}
@@ -203,6 +212,7 @@ export function ProfileSettingsPanel() {
           </Button>
         </div>
       </form>
+      {user ? <ProfileMediaSettings user={user} /> : null}
     </section>
   );
 }

@@ -1,7 +1,7 @@
 export const FOOTER_BRAND_LINE_ONE = "@ 2026 NotYourManga";
 
 export const FOOTER_BRAND_LINE_TWO =
-  "Explore and read weekly updated mangas \u2014 only the ones I have read.";
+  "Discover manga, organise your list, track progress, rate and discuss.";
 
 export const FOOTER_GITHUB_URL = "https://github.com/kawnae/";
 
@@ -15,11 +15,10 @@ const FOOTER_EXCLUDED_PREFIXES = [
   "/onboarding",
   "/settings",
   "/admin",
-  "/media",
   "/healthz",
 ] as const;
 
-/** Returns false for auth, admin, reader, media, and health routes. */
+/** Returns false for private application areas and health routes. */
 export function shouldShowSiteFooter(pathname: string): boolean {
   if (!pathname || pathname === "/healthz") return false;
 
@@ -27,10 +26,6 @@ export function shouldShowSiteFooter(pathname: string): boolean {
     if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
       return false;
     }
-  }
-
-  if (/^\/manga\/[^/]+\/chapter\/[^/]+/.test(pathname)) {
-    return false;
   }
 
   return true;

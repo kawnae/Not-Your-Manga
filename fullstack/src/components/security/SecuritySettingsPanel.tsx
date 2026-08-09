@@ -775,8 +775,8 @@ export function SecuritySettingsPanel({
                 ) : (
                   <>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Permanently remove your account, profile, bookmarks,
-                      ratings, reading progress, and comments. This cannot be
+                      Permanently remove your account, profile, library entries,
+                      ratings, manual progress, and comments. This cannot be
                       undone.
                     </p>
                     <button
@@ -816,13 +816,13 @@ export function SecuritySettingsPanel({
                 <p>This permanently removes:</p>
                 <ul className="list-disc space-y-1 pl-5 text-left">
                   <li>Your profile and username</li>
-                  <li>Bookmarks and reading progress</li>
+                  <li>Library statuses and manual progress</li>
                   <li>Ratings and comments</li>
                   <li>Signed-in sessions and authenticator factors</li>
                 </ul>
                 <p>
-                  Catalogue titles and chapter media you uploaded as staff stay
-                  on the site; your name is removed from attribution.
+                  Shared provider-backed manga references remain available to
+                  other users; your user-owned data is removed.
                 </p>
               </div>
             </AlertDialogDescription>

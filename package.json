@@ -15,8 +15,8 @@
     "typecheck": "npm run typecheck --workspace=fullstack",
     "test": "npm run test --workspace=fullstack",
     "db:test": "npx supabase test db --local",
-    "db:lint": "npx supabase db lint",
-    "db:types": "supabase gen types typescript --local --schema public > fullstack/src/types/database.generated.ts.tmp && mv fullstack/src/types/database.generated.ts.tmp fullstack/src/types/database.generated.ts",
+    "db:lint": "npx supabase db lint --schema public --schema private",
+    "db:types": "supabase gen types --local --lang typescript --schema public > fullstack/src/types/database.generated.ts.tmp && mv fullstack/src/types/database.generated.ts.tmp fullstack/src/types/database.generated.ts",
     "deploy:dry-run": "npm run deploy:dry-run --workspace=fullstack",
     "preflight:production": "npm run preflight:production --workspace=fullstack",
     "release:check": "node scripts/release-check.mjs"

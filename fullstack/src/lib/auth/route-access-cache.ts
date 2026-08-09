@@ -10,10 +10,10 @@ export { routeAccessCacheKey } from "./route-access-cache-key";
  * TanStack Router re-runs root `beforeLoad` on every navigation — including
  * search-only tab/section changes. That server round-trip is why the URL felt
  * slower than local UI state. Cache by pathname so `?tab=` / `?section=`
- * updates stay instant (same idea as comic reader sites), while pathname
+ * updates stay instant across tracker navigation, while pathname
  * changes still refetch (login → /library must not reuse signed_out).
  *
- * Admin portal tabs share one cache bucket so `/admin/manga` → `/admin/users`
+ * Admin portal tabs share one cache bucket so `/admin/comments` → `/admin/users`
  * does not repeat the auth snapshot round-trip on every sidebar click.
  *
  * Normal app pages (`/`, `/library`, `/browse`, …) share `@session` so home ↔

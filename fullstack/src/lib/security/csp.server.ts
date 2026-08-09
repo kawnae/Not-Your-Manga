@@ -4,7 +4,6 @@ export type CspBuildInput = {
   /** When true, allow Vite HMR / eval needed for local `vite dev`. Never used in production. */
   development: boolean;
   supabaseOrigin: string | null;
-  r2S3Origin: string | null;
   includeTurnstile: boolean;
   includeGoogleFonts: boolean;
 };
@@ -65,11 +64,10 @@ export function buildContentSecurityPolicy(input: CspBuildInput): BuiltCsp {
     ...(input.includeGoogleFonts ? ["https://fonts.gstatic.com"] : []),
   ];
 
-  const imgSrc = ["'self'", "data:", "blob:"];
+  const imgSrc = ["'self'", "data:", "blob:", "https://cdn.myanimelist.net"];
 
   const connectSrc = ["'self'"];
   if (input.supabaseOrigin) connectSrc.push(input.supabaseOrigin);
-  if (input.r2S3Origin) connectSrc.push(input.r2S3Origin);
   if (input.includeTurnstile) {
     connectSrc.push("https://challenges.cloudflare.com");
   }
@@ -130,7 +128,6 @@ function buildDevelopmentCsp(input: CspBuildInput): BuiltCsp {
       "http://localhost:*",
       "http://127.0.0.1:*",
       ...(input.supabaseOrigin ? [input.supabaseOrigin] : []),
-      ...(input.r2S3Origin ? [input.r2S3Origin] : []),
       "https://challenges.cloudflare.com",
     ],
     "frame-src": ["'self'", "https://challenges.cloudflare.com"],

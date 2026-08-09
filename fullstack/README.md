@@ -1,132 +1,110 @@
-# NotYourManga — Fullstack
+# NotYourManga full-stack app
 
-A minimalist manga reading app with a calm, distraction-free interface. Browse series, read chapters, manage a personal library, and sign in.
+The React/TanStack Start application for NotYourManga, a minimal manga tracking and discovery product. The UI, server functions, SSR, and Cloudflare Worker runtime live in this package.
 
-This package is the TanStack Start app (UI + server) at `fullstack/`. Production deploys to **Cloudflare Workers**.
+## Stack
 
-## Tech stack
+- React 19 and TypeScript
+- TanStack Start, Router, and Query
+- Vite 8 and Nitro (Cloudflare Workers preset)
+- Tailwind CSS v4 and shadcn/ui
+- Supabase PostgreSQL/Auth with SSR cookies and RLS
+- Zod validation
+- Cloudflare Turnstile
+- Cloudflare R2 for profile avatars and profile covers
 
-- **React 19** + **TypeScript**
-- **[TanStack Start](https://tanstack.com/start)** — file-based routing and SSR
-- **[TanStack Router](https://tanstack.com/router)** + **[TanStack Query](https://tanstack.com/query)**
-- **[Vite 8](https://vite.dev)** — dev server and bundler
-- **[Tailwind CSS v4](https://tailwindcss.com)** + **[shadcn/ui](https://ui.shadcn.com)** components
-- **[Nitro](https://nitro.build)** — production server build (Cloudflare Workers preset)
-- **Supabase** — PostgreSQL + Auth
-- **Cloudflare R2** — private manga media storage
+## Request/data flow
 
-## Prerequisites
+```text
+Browser UI
+  → typed TanStack server function
+    → provider-neutral catalogue adapter for transient discovery
+    → Supabase SSR/admin client for local overlays and trusted materialization
+```
 
-- **Node.js 20+** (recommended)
-- **npm** (comes with Node)
-- **Docker** — for local Supabase (`npx supabase start`)
+The provider boundary is in `src/features/catalogue-provider/`. Raw provider responses must be validated and normalized there. Routes and components consume only application catalogue types from `src/features/catalogue/`.
 
-## Getting started
+Locally owned data uses Supabase:
 
-**From the repo root** (recommended):
+- `manga`: lightweight materialized provider references with internal UUIDs
+- `library_entries`: five statuses and manual chapter/volume progress
+- `tracking_statistics`: permanent lifetime chapter totals
+- `ratings`: private NotYourManga 1–5 ratings
+- `comments`, `comment_reports`, moderation tables: community and enforcement data
+
+No reader, hosted pages, manga publishing workflow, or manga-media upload subsystem remains. R2 is used only for profile avatars and profile covers.
+
+## Local development
+
+From the repository root:
 
 ```bash
 npm install
+cp fullstack/.env.example fullstack/.env.local
+npx supabase start
+npx supabase db reset
 npm run dev
 ```
 
-**Or from this folder:**
+Required local values are documented in `.env.example`. Never prefix a server credential with `VITE_`.
 
-```bash
-cd fullstack
-npm install
-npm run dev
-```
+## Routes
 
-Open **http://localhost:8080**. If port 8080 is in use, Vite picks the next available port.
+| Route                                      | Access          | Purpose                                           |
+| ------------------------------------------ | --------------- | ------------------------------------------------- |
+| `/`                                        | Public          | Provider-backed discovery/home                    |
+| `/browse`                                  | Public          | Browse catalogue metadata                         |
+| `/search`                                  | Public          | Search/filter provider metadata                   |
+| `/discover/this-week`                      | Public redirect | Current discovery candidate                       |
+| `/discover/random`                         | Public redirect | Random discovery candidate                        |
+| `/manga/:slug`                             | Public          | Metadata, local stats, tracker controls, comments |
+| `/information`                             | Public          | About, how it works, FAQ, terms, privacy          |
+| `/sign-in`, `/sign-up`, `/forgot-password` | Guest           | Authentication                                    |
+| `/auth/*`                                  | Auth transition | Callback, recovery, MFA transitions               |
+| `/onboarding/profile`                      | Authenticated   | Complete username/profile                         |
+| `/library`                                 | Authenticated   | Overview, list, activity, comments                |
+| `/settings`                                | Authenticated   | Profile and security tabs                         |
+| `/admin`                                   | Admin AAL2      | Moderation/security overview                      |
+| `/admin/comments`                          | Admin AAL2      | Comment/report moderation                         |
+| `/admin/users`                             | Admin AAL2      | Suspensions, bans, reinstatement                  |
+| `/admin/security`                          | Admin AAL2      | Admin security and MFA                            |
+| `/healthz`                                 | Public          | Liveness only                                     |
+| `/media/profiles/:userId/{avatar,cover}`   | Public          | Current profile image bytes                       |
+| `/media/profile/{avatar,cover}`            | Authenticated   | Upload/remove own profile image                   |
 
-Copy `fullstack/.env.example` to `fullstack/.env.local` and fill in Supabase, `APP_URL`, Turnstile test keys, and server-only secrets.
+`src/routeTree.gen.ts` is generated; do not edit it manually.
+
+## Product behavior
+
+- Catalogue discovery goes through a server-only, normalized provider interface.
+- MyAnimeList provider operations fail with structured safe errors; legacy materialized rows remain a temporary local fallback only when no provider is configured.
+- A manga is materialized only when locally relevant. There is no bulk catalogue mirror.
+- Users can add/remove titles, choose Reading, Completed, On-Hold, Plan to Read, or Dropped, and manually track chapters/volumes.
+- Status/progress mutations are pessimistic and invalidate relevant TanStack Query keys after success.
+- Local ratings and public aggregates remain separate from provider scores.
+- Comments are manga-level; migrated chapter comments keep a subtle legacy chapter label.
+- Account auth, Google OAuth, TOTP MFA, CSRF, Turnstile, bans/suspensions, reports, and audit logging remain in place.
+- Admins no longer create manga/chapters or upload content.
 
 ## Scripts
 
-| Command                        | Description                            |
-| ------------------------------ | -------------------------------------- |
-| `npm run dev`                  | Development server with hot reload     |
-| `npm run build`                | Production build in `.output/`         |
-| `npm run build:dev`            | Development-mode build                 |
-| `npm run preview`              | Serve the production build locally     |
-| `npm run typecheck`            | TypeScript (`tsc --noEmit`)            |
-| `npm run lint`                 | ESLint                                 |
-| `npm run format`               | Prettier write                         |
-| `npm run format:check`         | Prettier check                         |
-| `npm run test`                 | Node test runner (unit tests)          |
-| `npm run deploy:dry-run`       | Wrangler bundle validation             |
-| `npm run preflight:production` | Production configuration validation    |
-| `npm run cf:types`             | Regenerate `worker-configuration.d.ts` |
-| `npm run r2:check`             | Validate local R2 configuration        |
+| Command                        | Purpose                              |
+| ------------------------------ | ------------------------------------ |
+| `npm run dev`                  | Local dev server                     |
+| `npm run typecheck`            | TypeScript                           |
+| `npm run lint`                 | ESLint                               |
+| `npm test`                     | Node unit/static contract tests      |
+| `npm run format:check`         | Prettier check                       |
+| `npm run build`                | Production build                     |
+| `npm run build:dev`            | Development-mode build               |
+| `npm run cf:types`             | Regenerate Worker environment types  |
+| `npm run deploy:dry-run`       | Wrangler dry run, no deploy          |
+| `npm run preflight:production` | Safe production configuration checks |
 
-From the repo root: `npm run db:types`, `npm run db:test`, `npm run release:check`.
+Database scripts run from the repository root: `npm run db:types`, `npm run db:test`, and `npm run db:lint`.
 
-## Pages & routes
+## Catalogue provider
 
-Routes live in `src/routes/` (file-based routing). `routeTree.gen.ts` is auto-generated — do not edit it manually.
+Tests use deterministic MAL fixtures and never call the live API. `MAL_CLIENT_ID` is server-only and the catalogue-only adapter does not use `MAL_CLIENT_SECRET`. The exact MAL image origin is allow-listed in production CSP; raw provider payloads and credentials never reach client code.
 
-| Route                             | Access            | File                                    |
-| --------------------------------- | ----------------- | --------------------------------------- |
-| `/`                               | Public            | `index.tsx`                             |
-| `/manga/:slug`                    | Public            | `manga.$slug.index.tsx`                 |
-| `/manga/:slug/chapter/:chapterId` | Public            | `manga.$slug.chapter.$chapterId.tsx`    |
-| `/media/covers/$coverId`          | Public            | `media/covers.$coverId.ts`              |
-| `/media/pages/$pageId`            | Public            | `media/pages.$pageId.ts`                |
-| `/healthz`                        | Public liveness   | `healthz.ts`                            |
-| `/robots.txt`                     | Public (server)   | `src/server.ts`                         |
-| `/sitemap.xml`                    | Public (server)   | `src/server.ts`                         |
-| `/sign-in`, `/sign-up`            | Guest-only        | `sign-in.tsx`, `sign-up.tsx`            |
-| `/auth/callback`                  | Auth callback     | `auth.callback.tsx`                     |
-| `/onboarding/profile`             | Onboarding        | `_authenticated/onboarding.profile.tsx` |
-| `/library`                        | Authenticated     | `_authenticated/library.tsx`            |
-| `/settings/security`              | Authenticated     | `_authenticated/settings.security.tsx`  |
-| `/admin/*`                        | Admin-only (AAL2) | `admin*.tsx`                            |
-
-Authoritative policy: [docs/route-access-matrix.md](../docs/route-access-matrix.md).
-
-## Current behavior
-
-- **Public catalogue, reader, and library** use live Supabase data under RLS.
-- **Covers and chapter pages** are served from private R2 via `/media/covers/$id` and `/media/pages/$id`.
-- **Admin AAL2** can manage catalogue CRUD, upload covers/chapter pages through presigned R2 PUTs, and moderate community content.
-- **Library bookmarks and reading progress** are implemented for signed-in users with community access.
-- **Task 15 moderation** — comments, reports, suspensions, bans, reinstatement, and audit logs.
-- **Legal/privacy subsystem removed** — `/terms`, `/privacy`, `/cookies`, and `/copyright` are not part of the app.
-- **Authentication** — Supabase email/password + Google OAuth with SSR cookie sessions, CSRF, Turnstile on public auth, and administrator TOTP MFA.
-- Generated DB types: `src/types/database.generated.ts` — regenerate with `npm run db:types` from the repo root after migrations.
-
-## Production build
-
-```bash
-npm run build
-npm run preview
-```
-
-The build outputs to `fullstack/.output/`. Nitro targets **Cloudflare Workers** (`wrangler deploy`). See [docs/production-release.md](../docs/production-release.md).
-
-Build-time public variables (`VITE_*`) must be present in the environment when running `npm run build`. Server-only secrets are configured as Worker secrets and are not embedded in the client bundle.
-
-## Linting & formatting
-
-```bash
-npm run lint
-npm run format
-npm run format:check
-```
-
-## Supabase
-
-| File                                | Use                                         |
-| ----------------------------------- | ------------------------------------------- |
-| `src/lib/supabase/client.ts`        | Browser client                              |
-| `src/lib/supabase/server.server.ts` | Per-request SSR client                      |
-| `src/lib/supabase/admin.server.ts`  | Privileged server-only client               |
-| `src/lib/supabase/env.server.ts`    | `APP_URL` and secret helpers                |
-| `src/features/admin/catalogue/`     | Admin manga/genre server functions          |
-| `src/features/admin/chapters/`      | Admin chapter server functions              |
-| `src/features/catalogue/`           | Public catalogue + library server functions |
-| `src/features/community/`           | Comments and moderation                     |
-| `src/features/media/`               | R2 upload intent, finalize, and delivery    |
-
-See [docs/authentication-security.md](../docs/authentication-security.md) and [docs/cloudflare-r2-setup.md](../docs/cloudflare-r2-setup.md).
+See [PRODUCT.md](./PRODUCT.md), [database-schema.md](../docs/database-schema.md), and [authentication-security.md](../docs/authentication-security.md).

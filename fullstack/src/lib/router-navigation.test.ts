@@ -89,15 +89,21 @@ describe("router navigation performance defaults", () => {
     assert.match(menuSource, /Light[\s\S]*Dark[\s\S]*System/);
     assert.match(menuSource, /Sign out/);
     assert.match(menuSource, /handleSignOut/);
+    assert.match(menuSource, /const avatar = new Image\(\)/);
+    assert.match(menuSource, /backgroundImage/);
+    assert.doesNotMatch(menuSource, /<img/);
+    assert.match(menuSource, /inline-flex size-9 cursor-pointer/);
+    assert.match(menuSource, /size-7 place-items-center/);
+    assert.match(menuSource, /\[&_\*\]:pointer-events-none/);
   });
 });
 
 describe("home route catalogue loading", () => {
-  it("loads published manga in the route loader instead of client-only query", () => {
+  it("loads provider discovery in the route loader instead of a client-only query", () => {
     const source = readFileSync(join(root, "routes", "index.tsx"), "utf8");
 
     assert.match(source, /loader:\s*async/);
-    assert.match(source, /listPublishedManga/);
+    assert.match(source, /getTrendingManga/);
     assert.match(source, /Route\.useLoaderData\(\)/);
     assert.doesNotMatch(source, /useQuery/);
   });
@@ -113,7 +119,8 @@ describe("catalogue route loaders", () => {
     assert.doesNotMatch(browse, /useQuery/);
 
     assert.match(search, /loader:\s*async/);
-    assert.match(search, /listPublicGenres/);
+    assert.match(search, /searchManga/);
+    assert.match(search, /item\.genres/);
     assert.match(search, /Route\.useLoaderData\(\)/);
     assert.doesNotMatch(search, /useQuery/);
   });

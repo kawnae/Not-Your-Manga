@@ -32,7 +32,9 @@ function assertProductionCspShape(value: string, nonce: string) {
   assert.equal(/localhost|127\.0\.0\.1/i.test(value), false);
   assert.equal(/(?:^|;)\s*connect-src[^;]*\bws:/i.test(value), false);
   assert.equal(/(?:^|;)\s*connect-src[^;]*\bwss:/i.test(value), false);
-  assert.equal(/(?:^|;)\s*img-src[^;]*\bhttps:/i.test(value), false);
+  const imagePolicy = value.match(/(?:^|;)\s*img-src([^;]*)/i)?.[1] ?? "";
+  assert.match(imagePolicy, /https:\/\/cdn\.myanimelist\.net/);
+  assert.equal(/(?:^|\s)https:(?:\s|$)/i.test(imagePolicy), false);
   assert.match(value, new RegExp(`'nonce-${nonce.replace(/[+/=]/g, "\\$&")}'`));
   assert.match(value, /script-src[^;]*'strict-dynamic'/);
   assert.match(value, /https:\/\/challenges\.cloudflare\.com/);
@@ -47,7 +49,6 @@ describe("CSP", () => {
       nonce,
       development: false,
       supabaseOrigin: "https://example.supabase.co",
-      r2S3Origin: "https://abc.r2.cloudflarestorage.com",
       includeTurnstile: true,
       includeGoogleFonts: true,
     });
@@ -56,7 +57,6 @@ describe("CSP", () => {
     assertProductionCspShape(csp.value, nonce);
     assert.match(csp.value, /frame-ancestors 'none'/);
     assert.match(csp.value, /https:\/\/example\.supabase\.co/);
-    assert.match(csp.value, /https:\/\/abc\.r2\.cloudflarestorage\.com/);
   });
 
   it("builds enforce mode header name", () => {
@@ -65,7 +65,6 @@ describe("CSP", () => {
       nonce: sampleNonce(),
       development: false,
       supabaseOrigin: null,
-      r2S3Origin: null,
       includeTurnstile: false,
       includeGoogleFonts: false,
     });
@@ -78,7 +77,6 @@ describe("CSP", () => {
       nonce: sampleNonce(),
       development: true,
       supabaseOrigin: null,
-      r2S3Origin: null,
       includeTurnstile: true,
       includeGoogleFonts: true,
     });
@@ -93,7 +91,6 @@ describe("CSP", () => {
       nonce,
       development: false,
       supabaseOrigin: "https://example.supabase.co",
-      r2S3Origin: "https://abc.r2.cloudflarestorage.com",
       includeTurnstile: true,
       includeGoogleFonts: true,
     });
@@ -102,7 +99,6 @@ describe("CSP", () => {
       nonce,
       development: true,
       supabaseOrigin: "https://example.supabase.co",
-      r2S3Origin: "https://abc.r2.cloudflarestorage.com",
       includeTurnstile: true,
       includeGoogleFonts: true,
     });
@@ -123,7 +119,6 @@ describe("CSP runtime detection", () => {
     assert.equal(
       isDevelopmentRuntime({
         APP_URL: "https://app.notyourmanga.workers.dev",
-        R2_ACCOUNT_ID: "abc",
         CSP_MODE: "report-only",
       }),
       false,
@@ -179,7 +174,6 @@ describe("CSP runtime detection", () => {
         isHttps: true,
         cspMode: "report-only",
         supabaseOrigin: "https://example.supabase.co",
-        r2S3Origin: "https://abc.r2.cloudflarestorage.com",
       });
       const value = headers["Content-Security-Policy-Report-Only"];
       assert.ok(value);
@@ -204,7 +198,6 @@ describe("security headers", () => {
       development: false,
       cspMode: "report-only",
       supabaseOrigin: "https://example.supabase.co",
-      r2S3Origin: null,
     });
 
     assert.equal(headers["X-Frame-Options"], "DENY");
@@ -231,7 +224,6 @@ describe("security headers", () => {
       development: false,
       cspMode: "enforce",
       supabaseOrigin: null,
-      r2S3Origin: null,
     });
     assert.equal(headers["Strict-Transport-Security"], undefined);
   });
@@ -285,7 +277,7 @@ describe("XSS / unsafe URL helpers", () => {
     assert.equal(rejectUnsafeUrl("javascript:alert(1)"), null);
     assert.equal(rejectUnsafeUrl("data:text/html,hi"), null);
     assert.equal(rejectUnsafeUrl("//evil.com"), null);
-    assert.equal(rejectUnsafeUrl("/media/covers/abc"), "/media/covers/abc");
+    assert.equal(rejectUnsafeUrl("/manga/example"), "/manga/example");
   });
 });
 

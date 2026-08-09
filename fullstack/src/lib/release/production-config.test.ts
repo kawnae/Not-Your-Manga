@@ -18,10 +18,8 @@ const baseProductionEnv = {
   TURNSTILE_SITE_KEY: "0x4AAAAAADexample",
   TURNSTILE_SECRET_KEY: "0x4AAAAAADsecret",
   TURNSTILE_HOSTNAMES: "app.notyourmanga.workers.dev",
-  R2_ACCOUNT_ID: "ddba740d51f8c72e75640e937e74bb72",
-  R2_BUCKET_NAME: "not-your-manga-media",
-  R2_ACCESS_KEY_ID: "access_example",
-  R2_SECRET_ACCESS_KEY: "secret_example",
+  CATALOGUE_PROVIDER: "myanimelist",
+  MAL_CLIENT_ID: "mal_client_id_example",
   CSP_MODE: "enforce",
   NODE_ENV: "production",
 } as const;
@@ -37,12 +35,12 @@ function assertReportHasNoSecrets(report: string) {
   assert.equal(report.includes("sb_secret_example"), false);
   assert.equal(report.includes("secret_example"), false);
   assert.equal(report.includes("0x4AAAAAADsecret"), false);
-  assert.equal(report.includes("access_example"), false);
   assert.equal(report.includes("sb_publishable_example"), false);
+  assert.equal(report.includes("mal_client_id_example"), false);
 }
 
 describe("production configuration validator", () => {
-  it("passes with a complete safe production configuration", () => {
+  it("passes an otherwise safe production configuration", () => {
     const checks = validateProductionConfig({ ...baseProductionEnv });
     const failed = checks.filter((entry) => !entry.ok);
     assert.deepEqual(failed, []);
@@ -173,29 +171,31 @@ describe("production configuration validator", () => {
     assert.equal(item.ok, false);
   });
 
-  it("rejects missing R2 credentials", () => {
+  it("fails closed until a production catalogue provider is approved", () => {
     assert.equal(
-      check("R2_ACCESS_KEY_ID", {
+      check("CATALOGUE_PROVIDER_APPROVED", {
         ...baseProductionEnv,
-        R2_ACCESS_KEY_ID: undefined,
-      }).ok,
-      false,
-    );
-    assert.equal(
-      check("R2_SECRET_ACCESS_KEY", {
-        ...baseProductionEnv,
-        R2_SECRET_ACCESS_KEY: undefined,
+        CATALOGUE_PROVIDER: "unconfigured",
       }).ok,
       false,
     );
   });
 
-  it("rejects incorrect R2 bucket name", () => {
-    const item = check("R2_BUCKET_NAME", {
-      ...baseProductionEnv,
-      R2_BUCKET_NAME: "wrong-bucket",
-    });
-    assert.equal(item.ok, false);
+  it("requires a server-only MAL client ID when MAL is selected", () => {
+    assert.equal(
+      check("MAL_CLIENT_ID", {
+        ...baseProductionEnv,
+        MAL_CLIENT_ID: undefined,
+      }).ok,
+      false,
+    );
+    assert.equal(
+      check("MAL_CONFIGURATION_NOT_PUBLIC", {
+        ...baseProductionEnv,
+        VITE_MAL_CLIENT_ID: "leak",
+      }).ok,
+      false,
+    );
   });
 
   it("rejects CSP_MODE other than enforce", () => {
@@ -219,7 +219,6 @@ describe("production configuration validator", () => {
       ...baseProductionEnv,
       APP_URL: undefined,
       SUPABASE_SECRET_KEY: "sb_secret_example",
-      R2_SECRET_ACCESS_KEY: "secret_example",
       TURNSTILE_SECRET_KEY: "0x4AAAAAADsecret",
     });
     const report = formatProductionConfigReport(checks);

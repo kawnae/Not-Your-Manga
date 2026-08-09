@@ -119,7 +119,7 @@ export async function listAdminReports(
         body,
         status,
         manga_id,
-        chapter_id,
+        legacy_chapter_number,
         user_id,
         author:profiles!comments_user_id_fkey ( username )
       )
@@ -151,8 +151,8 @@ export async function listAdminReports(
           id: string;
           body: string;
           status: string;
-          manga_id: string | null;
-          chapter_id: string | null;
+          manga_id: string;
+          legacy_chapter_number: number | null;
           user_id: string;
           author:
             { username: string | null } | { username: string | null }[] | null;
@@ -162,8 +162,8 @@ export async function listAdminReports(
           id: string;
           body: string;
           status: string;
-          manga_id: string | null;
-          chapter_id: string | null;
+          manga_id: string;
+          legacy_chapter_number: number | null;
           user_id: string;
           author:
             { username: string | null } | { username: string | null }[] | null;
@@ -194,8 +194,8 @@ export async function listAdminReports(
       reporterUsername: reporter?.username ?? null,
       authorUserId: comment?.user_id ?? "",
       authorUsername: author?.username ?? null,
-      mangaId: comment?.manga_id ?? null,
-      chapterId: comment?.chapter_id ?? null,
+      mangaId: comment?.manga_id ?? "",
+      legacyChapterNumber: comment?.legacy_chapter_number ?? null,
       createdAt: row.created_at,
       reviewedAt: row.reviewed_at,
     };
@@ -237,7 +237,7 @@ export async function listAdminComments(
       status,
       is_spoiler,
       manga_id,
-      chapter_id,
+      legacy_chapter_number,
       created_at,
       moderated_at,
       moderation_reason,
@@ -263,8 +263,8 @@ export async function listAdminComments(
     body: string;
     status: string;
     is_spoiler: boolean;
-    manga_id: string | null;
-    chapter_id: string | null;
+    manga_id: string;
+    legacy_chapter_number: number | null;
     created_at: string;
     moderated_at: string | null;
     moderation_reason: string | null;
@@ -308,7 +308,7 @@ export async function listAdminComments(
       authorUserId: row.user_id,
       authorUsername: author?.username ?? null,
       mangaId: row.manga_id,
-      chapterId: row.chapter_id,
+      legacyChapterNumber: row.legacy_chapter_number,
       mangaTitle: manga?.title ?? null,
       reportCount: counts.total,
       openReportCount: counts.open,

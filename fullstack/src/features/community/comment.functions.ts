@@ -29,14 +29,12 @@ import {
   commentDeleteInputSchema,
   commentEditInputSchema,
   commentReportCreateInputSchema,
-  getOwnReportStatusInputSchema,
   listCommentsInputSchema,
 } from "./comment.schemas.ts";
 import type {
   CommentListResult,
   CommunityAccessSummary,
   OwnLibraryCommentListResult,
-  OwnReportStatus,
   PublicComment,
 } from "./comment.types.ts";
 import * as repository from "./comment.repository.server.ts";
@@ -112,7 +110,7 @@ export const createComment = createServerFn({ method: "POST" })
       safeLog("info", {
         event: "comment_created",
         requestId: getRequestId(),
-        stage: data.mangaId ? "manga" : "chapter",
+        stage: "manga",
       });
       return created;
     }),
@@ -171,15 +169,6 @@ export const reportComment = createServerFn({ method: "POST" })
       });
       return report;
     }),
-  );
-
-export const getOwnReportStatus = createServerFn({ method: "GET" })
-  .middleware([requireAuthMiddleware])
-  .validator(getOwnReportStatusInputSchema)
-  .handler(async ({ data, context }): Promise<CommentResult<OwnReportStatus>> =>
-    runComment(() =>
-      repository.getOwnReportStatus(context.authUser.id, data.commentId),
-    ),
   );
 
 export const getOwnCommunityAccess = createServerFn({ method: "GET" })

@@ -21,21 +21,21 @@ export const INFORMATION_SECTIONS: {
     label: "About",
     title: "About NotYourManga",
     description:
-      "Learn what NotYourManga is, why the catalogue is curated, and how the project is maintained.",
+      "Learn how NotYourManga helps you discover, track, rate and discuss manga.",
   },
   {
     id: "how-it-works",
     label: "How it works",
     title: "How it works",
     description:
-      "A short guide to browsing, reading, and using personalised features on NotYourManga.",
+      "A short guide to discovery, list statuses, progress, ratings and comments.",
   },
   {
     id: "faq",
     label: "FAQ",
     title: "Frequently asked questions",
     description:
-      "Answers to common questions about the catalogue, accounts, and reading experience.",
+      "Answers to common questions about metadata, accounts and tracking.",
   },
   {
     id: "terms",
@@ -69,32 +69,32 @@ export const FAQ_ITEMS = [
   {
     question: "What is NotYourManga?",
     answer:
-      "NotYourManga is a personal, curated manga reader. The catalogue contains titles I have read and chosen to include rather than attempting to list every manga available.",
+      "NotYourManga is a manga, manhwa and manhua discovery and tracking platform. It stores your list, manual progress, local ratings and community comments; it is not a hosted manga reader.",
   },
   {
-    question: "How often is the catalogue updated?",
+    question: "Where does catalogue metadata come from?",
     answer:
-      "The goal is to add or update manga weekly when possible. The schedule may vary depending on what I am currently reading and preparing for the site.",
+      "Discovery metadata comes from MyAnimeList through a server-side adapter. Existing local titles remain marked as legacy until they can be reconciled safely.",
   },
   {
-    question: "Why is the catalogue smaller than other manga websites?",
+    question: "Can I read chapters here?",
     answer:
-      "The collection is intentionally selective. A title is added only after I have read it and decided it belongs in the catalogue.",
+      "No. NotYourManga does not host chapters, pages or a reader. Use an authorised reading source, then update your progress here.",
   },
   {
-    question: "Do I need an account to read?",
+    question: "Do I need an account?",
     answer:
-      "No. Visitors can browse published manga and read available chapters without signing in. An account is required for personalised features such as saved progress, bookmarks, ratings, and comments.",
+      "Browsing and manga details are public. An account is required to create a list, track progress, rate titles and participate in community features.",
   },
   {
-    question: "Does NotYourManga remember where I stopped reading?",
+    question: "How is progress tracked?",
     answer:
-      "Yes. When you are signed in, reading progress can be saved to your account so you can return to your previous chapter and reading position.",
+      "Progress is manual and manga-level. You can record chapter and volume values even when a provider does not know the final total. Page position is not tracked.",
   },
   {
-    question: "Can I request a manga?",
+    question: "Which list statuses are available?",
     answer:
-      "There is currently no public request system. The catalogue is selected and updated personally.",
+      "Reading, Completed, On-Hold, Plan to Read and Dropped are all persisted to your account and can be filtered in your library.",
   },
   {
     question: "Does the website work on mobile?",
@@ -102,8 +102,8 @@ export const FAQ_ITEMS = [
       "Yes. NotYourManga is designed to work across mobile phones, tablets, laptops, and desktop screens.",
   },
   {
-    question: "Can a manga or chapter disappear?",
+    question: "Can metadata change?",
     answer:
-      "Yes. Manga information or chapter availability may change when content is corrected, reorganised, updated, or removed from the catalogue.",
+      "Yes. External descriptions, totals, status and artwork can change. Your internal manga UUID, ratings, comments and library relationship stay stable after a title is materialised locally.",
   },
 ] as const;

@@ -2,7 +2,7 @@ import {
   formatRelativeReadAt,
   type LibraryProfileStats,
 } from "@/features/library/library-profile";
-import type { PublicLibraryActivity } from "@/features/catalogue/public-catalogue.types";
+import type { LibraryActivity } from "@/features/tracker/tracker.types";
 
 function formatMemberSince(iso: string | null): string {
   if (!iso) return "Unavailable";
@@ -21,15 +21,18 @@ export function LibraryActivityMeta({
   activity,
   stats,
 }: {
-  activity: PublicLibraryActivity;
+  activity: LibraryActivity;
   stats: LibraryProfileStats;
 }) {
   const t = stats.totals;
 
   const totals = [
     { label: "Comments written", value: t.comments.toLocaleString() },
-    { label: "Ratings", value: "0" },
-    { label: "Chapters read", value: activity.chaptersRead.toLocaleString() },
+    { label: "Ratings", value: activity.ratingsCount.toLocaleString() },
+    {
+      label: "Chapters read",
+      value: activity.chaptersReadLifetime.toLocaleString(),
+    },
   ];
 
   const activityMeta = [

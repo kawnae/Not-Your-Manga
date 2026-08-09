@@ -5,7 +5,7 @@ This is **not** legal advice, automated content classification, or a compliance-
 
 ## Comment rules
 
-- Comments attach to exactly one published manga **or** publicly readable chapter.
+- Comments attach to one materialized manga. Migrated chapter comments retain optional read-only chapter context.
 - Database text is plain text only. Render with React text nodes — never `dangerouslySetInnerHTML`.
 - Body length: 1–2000 characters after trim/normalize.
 - Newlines are normalized; more than two consecutive newlines collapse to two.

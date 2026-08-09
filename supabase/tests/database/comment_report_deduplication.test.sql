@@ -123,19 +123,19 @@ select extensions.lives_ok(
       set username = excluded.username;
 
     insert into public.manga (
-      id, slug, title, synopsis, author, artist, manga_type,
-      series_status, publication_status, published_at, created_by
+      id, source, external_id, slug, title, synopsis, authors, artists,
+      manga_type, series_status, created_by
     ) values (
       'f4444444-4444-4444-8444-444444444444',
+      'fixture',
+      'report-dedupe-1',
       'report-dedupe-manga',
       'Report Dedupe Manga',
       'Synopsis',
-      'Author',
-      'Artist',
+      array['Author'],
+      array['Artist'],
       'manga',
       'ongoing',
-      'published',
-      now(),
       'f1111111-1111-4111-8111-111111111111'
     );
 

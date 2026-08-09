@@ -19,15 +19,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  listPublicGenres,
-  listPublishedManga,
-} from "@/features/catalogue/public-catalogue.functions";
-import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
-import type {
-  PublicGenre,
-  PublicMangaListResult,
-} from "@/features/catalogue/public-catalogue.types";
+import { searchManga } from "@/features/catalogue/catalogue.functions";
+import type { CatalogueListResult } from "@/features/catalogue/catalogue.types";
 import {
   countActiveSearchFilters,
   parseSearchPageSearch,
@@ -55,23 +48,30 @@ export const Route = createFileRoute("/search")({
   loader: async ({
     deps,
   }): Promise<{
-    mangaResult: CatalogueResult<PublicMangaListResult>;
-    genresResult: CatalogueResult<PublicGenre[]>;
+    manga: CatalogueListResult | null;
   }> => {
-    const [mangaResult, genresResult] = await Promise.all([
-      listPublishedManga({
-        data: {
-          search: deps.q,
-          genreSlugs: deps.genres,
-          seriesStatus: deps.status,
-          sort: deps.sort,
-          page: deps.page,
-          pageSize: PAGE_SIZE,
-        },
-      }),
-      listPublicGenres(),
-    ]);
-    return { mangaResult, genresResult };
+    const providerSort =
+      deps.sort === "title_asc" || deps.sort === "title_desc"
+        ? "title_asc"
+        : deps.sort === "relevance"
+          ? "relevance"
+          : "recent";
+    try {
+      return {
+        manga: await searchManga({
+          data: {
+            query: deps.q,
+            genres: deps.genres,
+            seriesStatus: deps.status,
+            sort: providerSort,
+            page: deps.page,
+            pageSize: PAGE_SIZE,
+          },
+        }),
+      };
+    } catch {
+      return { manga: null };
+    }
   },
   head: ({ match }) => {
     const q = match.search.q;
@@ -84,7 +84,7 @@ export const Route = createFileRoute("/search")({
         {
           name: "description",
           content:
-            "Search the curated published manga catalogue on NotYourManga.",
+            "Search provider-backed manga metadata and track titles on NotYourManga.",
         },
         { property: "og:title", content: title },
         { property: "og:url", content: toAbsolutePublicUrl("/search") },
@@ -97,7 +97,7 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const search = Route.useSearch();
-  const { mangaResult, genresResult } = Route.useLoaderData();
+  const { manga } = Route.useLoaderData();
   const navigate = useNavigate({ from: "/search" });
   const router = useRouter();
   const [draftQuery, setDraftQuery] = useState(search.q);
@@ -113,11 +113,14 @@ function SearchPage() {
     setDraftSort(search.sort);
   }, [search.q, search.genres, search.status, search.sort]);
 
-  const genres = genresResult.ok ? genresResult.data : [];
-  const manga = mangaResult.ok ? mangaResult.data : null;
+  const genres = [
+    ...new Set(manga?.items.flatMap((item) => item.genres ?? []) ?? []),
+  ]
+    .sort()
+    .map((name) => ({ id: name, slug: name, name }));
 
   const totalPages = manga
-    ? Math.max(1, Math.ceil(manga.total / PAGE_SIZE))
+    ? Math.max(1, Math.ceil((manga.total ?? manga.items.length) / PAGE_SIZE))
     : 1;
   const safePage = Math.min(search.page, totalPages);
   const activeFilterCount = countActiveSearchFilters(search);
@@ -174,7 +177,7 @@ function SearchPage() {
     ? `${manga?.total ?? 0} result${
         (manga?.total ?? 0) === 1 ? "" : "s"
       } for “${search.q}”`
-    : "Browse published manga";
+    : "Browse manga";
 
   return (
     <PublicPageShell>
@@ -190,8 +193,8 @@ function SearchPage() {
             Find manga
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Search the curated published catalogue by title, alternative title,
-            or author.
+            Search manga, manhwa and manhua by title, alternative title, author
+            or genre.
           </p>
         </div>
 
@@ -248,7 +251,7 @@ function SearchPage() {
           </aside>
 
           <div className="min-w-0">
-            {mangaResult.ok === false ? (
+            {manga === null ? (
               <div className="rounded-md border border-border bg-card p-8 text-center">
                 <p className="text-sm text-muted-foreground">
                   Could not load search results. Please try again.
@@ -286,7 +289,10 @@ function SearchPage() {
               <>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                   {manga.items.map((mangaItem) => (
-                    <MangaCard key={mangaItem.id} manga={mangaItem} />
+                    <MangaCard
+                      key={`${mangaItem.source}:${mangaItem.externalId ?? mangaItem.slug}`}
+                      manga={mangaItem}
+                    />
                   ))}
                 </div>
 
@@ -374,7 +380,7 @@ function SearchFiltersPanel({
   onClear,
   compact = false,
 }: {
-  genres: PublicGenre[];
+  genres: Array<{ id: string; slug: string; name: string }>;
   genresLoading: boolean;
   selectedGenres: string[];
   status: SearchPageSearch["status"];

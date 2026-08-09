@@ -73,7 +73,7 @@ export const getAdminPortalBootstrap = createServerFn({ method: "GET" })
         return {
           ok: true,
           notice:
-            "Trusted admin session verified at AAL2. Catalogue, media uploads, and community moderation are available.",
+            "Trusted admin session verified at AAL2. User management, security controls, and community moderation are available.",
         };
       } catch (error) {
         if (isAuthzError(error)) {

@@ -15,7 +15,7 @@ export function LibraryCommentsTab({
       <div className="px-6 py-14 text-center">
         <p className="text-sm font-medium text-foreground">No comments yet</p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-          Comments you post on manga and chapters will show up here.
+          Comments you post on manga will show up here.
         </p>
       </div>
     );

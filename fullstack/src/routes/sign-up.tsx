@@ -68,7 +68,7 @@ export const Route = createFileRoute("/sign-up")({
       {
         name: "description",
         content:
-          "Create a free NotYourManga account to sync your library, bookmarks, and reading progress across devices.",
+          "Create a free NotYourManga account to sync your list, statuses, manual progress, ratings, and comments.",
       },
       { property: "og:title", content: "Create account — NotYourManga" },
       {

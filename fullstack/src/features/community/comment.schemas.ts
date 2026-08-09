@@ -95,20 +95,9 @@ export const commentCreateInputSchema = z
   .object({
     body: commentBodySchema,
     isSpoiler: z.boolean().default(false),
-    mangaId: z.string().uuid().optional(),
-    chapterId: z.string().uuid().optional(),
+    mangaId: z.string().uuid(),
   })
-  .strict()
-  .superRefine((value, ctx) => {
-    const hasManga = Boolean(value.mangaId);
-    const hasChapter = Boolean(value.chapterId);
-    if (hasManga === hasChapter) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Provide exactly one of mangaId or chapterId.",
-      });
-    }
-  });
+  .strict();
 
 /**
  * Owner edit — body/is_spoiler only.
@@ -145,8 +134,7 @@ export const commentReportCreateInputSchema = z
 
 export const listCommentsInputSchema = z
   .object({
-    mangaId: z.string().uuid().optional(),
-    chapterId: z.string().uuid().optional(),
+    mangaId: z.string().uuid(),
     cursor: z
       .object({
         createdAt: z.string().min(1),
@@ -155,22 +143,6 @@ export const listCommentsInputSchema = z
       .optional()
       .nullable(),
     limit: z.number().int().min(1).max(50).default(20),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    const hasManga = Boolean(value.mangaId);
-    const hasChapter = Boolean(value.chapterId);
-    if (hasManga === hasChapter) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Provide exactly one of mangaId or chapterId.",
-      });
-    }
-  });
-
-export const getOwnReportStatusInputSchema = z
-  .object({
-    commentId: z.string().uuid(),
   })
   .strict();
 

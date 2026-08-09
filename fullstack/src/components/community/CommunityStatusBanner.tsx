@@ -66,7 +66,7 @@ export function CommunityStatusBanner({ className }: { className?: string }) {
       <div className="min-w-0 space-y-1">
         <p className="font-medium">Community access suspended</p>
         <p className="text-muted-foreground">
-          You cannot post, report, bookmark, or update reading progress
+          You cannot post, report, rate, or update your manga list
           {access.suspendedUntil
             ? ` until ${new Date(access.suspendedUntil).toLocaleString()}`
             : ""}

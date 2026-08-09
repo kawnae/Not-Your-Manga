@@ -14,13 +14,13 @@ describe("decideAdminRouteAccess (consolidated)", () => {
 
   it("redirects signed-out users away from protected admin routes", () => {
     const decision = decideAdminRouteAccess({
-      pathname: "/admin/manga",
+      pathname: "/admin/comments",
       state: "signed_out",
     });
     assert.equal(decision.action, "redirect");
     if (decision.action === "redirect") {
       assert.equal(decision.to, "/admin/sign-in");
-      assert.equal(decision.search?.redirect, "/admin/manga");
+      assert.equal(decision.search?.redirect, "/admin/comments");
     }
   });
 

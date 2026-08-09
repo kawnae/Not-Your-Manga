@@ -12,7 +12,7 @@ advice, or a guarantee of regulatory compliance.
 
 ## 2. Contain
 
-- Revoke or rotate obviously compromised credentials (Auth secrets, R2 keys, Turnstile secret, deploy tokens).
+- Revoke or rotate obviously compromised credentials (Auth/provider secrets, Turnstile secret, deploy tokens).
 - Disable abused endpoints or Turnstile widgets if under active attack.
 - Prefer temporary containment over destructive data wipes.
 
@@ -25,7 +25,7 @@ advice, or a guarantee of regulatory compliance.
 ## 4. Assess affected systems and data
 
 - Supabase Auth / Postgres tables
-- Cloudflare Workers / R2
+- Cloudflare Workers and catalogue-provider access
 - Turnstile
 - Application logs
 - Identify personal data categories likely exposed (email, profile, comments, etc.)
@@ -33,14 +33,14 @@ advice, or a guarantee of regulatory compliance.
 ## 5. Rotate affected credentials
 
 - Supabase secret / publishable keys as needed
-- R2 access keys
+- Catalogue-provider credentials, if the approved adapter uses them
 - Turnstile secret
 - Any CI deploy tokens
 
 ## 6. Review provider logs
 
 - Supabase Auth and API logs
-- Cloudflare Worker/request logs and R2 access patterns
+- Cloudflare Worker/request logs and provider request/error patterns
 
 ## 7. Remediate
 

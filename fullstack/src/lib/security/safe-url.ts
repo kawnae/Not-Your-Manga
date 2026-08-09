@@ -1,6 +1,6 @@
 /**
  * Reject unsafe URL protocols for hrefs / image sources.
- * Application image URLs must be `/media/...` paths or trusted internal assets.
+ * Application-controlled URLs must be internal paths.
  */
 
 const UNSAFE_PROTOCOL = /^(?:javascript|data|vbscript|blob):/i;
@@ -17,12 +17,7 @@ export function isSafeAppPath(candidate: unknown): boolean {
 export function isSafeMediaPath(candidate: unknown): boolean {
   if (!isSafeAppPath(candidate)) return false;
   const path = String(candidate).split("?")[0]?.split("#")[0] ?? "";
-  return (
-    path.startsWith("/media/covers/") ||
-    path.startsWith("/media/pages/") ||
-    path.startsWith("/assets/") ||
-    path === "/favicon.ico"
-  );
+  return path.startsWith("/assets/") || path === "/favicon.ico";
 }
 
 export function rejectUnsafeUrl(candidate: unknown): string | null {
@@ -32,7 +27,7 @@ export function rejectUnsafeUrl(candidate: unknown): string | null {
   if (UNSAFE_PROTOCOL.test(trimmed)) return null;
   if (trimmed.startsWith("//")) return null;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed) && !trimmed.startsWith("/")) {
-    // Absolute non-path URLs are not allowed for app-controlled media.
+    // Absolute URLs are not allowed for app-controlled navigation.
     return null;
   }
   if (!isSafeAppPath(trimmed)) return null;

@@ -55,9 +55,7 @@ const REASON_LABELS: Record<ReportReason, string> = {
 };
 
 type CommentSectionProps = {
-  mangaId?: string;
-  chapterId?: string;
-  /** Compact disclosure wrapper (reader). */
+  mangaId: string;
   collapsible?: boolean;
   title?: string;
 };
@@ -77,7 +75,6 @@ function PlainBody({ body }: { body: string }) {
 
 export function CommentSection({
   mangaId,
-  chapterId,
   collapsible = false,
   title = "Comments",
 }: CommentSectionProps) {
@@ -93,10 +90,7 @@ export function CommentSection({
   const [reportDetails, setReportDetails] = useState("");
   const [open, setOpen] = useState(!collapsible);
 
-  const listKey = useMemo(
-    () => commentQueryKeys.list({ mangaId, chapterId }),
-    [mangaId, chapterId],
-  );
+  const listKey = useMemo(() => commentQueryKeys.list({ mangaId }), [mangaId]);
 
   const accessQuery = useQuery({
     queryKey: commentQueryKeys.access(),
@@ -116,7 +110,6 @@ export function CommentSection({
       const result = await listComments({
         data: {
           mangaId,
-          chapterId,
           limit: 30,
         },
       });
@@ -132,7 +125,6 @@ export function CommentSection({
           body: draft,
           isSpoiler,
           mangaId,
-          chapterId,
         },
       });
       if (!result.ok) throw new Error(result.error.message);
@@ -338,7 +330,17 @@ export function CommentSection({
                   </div>
                 </div>
               ) : (
-                <PlainBody body={comment.body} />
+                <>
+                  {comment.legacyChapterNumber != null ? (
+                    <p className="mb-2 font-meta text-xs text-muted-foreground">
+                      Originally posted on Ch. {comment.legacyChapterNumber}
+                      {comment.legacyChapterTitle
+                        ? ` · ${comment.legacyChapterTitle}`
+                        : ""}
+                    </p>
+                  ) : null}
+                  <PlainBody body={comment.body} />
+                </>
               )}
 
               <div className="flex flex-wrap gap-2">

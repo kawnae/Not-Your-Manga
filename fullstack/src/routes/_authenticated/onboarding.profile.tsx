@@ -159,7 +159,7 @@ function OnboardingProfilePage() {
       <main className="mx-auto max-w-md px-4 py-12 sm:px-6">
         <h1 className="text-3xl font-semibold">Choose your username</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Pick the public username other readers will see across NotYourManga.
+          Pick the public username other members will see across NotYourManga.
         </p>
 
         <form className="mt-8 space-y-5" onSubmit={onSubmit}>

@@ -25,6 +25,8 @@ const ciBuildEnv = {
   VITE_SUPABASE_URL: "https://ci-placeholder.supabase.co",
   VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_placeholder",
   VITE_TURNSTILE_SITE_KEY: "0x4AAAAAADciplaceholder",
+  CATALOGUE_PROVIDER: "myanimelist",
+  MAL_CLIENT_ID: "mal_ci_placeholder",
 };
 
 run("npm", ["run", "format:check"]);
@@ -42,10 +44,6 @@ run("npm", ["run", "preflight:production"], {
     TURNSTILE_SITE_KEY: "0x4AAAAAADciplaceholder",
     TURNSTILE_SECRET_KEY: "0x4AAAAAADcisecret",
     TURNSTILE_HOSTNAMES: "app.notyourmanga.workers.dev",
-    R2_ACCOUNT_ID: "00000000000000000000000000000001",
-    R2_BUCKET_NAME: "not-your-manga-media",
-    R2_ACCESS_KEY_ID: "ci_access_key",
-    R2_SECRET_ACCESS_KEY: "ci_secret_key",
     CSP_MODE: "enforce",
     NODE_ENV: "production",
   },

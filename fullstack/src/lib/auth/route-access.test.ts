@@ -105,14 +105,14 @@ describe("route-access matrix — signed_out", () => {
     assert.deepEqual(
       decideAdminRouteAccess({
         state,
-        pathname: "/admin/manga",
+        pathname: "/admin/users",
         searchStr: "",
       }),
       {
         action: "redirect",
         to: "/admin/sign-in",
         search: {
-          redirect: "/admin/manga",
+          redirect: "/admin/users",
           denied: undefined,
           error: undefined,
         },
@@ -194,9 +194,6 @@ describe("route-access matrix — complete_admin", () => {
     );
     for (const path of [
       "/admin",
-      "/admin/manga",
-      "/admin/chapters",
-      "/admin/uploads",
       "/admin/comments",
       "/admin/users",
       "/admin/security",
@@ -242,8 +239,8 @@ describe("safeReturnPath", () => {
   it("preserves safe original destinations", () => {
     assert.equal(safeReturnPath("/library", "/"), "/library");
     assert.equal(
-      safeReturnPath("/admin/manga?tab=drafts", "/admin"),
-      "/admin/manga?tab=drafts",
+      safeReturnPath("/admin/users?tab=active", "/admin"),
+      "/admin/users?tab=active",
     );
   });
 
@@ -267,12 +264,12 @@ describe("auth callback destinations", () => {
     assert.deepEqual(
       decideAuthCallbackDestination({
         profileComplete: false,
-        nextCandidate: "/admin/manga",
+        nextCandidate: "/admin/users",
       }),
       {
         action: "redirect",
         to: "/onboarding/profile",
-        search: { redirect: "/admin/manga" },
+        search: { redirect: "/admin/users" },
       },
     );
   });
@@ -330,9 +327,9 @@ describe("onboarding pending destination", () => {
     assert.deepEqual(
       decideOnboardingAccess({
         state: "complete_admin",
-        pendingDestination: "/admin/uploads",
+        pendingDestination: "/admin/comments",
       }),
-      { action: "redirect", href: "/admin/uploads" },
+      { action: "redirect", href: "/admin/comments" },
     );
   });
 });
@@ -394,7 +391,7 @@ describe("matrix exhaustiveness smoke", () => {
       decideOnboardingAccess({ state });
       decideAuthenticatedRouteAccess({ state, returnPath: "/library" });
       decideAdminEntryAccess({ state });
-      decideAdminRouteAccess({ state, pathname: "/admin/manga" });
+      decideAdminRouteAccess({ state, pathname: "/admin/users" });
     }
   });
 });

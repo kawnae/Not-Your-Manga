@@ -44,6 +44,11 @@ const THEME_CHOICES: ReadonlyArray<{
   { value: "system", label: "System", Icon: Monitor },
 ];
 
+function versionedMediaUrl(url: string, revision: string): string {
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}v=${encodeURIComponent(revision)}`;
+}
+
 export function UserMenu({
   user,
   className,
@@ -60,9 +65,52 @@ export function UserMenu({
   });
   const [themePreference, setThemePreference] =
     useState<ThemePreference>("system");
+  const [avatarAvailable, setAvatarAvailable] = useState(false);
+  const [avatarExpected, setAvatarExpected] = useState(true);
+  const [avatarRevision, setAvatarRevision] = useState("initial");
 
   useEffect(() => {
     setThemePreference(readThemePreference());
+  }, []);
+
+  useEffect(() => {
+    if (!avatarExpected) {
+      setAvatarAvailable(false);
+      return;
+    }
+
+    let active = true;
+    const avatar = new Image();
+    setAvatarAvailable(false);
+    avatar.onload = () => {
+      if (active) setAvatarAvailable(true);
+    };
+    avatar.onerror = () => {
+      if (active) setAvatarAvailable(false);
+    };
+    avatar.src = versionedMediaUrl(user.avatarUrl, avatarRevision);
+
+    return () => {
+      active = false;
+      avatar.onload = null;
+      avatar.onerror = null;
+    };
+  }, [avatarExpected, avatarRevision, user.avatarUrl]);
+
+  useEffect(() => {
+    function onProfileMediaChanged(event: Event) {
+      const detail = (event as CustomEvent).detail as
+        { kind?: string; available?: boolean; revision?: string } | undefined;
+      if (detail?.kind !== "avatar") return;
+      setAvatarExpected(detail.available !== false);
+      setAvatarRevision(detail.revision ?? String(Date.now()));
+    }
+    window.addEventListener("nym:profile-media-changed", onProfileMediaChanged);
+    return () =>
+      window.removeEventListener(
+        "nym:profile-media-changed",
+        onProfileMediaChanged,
+      );
   }, []);
 
   function chooseTheme(preference: ThemePreference) {
@@ -84,20 +132,29 @@ export function UserMenu({
         <button
           type="button"
           className={cn(
-            "inline-flex size-7 cursor-pointer items-center justify-center rounded-full p-0 text-foreground outline outline-[1.5px] outline-offset-[2px] outline-[var(--nym-primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-[2px] focus-visible:outline-[var(--nym-primary)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 data-[state=open]:cursor-pointer",
+            "inline-flex size-9 cursor-pointer items-center justify-center rounded-full p-0 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=open]:cursor-pointer [&_*]:pointer-events-none",
             className,
           )}
           aria-label="Open account menu"
         >
           <span
             aria-hidden
-            className="grid size-full place-items-center rounded-full text-xs font-semibold text-primary-foreground"
+            className="relative grid size-7 place-items-center overflow-hidden rounded-full text-xs font-semibold text-primary-foreground outline outline-[1.5px] outline-offset-[2px] outline-[var(--nym-primary)]"
             style={{
               background:
                 "linear-gradient(135deg, var(--primary), var(--accent))",
             }}
           >
             {user.initial}
+            <span
+              className={cn(
+                "absolute inset-0 bg-cover bg-center",
+                avatarAvailable ? "opacity-100" : "opacity-0",
+              )}
+              style={{
+                backgroundImage: `url(${JSON.stringify(versionedMediaUrl(user.avatarUrl, avatarRevision))})`,
+              }}
+            />
           </span>
         </button>
       </DropdownMenuTrigger>

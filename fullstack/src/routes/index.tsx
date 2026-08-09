@@ -1,34 +1,39 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight, ListPlus } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BrandWordmark } from "@/components/BrandWordmark";
 import { MangaCard } from "@/components/MangaCard";
-import { listPublishedManga } from "@/features/catalogue/public-catalogue.functions";
-import type { CatalogueResult } from "@/features/catalogue/public-catalogue.errors";
-import type { PublicMangaListResult } from "@/features/catalogue/public-catalogue.types";
+import { getTrendingManga } from "@/features/catalogue/catalogue.functions";
+import type { CatalogueListResult } from "@/features/catalogue/catalogue.types";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/")({
   staleTime: 30_000,
   loader: async (): Promise<{
-    catalogueResult: CatalogueResult<PublicMangaListResult>;
+    catalogue: CatalogueListResult | null;
   }> => {
-    const catalogueResult = await listPublishedManga({
-      data: { page: 1, pageSize: 24 },
-    });
-    return { catalogueResult };
+    try {
+      return {
+        catalogue: await getTrendingManga({ data: { page: 1, pageSize: 24 } }),
+      };
+    } catch {
+      return { catalogue: null };
+    }
   },
   head: () => ({
     meta: [
-      { title: "NotYourManga — Calm manga reading" },
+      { title: "NotYourManga — Discover, track and discuss manga" },
       {
         name: "description",
         content:
-          "Browse a curated library of manga in a calm, distraction-free reader. Continue where you left off, track favorites, and discover new series.",
+          "Discover manga, manhwa and manhua, organise your list, track chapter and volume progress, rate titles and join the discussion.",
       },
-      { property: "og:title", content: "NotYourManga — Calm manga reading" },
+      {
+        property: "og:title",
+        content: "NotYourManga — Discover and track manga",
+      },
       { property: "og:url", content: toAbsolutePublicUrl("/") },
     ],
     links: [{ rel: "canonical", href: toAbsolutePublicUrl("/") }],
@@ -37,8 +42,8 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const { catalogueResult } = Route.useLoaderData();
-  const items = catalogueResult.ok ? catalogueResult.data.items : [];
+  const { catalogue } = Route.useLoaderData();
+  const items = catalogue?.items ?? [];
   const featured = items[0] ?? null;
 
   return (
@@ -58,12 +63,12 @@ function HomePage() {
                     {featured.title}
                   </h1>
                   <p className="mt-2 font-meta text-sm text-muted-foreground">
-                    by {featured.author}
+                    by {featured.authors?.[0] ?? "Unknown author"}
                   </p>
                   <div className="mt-6 flex flex-wrap gap-2">
-                    {featured.genres.map((g) => (
-                      <span key={g.id} className="tag-chip">
-                        {g.name}
+                    {(featured.genres ?? []).map((genre) => (
+                      <span key={genre} className="tag-chip">
+                        {genre}
                       </span>
                     ))}
                   </div>
@@ -73,8 +78,8 @@ function HomePage() {
                       params={{ slug: featured.slug }}
                       className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
                     >
-                      <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                      Read now
+                      <ListPlus className="h-4 w-4" strokeWidth={1.75} />
+                      View and track
                     </Link>
                     <Link
                       to="/manga/$slug"
@@ -90,11 +95,11 @@ function HomePage() {
                 <>
                   <BrandWordmark className="text-xl text-secondary" />
                   <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-foreground sm:text-5xl">
-                    A calm place to read
+                    Your next favourite title starts here
                   </h1>
                   <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground">
-                    The catalogue is empty right now. Published series will
-                    appear here when administrators add them.
+                    Discover manga, manhwa and manhua, then keep every status,
+                    chapter and volume exactly where you want it.
                   </p>
                 </>
               )}
@@ -115,7 +120,7 @@ function HomePage() {
           </div>
         </section>
 
-        {catalogueResult.ok === false ? (
+        {catalogue === null ? (
           <div className="mx-auto max-w-7xl px-4 py-10 text-sm text-muted-foreground sm:px-6 lg:px-8">
             Could not load the catalogue. Please try again later.
           </div>
@@ -125,15 +130,18 @@ function HomePage() {
           <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
             <div className="mb-6">
               <p className="font-meta text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                Catalogue
+                Discover
               </p>
               <h2 className="mt-2 font-display text-2xl font-semibold">
-                Published titles
+                Trending titles
               </h2>
             </div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {items.map((manga) => (
-                <MangaCard key={manga.id} manga={manga} />
+                <MangaCard
+                  key={`${manga.source}:${manga.externalId ?? manga.slug}`}
+                  manga={manga}
+                />
               ))}
             </div>
           </section>

@@ -16,7 +16,7 @@ Operational steps for administrators. Not legal advice.
 1. Open `/admin/users`, find the account (never the primary admin for practice bans).
 2. Choose **Suspend**, set an expiry, enter an internal note.
 3. Confirm. The user can still sign in and read publicly.
-4. Community writes (comments, reports, ratings, bookmarks, reading progress) fail closed via RLS + app checks.
+4. Community writes (comments, reports, ratings, list status, and manual progress) fail closed via RLS + app checks.
 
 ## Permanent ban
 

@@ -1,7 +1,7 @@
 export const commentQueryKeys = {
   all: ["community", "comments"] as const,
   lists: () => [...commentQueryKeys.all, "list"] as const,
-  list: (filters: { mangaId?: string; chapterId?: string }) =>
+  list: (filters: { mangaId: string }) =>
     [...commentQueryKeys.lists(), filters] as const,
   access: () => ["community", "access"] as const,
   ownReport: (commentId: string) =>

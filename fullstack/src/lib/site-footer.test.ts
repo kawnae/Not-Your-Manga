@@ -42,9 +42,7 @@ describe("site footer visibility", () => {
       "/settings/security",
       "/admin",
       "/admin/sign-in",
-      "/media/covers/1",
       "/healthz",
-      "/manga/demo/chapter/abc",
     ]) {
       assert.equal(shouldShowSiteFooter(path), false, path);
     }
@@ -59,7 +57,7 @@ describe("site footer component contracts", () => {
     assert.equal(FOOTER_BRAND_LINE_ONE, "@ 2026 NotYourManga");
     assert.equal(
       FOOTER_BRAND_LINE_TWO,
-      "Explore and read weekly updated mangas \u2014 only the ones I have read.",
+      "Discover manga, organise your list, track progress, rate and discuss.",
     );
     assert.match(footerSource, /FOOTER_BRAND_LINE_ONE/);
     assert.match(footerSource, /FOOTER_BRAND_LINE_TWO/);
@@ -158,7 +156,6 @@ describe("public route footer wiring", () => {
       "routes/sign-in.tsx",
       "routes/sign-up.tsx",
       "routes/admin.sign-in.tsx",
-      "routes/manga.$slug.chapter.$chapterId.tsx",
     ]) {
       assert.doesNotMatch(readSrc(file), /SiteFooter/);
     }

@@ -10,6 +10,8 @@ export type AuthUser = {
   /** Own account email from Auth — never another user's. */
   email: string;
   initial: string;
+  avatarUrl: string;
+  profileCoverUrl: string;
   profileComplete: boolean;
 };
 
@@ -31,6 +33,8 @@ export function mapAuthUser(input: {
     username,
     email,
     initial: ([...label][0] || "?").toUpperCase(),
+    avatarUrl: `/media/profiles/${encodeURIComponent(input.id)}/avatar`,
+    profileCoverUrl: `/media/profiles/${encodeURIComponent(input.id)}/cover`,
     profileComplete: Boolean(username),
   };
 }

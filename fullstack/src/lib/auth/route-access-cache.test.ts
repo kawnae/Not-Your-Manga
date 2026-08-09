@@ -6,7 +6,7 @@ import { routeAccessCacheKey } from "./route-access-cache-key.ts";
 describe("routeAccessCacheKey", () => {
   it("shares one cache bucket across admin portal tabs", () => {
     assert.equal(routeAccessCacheKey("/admin"), "/admin");
-    assert.equal(routeAccessCacheKey("/admin/manga"), "/admin");
+    assert.equal(routeAccessCacheKey("/admin/comments"), "/admin");
     assert.equal(routeAccessCacheKey("/admin/users"), "/admin");
   });
 

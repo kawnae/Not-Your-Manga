@@ -24,6 +24,8 @@ describe("mapAuthUser", () => {
     assert.equal(user.username, "reader_01");
     assert.equal(user.profileComplete, true);
     assert.equal(user.initial, "R");
+    assert.equal(user.avatarUrl, "/media/profiles/user-1/avatar");
+    assert.equal(user.profileCoverUrl, "/media/profiles/user-1/cover");
   });
 
   it("keeps OAuth users without a username incomplete", () => {

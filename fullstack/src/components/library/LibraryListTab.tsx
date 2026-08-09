@@ -5,7 +5,7 @@ import { ListFilter } from "lucide-react";
 
 import { MangaSearchField } from "@/components/search/MangaSearchField";
 import { Button } from "@/components/ui/button";
-import type { PublicLibraryItem } from "@/features/catalogue/public-catalogue.types";
+import type { LibraryEntry } from "@/features/tracker/tracker.types";
 import {
   LIBRARY_STATUS_META,
   LIBRARY_STATUS_ORDER,
@@ -64,7 +64,7 @@ const GRID_LEAVE_TRANSITION = {
 };
 const INSTANT_TRANSITION = { duration: 0 } as const;
 
-export function LibraryListTab({ items }: { items: PublicLibraryItem[] }) {
+export function LibraryListTab({ items }: { items: LibraryEntry[] }) {
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -104,8 +104,8 @@ export function LibraryListTab({ items }: { items: PublicLibraryItem[] }) {
       const m = item.manga;
       return (
         m.title.toLowerCase().includes(q) ||
-        m.author.toLowerCase().includes(q) ||
-        m.genres.some((g) => g.name.toLowerCase().includes(q))
+        m.authors.some((author) => author.toLowerCase().includes(q)) ||
+        m.genres.some((genre) => genre.toLowerCase().includes(q))
       );
     });
   }, [items, query, statusFilter, typeFilter]);
@@ -224,41 +224,43 @@ export function LibraryListTab({ items }: { items: PublicLibraryItem[] }) {
                   <Link
                     to="/manga/$slug"
                     params={{ slug: item.manga.slug }}
-                    className="block rounded-sm transition-transform duration-200 ease-out hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 motion-reduce:transform-none motion-reduce:transition-none"
+                    className="block rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
                   >
-                    <div
-                      className={cn(
-                        "relative aspect-[2/3] overflow-hidden rounded-sm bg-card ring-1 ring-border transition-shadow duration-200",
-                        "group-hover:shadow-[0_8px_18px_rgba(0,0,0,0.10)] group-focus-within:shadow-[0_8px_18px_rgba(0,0,0,0.10)] dark:group-hover:shadow-[0_8px_20px_rgba(0,0,0,0.28)] dark:group-focus-within:shadow-[0_8px_20px_rgba(0,0,0,0.28)]",
-                      )}
-                    >
-                      {item.manga.coverUrl ? (
-                        <img
-                          src={item.manga.coverUrl}
-                          alt=""
-                          loading="lazy"
-                          width={768}
-                          height={1024}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="grid h-full w-full place-items-center bg-gradient-to-br from-muted to-border px-3 text-center">
-                          <span className="line-clamp-4 text-xs text-muted-foreground">
-                            {item.manga.title}
-                          </span>
-                        </div>
-                      )}
+                    <div className="transition-transform duration-200 ease-out group-hover:-translate-y-1 group-focus-within:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none">
+                      <div
+                        className={cn(
+                          "relative aspect-[2/3] overflow-hidden rounded-sm bg-card ring-1 ring-border transition-shadow duration-200",
+                          "group-hover:shadow-[0_8px_18px_rgba(0,0,0,0.10)] group-focus-within:shadow-[0_8px_18px_rgba(0,0,0,0.10)] dark:group-hover:shadow-[0_8px_20px_rgba(0,0,0,0.28)] dark:group-focus-within:shadow-[0_8px_20px_rgba(0,0,0,0.28)]",
+                        )}
+                      >
+                        {item.manga.coverUrl ? (
+                          <img
+                            src={item.manga.coverUrl}
+                            alt=""
+                            loading="lazy"
+                            width={768}
+                            height={1024}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-muted to-border px-3 text-center">
+                            <span className="line-clamp-4 text-xs text-muted-foreground">
+                              {item.manga.title}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <h3
+                        className="mt-1.5 truncate text-xs font-semibold"
+                        title={item.manga.title}
+                      >
+                        {item.manga.title}
+                      </h3>
+                      <p className="truncate font-meta text-[0.6875rem] text-muted-foreground tabular-nums">
+                        {LIBRARY_TYPE_META[type].label} ·{" "}
+                        {libraryProgressLabel(item)}
+                      </p>
                     </div>
-                    <h3
-                      className="mt-1.5 truncate text-xs font-semibold"
-                      title={item.manga.title}
-                    >
-                      {item.manga.title}
-                    </h3>
-                    <p className="truncate font-meta text-[0.6875rem] text-muted-foreground tabular-nums">
-                      {LIBRARY_TYPE_META[type].label} ·{" "}
-                      {libraryProgressLabel(item)}
-                    </p>
                   </Link>
                 </motion.li>
               );

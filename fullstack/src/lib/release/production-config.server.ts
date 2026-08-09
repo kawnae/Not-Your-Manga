@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import {
   getCspMode,
   isProductionRuntime,
@@ -8,13 +6,13 @@ import {
 export const EXPECTED_PRODUCTION_APP_URL =
   "https://app.notyourmanga.workers.dev" as const;
 
-export const EXPECTED_R2_BUCKET_NAME = "not-your-manga-media" as const;
-
 /** Cloudflare Turnstile always-pass test site key — must never ship in production. */
 export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
 
 /** Cloudflare Turnstile always-pass test secret — must never ship in production. */
 export const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
+export const APPROVED_CATALOGUE_PROVIDERS = ["myanimelist"] as const;
 
 export type ProductionConfigCheck = {
   name: string;
@@ -189,6 +187,40 @@ export function validateProductionConfig(
       : "server-only",
   });
 
+  const catalogueProvider = env.CATALOGUE_PROVIDER?.trim().toLowerCase();
+  const providerApproved = (
+    APPROVED_CATALOGUE_PROVIDERS as readonly string[]
+  ).includes(catalogueProvider ?? "");
+  checks.push({
+    name: "CATALOGUE_PROVIDER_APPROVED",
+    ok: providerApproved,
+    detail: providerApproved
+      ? catalogueProvider
+      : "Set CATALOGUE_PROVIDER to an implemented and approved adapter",
+  });
+
+  const malClientId = env.MAL_CLIENT_ID?.trim();
+  checks.push({
+    name: "MAL_CLIENT_ID",
+    ok: catalogueProvider !== "myanimelist" || Boolean(malClientId),
+    detail:
+      catalogueProvider !== "myanimelist"
+        ? "not selected"
+        : malClientId
+          ? "present"
+          : "Missing server-only MAL_CLIENT_ID",
+  });
+  const publicMalConfiguration = Boolean(
+    env.VITE_MAL_CLIENT_ID?.trim() || env.VITE_MAL_CLIENT_SECRET?.trim(),
+  );
+  checks.push({
+    name: "MAL_CONFIGURATION_NOT_PUBLIC",
+    ok: !publicMalConfiguration,
+    detail: publicMalConfiguration
+      ? "Remove VITE_MAL_* variables — MAL configuration must remain server-only"
+      : "server-only",
+  });
+
   const { publicKey: turnstilePublic, serverKey: turnstileServer } =
     readTurnstileSiteKeys(env);
   const turnstileSecret = env.TURNSTILE_SECRET_KEY?.trim();
@@ -263,49 +295,6 @@ export function validateProductionConfig(
       turnstileSecret === TURNSTILE_TEST_SECRET_KEY
         ? "Replace Cloudflare test secret"
         : "non-test secret",
-  });
-
-  const r2AccountId = env.R2_ACCOUNT_ID?.trim();
-  checks.push({
-    name: "R2_ACCOUNT_ID",
-    ok: Boolean(r2AccountId),
-    detail: r2AccountId ? "present" : "Missing R2_ACCOUNT_ID",
-  });
-
-  const r2Bucket = env.R2_BUCKET_NAME?.trim();
-  checks.push({
-    name: "R2_BUCKET_NAME",
-    ok: r2Bucket === EXPECTED_R2_BUCKET_NAME,
-    detail: r2Bucket ?? "Missing R2_BUCKET_NAME",
-  });
-
-  const r2AccessKey = env.R2_ACCESS_KEY_ID?.trim();
-  const r2Secret = env.R2_SECRET_ACCESS_KEY?.trim();
-  checks.push({
-    name: "R2_ACCESS_KEY_ID",
-    ok: Boolean(r2AccessKey),
-    detail: r2AccessKey ? "present" : "Missing R2_ACCESS_KEY_ID",
-  });
-  checks.push({
-    name: "R2_SECRET_ACCESS_KEY",
-    ok: Boolean(r2Secret),
-    detail: r2Secret ? "present" : "Missing R2_SECRET_ACCESS_KEY",
-  });
-
-  checks.push({
-    name: "R2_SECRETS_NOT_PUBLIC",
-    ok:
-      !env.VITE_R2_ACCESS_KEY_ID?.trim() &&
-      !env.VITE_R2_SECRET_ACCESS_KEY?.trim(),
-    detail: "server-only",
-  });
-
-  checks.push({
-    name: "MEDIA_BUCKET_BINDING",
-    ok: Boolean(env.MEDIA_BUCKET) || r2Bucket === EXPECTED_R2_BUCKET_NAME,
-    detail: env.MEDIA_BUCKET
-      ? "Worker binding present"
-      : "Configured via wrangler r2_buckets",
   });
 
   const cspMode = (() => {

@@ -1,14 +1,12 @@
 import { buildContentSecurityPolicy } from "./csp.server.ts";
 import {
   getCspMode,
-  getR2S3Origin,
   getSupabaseOrigin,
   isDevelopmentRuntime,
   isProductionRuntime,
 } from "./security-config.server.ts";
 
-export type SecurityHeaderKind =
-  "document" | "server-fn" | "media-public" | "media-private" | "error";
+export type SecurityHeaderKind = "document" | "server-fn" | "error";
 
 export type BuildSecurityHeadersInput = {
   kind: SecurityHeaderKind;
@@ -23,7 +21,6 @@ export type BuildSecurityHeadersInput = {
   development?: boolean;
   cspMode?: "report-only" | "enforce";
   supabaseOrigin?: string | null;
-  r2S3Origin?: string | null;
   includeTurnstile?: boolean;
   includeGoogleFonts?: boolean;
 };
@@ -40,7 +37,7 @@ export const PERMISSIONS_POLICY = [
   "gyroscope=()",
   "magnetometer=()",
   "display-capture=()",
-  // Reader may enter fullscreen on self.
+  // Application documents may enter fullscreen on self.
   "fullscreen=(self)",
 ].join(", ");
 
@@ -85,8 +82,6 @@ export function buildSecurityHeaders(
       input.supabaseOrigin !== undefined
         ? input.supabaseOrigin
         : getSupabaseOrigin(),
-    r2S3Origin:
-      input.r2S3Origin !== undefined ? input.r2S3Origin : getR2S3Origin(),
     includeTurnstile: input.includeTurnstile ?? true,
     includeGoogleFonts: input.includeGoogleFonts ?? false,
   });
@@ -102,11 +97,7 @@ export function buildSecurityHeaders(
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
   };
 
-  if (input.kind === "media-public") {
-    headers["Cross-Origin-Resource-Policy"] = "cross-origin";
-  } else {
-    headers["Cross-Origin-Resource-Policy"] = "same-origin";
-  }
+  headers["Cross-Origin-Resource-Policy"] = "same-origin";
 
   if (production && input.isHttps) {
     headers["Strict-Transport-Security"] =

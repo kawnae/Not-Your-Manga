@@ -4,27 +4,37 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const migration = readFileSync(
+const expansion = readFileSync(
   join(
-    here,
-    "../../../../supabase/migrations/20260809090000_persist_read_chapter_history.sql",
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../../supabase/migrations/20260810090000_tracker_expansion.sql",
+  ),
+  "utf8",
+);
+const cleanup = readFileSync(
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../../supabase/migrations/20260810092000_reader_cleanup.sql",
   ),
   "utf8",
 );
 
-describe("lifetime chapters-read migration", () => {
-  it("records each completed chapter once without a removable chapter FK", () => {
-    assert.match(migration, /primary key \(user_id, chapter_id\)/i);
-    assert.doesNotMatch(migration, /chapter_id uuid[^\n]*references/i);
-    assert.match(migration, /on conflict \(user_id, chapter_id\) do nothing/i);
-    assert.match(migration, /after insert or update of completed/i);
+describe("lifetime tracker migration", () => {
+  it("seeds permanent aggregates before retiring hosted chapter history", () => {
+    assert.match(expansion, /create table public\.tracking_statistics/i);
+    assert.match(expansion, /from public\.read_chapter_history/i);
+    assert.match(cleanup, /drop table public\.read_chapter_history/i);
   });
 
-  it("backfills existing completions and exposes only the user's own count", () => {
-    assert.match(migration, /from public\.reading_progress\s+where completed/i);
-    assert.match(migration, /enable row level security/i);
-    assert.match(migration, /user_id = \(select auth\.uid\(\)\)/i);
-    assert.match(migration, /grant select[^;]+to authenticated/i);
+  it("uses a chapter high-water mark so decreases never reduce or double-count lifetime totals", () => {
+    assert.match(expansion, /progress_chapters_high_water/i);
+    assert.match(
+      expansion,
+      /greatest\(new\.progress_chapters_high_water - v_previous_high_water, 0\)/i,
+    );
+    assert.doesNotMatch(
+      expansion,
+      /chapters_read_lifetime\s*=\s*chapters_read_lifetime\s*-/i,
+    );
   });
 });

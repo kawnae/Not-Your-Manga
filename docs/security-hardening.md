@@ -10,7 +10,7 @@ Browser, application, and Cloudflare Worker hardening for NotYourManga.
 | Clickjacking | `frame-ancestors 'none'` + `X-Frame-Options: DENY` |
 | Auth abuse | Turnstile on public auth + in-process rate limit (secondary) + Supabase limits |
 | CSRF | TanStack Start CSRF middleware; Origin pinned to `APP_URL` (+ localhost in dev) |
-| Cache leakage | Private `no-store` for auth/SSR/serverFns; public immutable ready media only |
+| Cache leakage | Private `no-store` for auth/SSR/serverFns; only hashed static assets are immutable |
 | Secret leakage | No `VITE_` secrets; import protection; build-output secret scan |
 | Open redirects | `safeInternalPath` / `safeReturnPath` |
 | Embedding / isolation | COOP `same-origin-allow-popups` (OAuth + Turnstile compatible) |
@@ -23,7 +23,7 @@ Central modules:
 - `fullstack/src/lib/security/csp.server.ts`
 - `fullstack/src/lib/security/security-config.server.ts`
 
-Applied via `start.ts` request middleware (documents + server functions) and media route helpers.
+Applied via `start.ts` request middleware for documents and server functions.
 
 Headers include CSP (report-only or enforce), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Frame-Options`, `X-Permitted-Cross-Domain-Policies`, and production HTTPS `Strict-Transport-Security`.
 
@@ -57,7 +57,7 @@ Do not invent a CSP nonce that is not attached to scripts.
 
 ## Turnstile
 
-See `docs/turnstile-setup.md`. Protects sign-in, admin sign-in, sign-up, forgot-password, and confirmation resend. Not required for MFA verify, recovery password update, logout, admin catalogue/media, or ordinary authenticated comment/report actions.
+See `docs/turnstile-setup.md`. Protects sign-in, admin sign-in, sign-up, forgot-password, and confirmation resend. Not required for MFA verify, recovery password update, logout, trusted admin moderation, or ordinary authenticated tracker/comment/report actions.
 
 ## Community moderation (Task 15)
 
@@ -86,8 +86,6 @@ Request IDs: Cloudflare Ray ID when present, else UUID. Returned as `X-Request-I
 | --- | --- |
 | Auth / settings / library / admin HTML | `private, no-store` + `Vary: Cookie, Authorization` |
 | Server functions | same |
-| Public ready media | `public, max-age=31536000, immutable` + ETag |
-| Admin media preview | `private, no-store` |
 | Hashed `/assets/*` | default immutable hashing |
 
 ## Source maps

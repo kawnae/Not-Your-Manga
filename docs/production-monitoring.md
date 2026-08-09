@@ -1,60 +1,27 @@
-# Production monitoring plan
+# Production monitoring
 
-NotYourManga uses Cloudflare Workers, Supabase, and private R2. Monitor availability and errors without exposing secrets in logs or public endpoints.
+NotYourManga uses Cloudflare Workers, Supabase, Turnstile, and an approved external catalogue provider. Monitoring must distinguish provider degradation from local tracker/auth failures without logging secrets or personal content unnecessarily.
 
-## Worker availability
+## Signals
 
-- **Health check:** `GET https://app.notyourmanga.workers.dev/healthz`
-  - Expect `200` with `{"status":"ok"}`
-  - Response includes `Cache-Control: no-store` and `X-Request-Id`
-  - Does not perform database or R2 operations
-- **Homepage:** `GET /` should return SSR HTML for the catalogue
-- **Cloudflare dashboard:** Worker errors, CPU time, request volume, 5xx rates
+- Worker request/error/latency rates by public, auth, tracker, moderation, and provider-BFF operation
+- Provider timeout, unavailable, rate-limited, bad-response, and not-configured codes
+- Supabase connection/query errors, RLS denials, auth failures, and migration health
+- Tracker mutation success/failure and aggregate-trigger errors (counts only)
+- Comment/report/moderation failures and admin AAL2 gate failures
+- Turnstile validation failures and CSP reports
+- `/healthz` availability (liveness only; no provider/database probe)
 
-## Application logs
+Never log provider credentials, Supabase tokens, cookies, Authorization headers, Turnstile tokens, email addresses, raw provider payloads, comment bodies, or full request URLs containing sensitive query values. Use safe request IDs and structured codes.
 
-Use the existing redacted structured logger (`fullstack/src/lib/security/logger.server.ts`).
+## Alerts
 
-Monitor for:
+- sustained Worker 5xx or latency increase;
+- provider 429/timeout/unavailable rate over the documented adapter budget;
+- tracker/comment mutation error spike;
+- auth callback/session error spike;
+- admin authorization anomalies;
+- database connection exhaustion or failed migration checks;
+- CSP/security-header regression.
 
-- Authentication failures (without logging passwords, tokens, or cookies)
-- Turnstile verification failures
-- R2 upload/finalize failures (counts and safe identifiers only — never object keys in public logs)
-- Moderation actions (admin user id + action type via audit log)
-- Unexpected 500 responses (generic user-facing errors only)
-
-Do not add a third-party monitoring SDK unless explicitly approved.
-
-## Supabase
-
-- **Auth logs:** failed sign-in, OAuth errors, MFA challenges
-- **Database logs:** connection errors, slow queries, RLS denials
-- **Security Advisor:** review after every migration push
-- **Performance Advisor:** review after RLS or policy changes
-
-## R2
-
-- Upload intent/finalize error rates in application logs
-- 4xx/5xx from `/media/covers/*` and `/media/pages/*`
-- CORS failures during admin presigned PUT uploads
-
-## Authentication and abuse
-
-- Turnstile challenge failures on `/sign-in`, `/sign-up`, forgot password
-- Supabase Auth rate limiting (primary distributed control)
-- Cloudflare WAF / rate-limit rules — see [cloudflare-rate-limiting.md](./cloudflare-rate-limiting.md)
-
-## Residual limitation
-
-`assertAuthRateLimit` in `fullstack/src/lib/auth/rate-limit.server.ts` uses an in-process `Map`. Worker isolates do not share this state. Treat it as a per-isolate safety net only.
-
-## Alerting suggestions
-
-Configure external uptime checks (manual or third-party) for:
-
-1. `/healthz`
-2. `/` homepage
-3. A published manga detail page
-4. `/robots.txt` and `/sitemap.xml` after launch
-
-Record incident notes and request IDs from `X-Request-Id` when investigating user reports.
+Provider outages should produce graceful application states; do not switch to an unapproved API or bulk cache provider data as an emergency workaround.

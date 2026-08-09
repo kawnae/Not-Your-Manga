@@ -1,219 +1,118 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PublicLibraryItem } from "@/features/catalogue/public-catalogue.types";
-
+import type { LibraryEntry } from "@/features/tracker/tracker.types";
 import {
   deriveLibraryHistory,
   deriveLibraryProfileStats,
-  historyDayForTimestamp,
   libraryItemStatus,
   libraryProgressLabel,
   parseLibraryTab,
 } from "./library-profile.ts";
 
-function makeItem(
-  overrides: {
-    bookmarkedAt?: string;
-    progress?: PublicLibraryItem["progress"];
-    manga?: Partial<PublicLibraryItem["manga"]>;
-  } = {},
-): PublicLibraryItem {
-  const { manga: mangaOverrides, ...rest } = overrides;
+function makeEntry(overrides: Partial<LibraryEntry> = {}): LibraryEntry {
   return {
-    bookmarkedAt: "2026-01-01T00:00:00.000Z",
-    progress: null,
-    ...rest,
+    status: "plan_to_read",
+    progressChapters: 0,
+    progressVolumes: 0,
+    startedAt: null,
+    completedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
     manga: {
-      id: "00000000-0000-0000-0000-000000000001",
+      id: "00000000-0000-4000-8000-000000000001",
+      source: "legacy",
+      externalId: null,
+      sourceUrl: null,
       slug: "vagabond",
       title: "Vagabond",
       alternativeTitles: [],
       synopsis: "",
-      author: "Inoue",
+      authors: ["Inoue"],
+      artists: [],
       mangaType: "manga",
       seriesStatus: "ongoing",
       releaseYear: 1998,
       coverUrl: null,
       genres: [],
+      totalChapters: null,
+      totalVolumes: null,
+      metadataSyncedAt: null,
       ratingAverage: 0,
-      bookmarkCount: 0,
-      latestChapter: {
-        id: "00000000-0000-0000-0000-0000000000aa",
-        chapterNumber: 10,
-        title: null,
-        volumeNumber: null,
-        publishedAt: "2026-01-02T00:00:00.000Z",
-      },
-      ...mangaOverrides,
+      ratingCount: 0,
+      trackedCount: 0,
+      commentCount: 0,
     },
+    ...overrides,
   };
 }
 
-describe("libraryItemStatus", () => {
-  it("maps progress states", () => {
-    assert.equal(libraryItemStatus(makeItem()), "plan-to-read");
+describe("tracker-backed library profile", () => {
+  it("maps persisted statuses and produces page-free progress labels", () => {
     assert.equal(
-      libraryItemStatus(
-        makeItem({
-          progress: {
-            chapterId: "00000000-0000-0000-0000-0000000000bb",
-            chapterNumber: 3,
-            lastPageNumber: 2,
-            pageOffsetRatio: 0.1,
-            completed: false,
-            updatedAt: "2026-03-01T12:00:00.000Z",
-          },
-        }),
-      ),
-      "reading",
+      libraryItemStatus(makeEntry({ status: "on_hold" })),
+      "on-hold",
     );
     assert.equal(
-      libraryItemStatus(
-        makeItem({
-          progress: {
-            chapterId: "00000000-0000-0000-0000-0000000000bb",
-            chapterNumber: 10,
-            lastPageNumber: 20,
-            pageOffsetRatio: 1,
-            completed: true,
-            updatedAt: "2026-03-01T12:00:00.000Z",
-          },
-        }),
+      libraryItemStatus(makeEntry({ status: "plan_to_read" })),
+      "plan-to-read",
+    );
+    assert.equal(
+      libraryProgressLabel(
+        makeEntry({ status: "reading", progressChapters: 34 }),
       ),
-      "completed",
+      "Reading · Ch. 34",
+    );
+    assert.equal(
+      libraryProgressLabel(
+        makeEntry({ status: "completed", progressChapters: 120 }),
+      ),
+      "Completed · 120 chapters",
     );
   });
-});
 
-describe("deriveLibraryProfileStats", () => {
-  it("counts statuses and types from real items", () => {
-    const stats = deriveLibraryProfileStats([
-      makeItem(),
-      makeItem({
-        manga: { id: "2", slug: "solo", title: "Solo", mangaType: "manhwa" },
-        progress: {
-          chapterId: "c1",
-          chapterNumber: 1,
-          lastPageNumber: 1,
-          pageOffsetRatio: 0,
-          completed: false,
-          updatedAt: "2026-03-02T10:00:00.000Z",
+  it("counts all five real tracker states", () => {
+    const entries = [
+      "reading",
+      "completed",
+      "on_hold",
+      "plan_to_read",
+      "dropped",
+    ].map((status, index) =>
+      makeEntry({
+        status: status as LibraryEntry["status"],
+        manga: {
+          ...makeEntry().manga,
+          id: String(index),
+          mangaType: index === 1 ? "manhwa" : "manga",
         },
       }),
-      makeItem({
-        manga: { id: "3", slug: "tales", title: "Tales", mangaType: "manhua" },
-        progress: {
-          chapterId: "c2",
-          chapterNumber: 5,
-          lastPageNumber: 8,
-          pageOffsetRatio: 1,
-          completed: true,
-          updatedAt: "2026-03-01T10:00:00.000Z",
-        },
+    );
+    const stats = deriveLibraryProfileStats(entries, 3);
+    assert.equal(stats.totals.titles, 5);
+    assert.equal(stats.statusCounts.reading, 1);
+    assert.equal(stats.statusCounts["on-hold"], 1);
+    assert.equal(stats.statusCounts.dropped, 1);
+    assert.equal(stats.totals.comments, 3);
+  });
+
+  it("uses tracker updates as history rather than page reads", () => {
+    const history = deriveLibraryHistory([
+      makeEntry({ updatedAt: "2026-03-01T00:00:00.000Z" }),
+      makeEntry({
+        updatedAt: "2026-03-02T00:00:00.000Z",
+        status: "reading",
+        progressChapters: 4,
+        manga: { ...makeEntry().manga, id: "2", slug: "newer" },
       }),
     ]);
-
-    assert.deepEqual(stats.totals, {
-      titles: 3,
-      reading: 1,
-      completed: 1,
-      comments: 0,
-    });
-    assert.equal(stats.statusCounts["plan-to-read"], 1);
-    assert.equal(stats.statusCounts["on-hold"], 0);
-    assert.equal(stats.statusCounts.dropped, 0);
-    assert.equal(stats.typeCounts.manga, 1);
-    assert.equal(stats.typeCounts.manhwa, 1);
-    assert.equal(stats.typeCounts.manhua, 1);
-    assert.equal(stats.lastReadAt, "2026-03-02T10:00:00.000Z");
-
-    const withComments = deriveLibraryProfileStats([makeItem()], 4);
-    assert.equal(withComments.totals.comments, 4);
-  });
-});
-
-describe("historyDayForTimestamp", () => {
-  it("groups into Today / Yesterday / Earlier", () => {
-    const now = new Date(2026, 2, 10, 15, 0, 0);
-    const today = new Date(2026, 2, 10, 8, 0, 0).toISOString();
-    const yesterday = new Date(2026, 2, 9, 20, 0, 0).toISOString();
-    const earlier = new Date(2026, 2, 1, 20, 0, 0).toISOString();
-    assert.equal(historyDayForTimestamp(today, now), "Today");
-    assert.equal(historyDayForTimestamp(yesterday, now), "Yesterday");
-    assert.equal(historyDayForTimestamp(earlier, now), "Earlier");
-  });
-});
-
-describe("deriveLibraryHistory", () => {
-  it("sorts by most recent progress and skips bookmarks without progress", () => {
-    const now = new Date(2026, 2, 10, 15, 0, 0);
-    const newerAt = new Date(2026, 2, 10, 12, 0, 0).toISOString();
-    const olderAt = new Date(2026, 2, 8, 10, 0, 0).toISOString();
-    const history = deriveLibraryHistory(
-      [
-        makeItem(),
-        makeItem({
-          manga: { id: "2", slug: "older", title: "Older" },
-          progress: {
-            chapterId: "c1",
-            chapterNumber: 2,
-            lastPageNumber: 1,
-            pageOffsetRatio: 0,
-            completed: false,
-            updatedAt: olderAt,
-          },
-        }),
-        makeItem({
-          manga: { id: "3", slug: "newer", title: "Newer" },
-          progress: {
-            chapterId: "c2",
-            chapterNumber: 4,
-            lastPageNumber: 3,
-            pageOffsetRatio: 0.2,
-            completed: false,
-            updatedAt: newerAt,
-          },
-        }),
-      ],
-      now,
-    );
-
-    assert.equal(history.length, 2);
     assert.equal(history[0]?.slug, "newer");
-    assert.equal(history[0]?.day, "Today");
-    assert.equal(history[1]?.slug, "older");
+    assert.equal(history[0]?.chapterLabel, "Reading · Ch. 4");
   });
-});
 
-describe("libraryProgressLabel", () => {
-  it("describes reading state without inventing percentages", () => {
-    assert.equal(libraryProgressLabel(makeItem()), "Ch. 10");
-    assert.match(
-      libraryProgressLabel(
-        makeItem({
-          progress: {
-            chapterId: "c1",
-            chapterNumber: 3,
-            lastPageNumber: 2,
-            pageOffsetRatio: 0,
-            completed: false,
-            updatedAt: "2026-03-01T00:00:00.000Z",
-          },
-        }),
-      ),
-      /^Reading · Ch\. 3 · p\. 2$/,
-    );
-  });
-});
-
-describe("parseLibraryTab", () => {
-  it("defaults to list and only keeps library content tabs", () => {
+  it("keeps only current library content tabs", () => {
     assert.equal(parseLibraryTab(undefined), "list");
     assert.equal(parseLibraryTab("summary"), "summary");
-    assert.equal(parseLibraryTab("comments"), "comments");
-    assert.equal(parseLibraryTab("edit-profile"), "list");
     assert.equal(parseLibraryTab("security"), "list");
-    assert.equal(parseLibraryTab("nope"), "list");
   });
 });

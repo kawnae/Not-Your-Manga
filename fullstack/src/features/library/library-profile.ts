@@ -1,7 +1,7 @@
 import type {
-  PublicLibraryItem,
-  PublicMangaCard,
-} from "@/features/catalogue/public-catalogue.types";
+  LibraryEntry,
+  LocalManga,
+} from "@/features/tracker/tracker.types";
 import type { MangaType } from "@/features/manga/schema";
 
 export type LibraryReadingStatus =
@@ -78,35 +78,30 @@ export type LibraryProfileStats = {
   lastReadAt: string | null;
 };
 
-export function libraryItemStatus(
-  item: PublicLibraryItem,
-): LibraryReadingStatus {
-  if (item.progress?.completed) return "completed";
-  if (item.progress) return "reading";
-  return "plan-to-read";
+export function libraryItemStatus(item: LibraryEntry): LibraryReadingStatus {
+  if (item.status === "on_hold") return "on-hold";
+  if (item.status === "plan_to_read") return "plan-to-read";
+  return item.status;
 }
 
-export function libraryItemType(manga: PublicMangaCard): LibraryComicType {
+export function libraryItemType(manga: LocalManga): LibraryComicType {
   return manga.mangaType;
 }
 
-export function libraryProgressLabel(item: PublicLibraryItem): string {
-  const { progress, manga } = item;
-  const latest = manga.latestChapter;
-  if (progress?.completed) {
-    return `Completed · Ch. ${progress.chapterNumber}`;
+export function libraryProgressLabel(item: LibraryEntry): string {
+  const label = LIBRARY_STATUS_META[libraryItemStatus(item)].label;
+  if (item.progressChapters > 0) {
+    return item.status === "completed"
+      ? `${label} · ${item.progressChapters} chapters`
+      : `${label} · Ch. ${item.progressChapters}`;
   }
-  if (progress) {
-    return `Reading · Ch. ${progress.chapterNumber} · p. ${progress.lastPageNumber}`;
-  }
-  if (latest) {
-    return `Ch. ${latest.chapterNumber}`;
-  }
-  return "No chapters yet";
+  if (item.progressVolumes > 0)
+    return `${label} · Vol. ${item.progressVolumes}`;
+  return label;
 }
 
 export function deriveLibraryProfileStats(
-  items: PublicLibraryItem[],
+  items: LibraryEntry[],
   commentsCount = 0,
 ): LibraryProfileStats {
   const statusCounts: Record<LibraryReadingStatus, number> = {
@@ -129,7 +124,7 @@ export function deriveLibraryProfileStats(
     statusCounts[status] += 1;
     typeCounts[libraryItemType(item.manga)] += 1;
 
-    const updated = item.progress?.updatedAt ?? null;
+    const updated = item.updatedAt;
     if (updated && (!lastReadAt || updated > lastReadAt)) {
       lastReadAt = updated;
     }
@@ -205,17 +200,13 @@ export function formatRelativeReadAt(
 }
 
 export function deriveLibraryHistory(
-  items: PublicLibraryItem[],
+  items: LibraryEntry[],
   now: Date = new Date(),
 ): LibraryHistoryEntry[] {
   return items
-    .filter((item) => item.progress != null)
     .slice()
-    .sort((a, b) =>
-      (b.progress?.updatedAt ?? "").localeCompare(a.progress?.updatedAt ?? ""),
-    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((item) => {
-      const progress = item.progress!;
       return {
         id: item.manga.id,
         slug: item.manga.slug,
@@ -223,9 +214,9 @@ export function deriveLibraryHistory(
         coverUrl: item.manga.coverUrl,
         type: libraryItemType(item.manga),
         status: libraryItemStatus(item),
-        chapterLabel: `Ch. ${progress.chapterNumber}`,
-        readAt: formatRelativeReadAt(progress.updatedAt, now),
-        day: historyDayForTimestamp(progress.updatedAt, now),
+        chapterLabel: libraryProgressLabel(item),
+        readAt: formatRelativeReadAt(item.updatedAt, now),
+        day: historyDayForTimestamp(item.updatedAt, now),
       } satisfies LibraryHistoryEntry;
     });
 }

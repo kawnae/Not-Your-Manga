@@ -7,15 +7,14 @@
   "keep_vars": true,
   "vars": {
     "APP_URL": "https://app.notyourmanga.workers.dev",
-    "R2_ACCOUNT_ID": "ddba740d51f8c72e75640e937e74bb72",
-    "R2_BUCKET_NAME": "not-your-manga-media",
     "CSP_MODE": "enforce",
+    "CATALOGUE_PROVIDER": "myanimelist",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAD-QhTUDjLMyzxjT",
     "TURNSTILE_HOSTNAMES": "app.notyourmanga.workers.dev",
   },
   "r2_buckets": [
     {
-      "binding": "MEDIA_BUCKET",
+      "binding": "PROFILE_MEDIA_BUCKET",
       "bucket_name": "not-your-manga-media",
     },
   ],

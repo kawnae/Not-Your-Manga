@@ -1,94 +1,41 @@
 # Route access matrix
 
-Authoritative navigation policy for NotYourManga. Route guards improve UX and prevent flashes; **they are not the final security boundary**. Private server operations must call `optionalUser()`, `requireUser()`, or `requireAdmin()` / `requireAdminAal2()` independently.
+Route access is resolved centrally from verified Supabase session state. Browser hints, profile metadata, usernames, query strings, and external provider IDs never grant authorization.
 
-See also: `fullstack/src/lib/auth/route-access.ts` (pure decisions + inventory) and `fullstack/src/lib/auth/route-access.functions.ts` (server identity loader).
-
-## User states
+## States
 
 | State | Meaning |
 | --- | --- |
-| `signed_out` | No valid Supabase session (includes invalid / expired sessions after safe cookie handling) |
-| `incomplete_profile` | Valid user, missing `username` |
-| `complete_user` | Valid user, complete profile, no trusted admin role |
-| `complete_admin` | Valid user, complete profile, trusted `public.user_roles` admin |
+| Signed out | No verified user session |
+| Incomplete profile | Verified user without required username/onboarding completion |
+| Complete user | Verified ordinary user with complete profile |
+| Complete admin | Verified admin-role record; admin pages additionally require AAL2 |
 
-Identity is never derived from `localStorage`, browser-supplied IDs, email, username, OAuth provider, or `user_metadata` roles. Administrator access additionally requires JWT `aal=aal2` (app + database).
+## Routes
 
-## Route categories
+| Category | Routes | Signed out | Incomplete | User | Admin AAL2 |
+| --- | --- | --- | --- | --- | --- |
+| Public tracker/discovery | `/`, `/browse`, `/search`, `/discover/*`, `/manga/:slug`, `/information`, `/healthz`, `/media/profiles/:id/*` | Allow | Allow | Allow | Allow |
+| Guest entry | `/sign-in`, `/sign-up`, `/forgot-password`, `/admin/sign-in` | Allow | Redirect onboarding | Redirect library/admin | Redirect admin |
+| Auth transition | `/auth/callback`, `/auth/confirm`, `/auth/mfa`, `/auth/update-password` | Flow-specific | Flow-specific | Flow-specific | Flow-specific |
+| Onboarding | `/onboarding/profile` | Redirect sign-in | Allow | Redirect library | Redirect admin |
+| Private tracker | `/library`, `/settings`, `/media/profile/*` | Redirect sign-in | Redirect onboarding | Allow | Allow |
+| Admin portal | `/admin`, `/admin/comments`, `/admin/users`, `/admin/security` | Redirect admin sign-in | Redirect onboarding | Deny | Allow after AAL2 |
 
-| Category | Routes (current inventory) |
-| --- | --- |
-| Public | `/`, `/manga/$slug/`, `/manga/$slug/chapter/$chapterId` |
-| Guest-only | `/sign-in`, `/sign-up`, `/forgot-password` |
-| Authentication callback | `/auth/callback` |
-| Recovery-session | `/auth/update-password` |
-| MFA-transition | `/auth/mfa` |
-| Profile-onboarding-only | `/onboarding/profile` |
-| Authenticated-user | `/library`, `/settings/security` |
-| Admin-entry | `/admin/sign-in` |
-| Admin-only | `/admin`, `/admin/manga`, `/admin/chapters`, `/admin/uploads`, `/admin/comments`, `/admin/users` |
+Removed routes—including the hosted reader, manga/chapter media delivery, manga publishing, chapter publishing, and upload admin pages—are not present in the generated route tree. Profile-media routes are a separate user-scoped subsystem.
 
-Every new leaf route must be added to `ROUTE_ACCESS_INVENTORY` with a category. Keep the inventory synchronized with `fullstack/src/routeTree.gen.ts` (see inventory tests).
+## Operation gates
 
-## Matrix
-
-| Category | signed_out | incomplete_profile | complete_user | complete_admin |
-| --- | --- | --- | --- | --- |
-| Public | allow | allow | allow | allow |
-| Guest-only | allow | → onboarding | → `/library` | → `/library` |
-| Auth callback | process PKCE | → onboarding / MFA / recovery | → safe `next` / MFA | → safe `next` / MFA |
-| Recovery-session | → `/forgot-password` | allow\* | allow\* | allow\* |
-| MFA-transition | → `/sign-in` | allow | allow | allow |
-| Onboarding | → `/sign-in` | allow | → pending or `/library` | → pending or `/library` |
-| Authenticated-user | → `/sign-in` (+ safe return) | → onboarding | allow | allow |
-| Admin-entry | allow | → onboarding | denied UI | → `/admin` |
-| Admin-only | → `/admin/sign-in` (+ safe return) | → onboarding | → denied UI | allow† |
-
-\* Recovery pages also require a verified recent `recovery` AMR claim (server-side). Ordinary sessions are redirected to `/forgot-password`.  
-† Admin routes/server functions additionally require AAL2; missing MFA → `/settings/security?enroll=1`, AAL1 with factors → `/auth/mfa`.
-
-Invalid sessions behave as `signed_out`.
-
-## Redirect and return-path rules
-
-- Convention: query param `redirect` (user sign-in / onboarding) and OAuth `next` (callback). Both must pass `safeReturnPath` (built on `safeInternalPath`).
-- Reject absolute URLs, protocol-relative URLs, backslashes, encoded protocol-relative paths, control characters, and malformed encodings.
-- Blocklist return targets: `/sign-in`, `/sign-up`, `/forgot-password`, `/auth/callback`, `/auth/update-password`, `/auth/mfa`, `/admin/sign-in`, `/onboarding/profile`.
-- Do **not** broadly allow arbitrary `/auth/*` destinations through `safeReturnPath`. Use purpose-specific helpers (`safeMfaReturnPath`, recovery callback `purpose=recovery`).
-- Signed-out `/library` → `/sign-in?redirect=/library` → after login return to `/library` (or onboarding / MFA first if required).
-- Signed-out admin child → `/admin/sign-in?redirect=/admin/...` → after **requireAdmin (AAL2)** succeeds, return to that path.
-- Non-admins must not loop between `/admin` and `/admin/sign-in` (`?denied=1` stays on entry).
-- Never put tokens in return URLs.
-
-## Decision helpers
-
-| Helper | Used by |
-| --- | --- |
-| `decideGuestRouteAccess` | `/sign-in`, `/sign-up`, `/forgot-password` |
-| `decideRecoveryRouteAccess` | `/auth/update-password` |
-| `decideMfaTransitionAccess` | `/auth/mfa` |
-| `decideOnboardingAccess` | `/onboarding/profile` |
-| `decideAuthenticatedRouteAccess` | `/library`, `/settings/security` |
-| `decideAdminEntryAccess` | `/admin/sign-in` |
-| `decideAdminRouteAccess` | `/admin` and admin children |
-| `decideAuthCallbackDestination` | `/auth/callback` |
-
-Root `beforeLoad` loads `getRouteAccessContext()` once per navigation and shares `{ authenticated, profileComplete, admin, user }` via router context. Child layouts reuse that snapshot.
-
-## Server operation authorization
-
-| Class | Helper | Examples |
+| Operation | Server gate | Database enforcement |
 | --- | --- | --- |
-| Public | none | Published catalogue reads, `/media/covers/$id`, `/media/pages/$id` for ready published assets |
-| Optional user | `optionalUser()` | Header personalization via route context |
-| Required user | `requireUser()` | Profile update, private library ops |
-| Community write | `requireCommunityAccess()` | Comments, reports, ratings/bookmarks/progress writes — denies suspended/banned |
-| Required admin | `requireAdmin()` / `requireAdminAal2()` | Admin bootstrap, catalogue mutations, moderation — trusted `user_roles` **and** AAL2 |
-| Recovery | `requireRecoverySession()` | Password update after email recovery |
+| Public catalogue read | Optional session | Public RLS select on materialized references |
+| Provider search/browse/detail | TanStack server function | Provider called server-side; local overlays batched |
+| Trusted manga materialization | Server-only admin Supabase client | Browser roles lack write grants |
+| Tracker/list/rating/comment/report mutation | `requireUser()` + `requireCommunityAccess()` | Owner/community-active RLS |
+| Profile/settings mutation | Verified user | Owner RLS / trusted auth operation |
+| Profile image upload/remove | `requireUser()` + same-origin check | Trusted server DB/R2 access only |
+| Admin moderation/user/security | `requireAdmin()` / AAL2 middleware | Admin-role/AAL2 policy or RPC checks |
 
-Ownership IDs always come from the validated session. Browser-provided `user_id`, role, AAL, or ownership values are ignored.
+## Redirect safety and caching
 
-## Cache / session
-
-Authenticated HTML and `/_serverFn/**` responses use `private, no-store` with `Vary: Cookie, Authorization`. Do not cache identity-sensitive pages at the CDN edge.
+Return paths must be same-origin relative paths and cannot point into auth loops. Invalid/revoked sessions behave as signed out. Private SSR/server-function responses use `private, no-store` with `Vary: Cookie, Authorization`; public provider/catalogue loaders use bounded stale times and never cache per-user overlays as public data.

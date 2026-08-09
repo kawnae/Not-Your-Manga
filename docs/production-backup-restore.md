@@ -1,83 +1,37 @@
 # Production backup and restoration
 
-Never store backup files or secrets in git. Verify capabilities against the **current** Supabase plan before relying on automated backups.
+## Scope
 
-## Supabase PostgreSQL
+The current product’s durable state is Supabase PostgreSQL/Auth, user profile images in Cloudflare R2, and Cloudflare Worker configuration/secrets. Manga covers are external-provider references; the application stores no manga content in R2.
 
-### Check hosted backup capability
+Back up and verify restoration for:
 
-1. Open Supabase Dashboard → Project → **Database** → **Backups**
-2. Record whether daily backups, PITR, or manual exports are available on the current plan
-3. Do not assume point-in-time recovery on Free tier
+- Auth users/factors and public profiles
+- materialized manga references and local aggregate statistics
+- library entries and permanent lifetime statistics
+- local ratings, comments, reports, sanctions, roles, and moderation audit records
+- reviewed Worker variables/secrets and provider configuration (stored in the secret manager, never in backup docs)
+- the `profiles/` R2 namespace and corresponding private `profile_media` pointers
 
-### Pre-release backup
+## Before the tracker migration
 
-From a trusted operator machine with the Supabase CLI linked to the hosted project:
+1. Take a database backup and record its verification/retention location.
+2. Review row counts for manga, bookmarks, reading progress/history, ratings, comments, and reports.
+3. Export an inventory of the legacy Cloudflare bucket separately if it exists.
+4. Do not delete that bucket or objects during the code/database migration.
 
-```bash
-npx supabase db dump --linked -f backups/pre-release-$(date +%Y%m%d).sql
-```
+The forward migration preserves UUIDs, migrates tracker progress, reparents chapter comments, and then removes reader/media tables. A database restore to a pre-migration backup also requires the matching pre-migration application version.
 
-- Store dumps outside the repository
-- Encrypt at rest
-- Record the migration version applied remotely:
+## Restore procedure
 
-```bash
-npx supabase migration list --linked
-```
+1. Declare the incident and select a known-good database backup.
+2. Restore into an isolated environment first.
+3. Run integrity checks for profiles, manga identity uniqueness, library ownership, lifetime totals, ratings, comment/report foreign keys, sanctions, and audit rows.
+4. Regenerate/compare Supabase types and run pgTAP against the restored schema.
+5. Configure a compatible application version and approved provider adapter.
+6. Smoke-test auth, discovery, tracker persistence, ratings, comments, moderation, and account deletion.
+7. Promote only through the reviewed production release process.
 
-### Restoration drill (non-production first)
+## Old R2 infrastructure
 
-1. Create a **new** Supabase project or use a staging project
-2. Restore the SQL dump into that project
-3. Re-apply or verify migrations if needed
-4. Validate:
-   - `public.profiles` rows align with `auth.users`
-   - RLS policies, triggers, functions, and grants match expectations
-   - Community moderation helpers in `private.*` exist
-   - pgTAP tests pass against the restored project when feasible
-
-### Periodic drill
-
-Repeat a restore into a disposable project quarterly. Record duration, blockers, and schema drift.
-
-## Cloudflare R2 (`not-your-manga-media`)
-
-Database metadata lives in PostgreSQL (`manga_covers`, `chapter_pages`). Object bytes live in R2.
-
-### Inventory
-
-- Bucket: `not-your-manga-media`
-- Object keys are server-generated (`covers/...`, `pages/...`, staging prefixes)
-- Catalogue deletion does not automatically delete R2 objects — run admin cleanup flows
-
-### Restore limitations
-
-- Restoring PostgreSQL **does not** restore missing R2 objects
-- Restoring R2 objects **does not** recreate database rows
-
-### Detect drift
-
-| Symptom | Likely cause |
-| --- | --- |
-| 404 media routes with DB rows present | Missing R2 object |
-| R2 objects without DB rows | Failed finalize or orphaned staging |
-
-### Before destructive catalogue actions
-
-1. Export affected manga/chapter metadata
-2. Record cover and page ids
-3. Preserve panel order (`page_number`) before bulk deletes
-
-## Secrets rotation order
-
-Rotate in this order when compromised:
-
-1. `SUPABASE_SECRET_KEY` (update Worker secret + local ops env)
-2. R2 access key pair (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`)
-3. `TURNSTILE_SECRET_KEY`
-4. Cloudflare deploy API token (if used)
-
-Update Turnstile and Google OAuth only if their respective secrets were exposed.
-
-Never commit secret values to this runbook or to git.
+Legacy R2 objects are outside the current application’s restore path. Retain them according to legal/backup policy until the migration is verified. Deleting a real bucket or objects is a separate, explicitly approved infrastructure operation—not a SQL migration, deploy, or automated cleanup step.

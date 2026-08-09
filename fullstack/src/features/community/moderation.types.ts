@@ -21,8 +21,8 @@ export type AdminReportListItem = {
   reporterUsername: string | null;
   authorUserId: string;
   authorUsername: string | null;
-  mangaId: string | null;
-  chapterId: string | null;
+  mangaId: string;
+  legacyChapterNumber: number | null;
   createdAt: string;
   reviewedAt: string | null;
 };
@@ -41,8 +41,8 @@ export type AdminCommentListItem = {
   isSpoiler: boolean;
   authorUserId: string;
   authorUsername: string | null;
-  mangaId: string | null;
-  chapterId: string | null;
+  mangaId: string;
+  legacyChapterNumber: number | null;
   mangaTitle: string | null;
   reportCount: number;
   openReportCount: number;

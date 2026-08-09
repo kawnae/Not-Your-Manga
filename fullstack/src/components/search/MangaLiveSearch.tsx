@@ -15,9 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 
 import { MangaSearchField } from "@/components/search/MangaSearchField";
-import { searchPublishedMangaLive } from "@/features/catalogue/public-catalogue.functions";
-import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
-import type { PublicMangaLiveSearchItem } from "@/features/catalogue/public-catalogue.types";
+import { searchMangaLive } from "@/features/catalogue/catalogue.functions";
+import { catalogueQueryKeys } from "@/features/catalogue/catalogue.query-keys";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useRecentMangaSearches } from "@/hooks/useRecentMangaSearches";
 import { buildSearchPageParams } from "@/lib/search-page";
@@ -32,8 +31,7 @@ type NavigableMangaItem = {
   title: string;
   coverUrl: string | null;
   author: string;
-  latestChapterLabel: string | null;
-  genres?: PublicMangaLiveSearchItem["genres"];
+  genres?: string[];
 };
 
 type MangaLiveSearchProps = {
@@ -80,19 +78,29 @@ export function MangaLiveSearch({
   const showHistory = open && trimmed.length === 0 && recentItems.length > 0;
 
   const liveQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.liveSearch(debouncedQuery, LIVE_LIMIT),
+    queryKey: catalogueQueryKeys.search({
+      query: debouncedQuery,
+      limit: LIVE_LIMIT,
+    }),
     queryFn: async () => {
-      const result = await searchPublishedMangaLive({
+      return searchMangaLive({
         data: { query: debouncedQuery, limit: LIVE_LIMIT },
       });
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
     },
     enabled: canSearch && open,
     staleTime: 30_000,
   });
 
-  const liveItems = liveQuery.data?.items ?? [];
+  const liveItems: NavigableMangaItem[] = (liveQuery.data?.items ?? []).map(
+    (item) => ({
+      id: item.localId ?? `${item.source}:${item.externalId ?? item.slug}`,
+      slug: item.slug,
+      title: item.title,
+      coverUrl: item.coverUrl,
+      author: item.authors?.[0] ?? "",
+      genres: item.genres,
+    }),
+  );
   const showLive =
     open &&
     trimmed.length >= 2 &&
@@ -510,11 +518,10 @@ function MangaResultMeta({ item }: { item: NavigableMangaItem }) {
       </p>
       <p className="mt-0.5 truncate text-xs text-[var(--nav-search-muted)]">
         {item.author}
-        {item.latestChapterLabel ? ` · ${item.latestChapterLabel}` : null}
       </p>
       {item.genres && item.genres.length > 0 ? (
         <p className="mt-1 truncate font-meta text-[0.6875rem] text-[var(--nav-search-muted)]">
-          {item.genres.map((genre) => genre.name).join(" · ")}
+          {item.genres.join(" · ")}
         </p>
       ) : null}
     </div>

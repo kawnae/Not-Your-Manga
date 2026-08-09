@@ -75,18 +75,17 @@ export default defineConfig(({ command, mode }): UserConfig => {
             "@/lib/security/csrf.server",
             "@/lib/security/create-security-middleware.server",
             "@/lib/security/logger.server",
-            "@/lib/security/media-response.server",
             "@/lib/security/request-context.server",
             "@/lib/security/security-config.server",
             "@/lib/security/security-headers.server",
             "@/lib/security/turnstile.server",
-            "@/features/admin/catalogue/catalogue.repository.server",
-            "@/features/admin/chapters/chapter.repository.server",
-            "@/features/media/media.repository.server",
-            "@/features/media/r2.server",
-            "@/features/media/r2-env.server",
-            "@/features/media/image-metadata.server",
-            "@/features/catalogue/public-catalogue.repository.server",
+            "@/features/catalogue/catalogue.repository.server",
+            "@/features/catalogue-provider/provider.factory.server",
+            "@/features/catalogue-provider/provider-http.server",
+            "@/features/catalogue-provider/provider.server",
+            "@/features/tracker/tracker.repository.server",
+            "@/features/profile-media/profile-media.server",
+            "@/features/profile-media/profile-media.handlers.server",
           ],
         },
       },
@@ -245,6 +244,9 @@ export default defineConfig(({ command, mode }): UserConfig => {
     build: {
       // Do not publish browser source maps publicly.
       sourcemap: false,
+      // Cloudflare provides this built-in module inside the Worker runtime.
+      // Keep it external to Vite/Rolldown's Node-oriented SSR resolution.
+      rolldownOptions: { external: ["cloudflare:workers"] },
     },
     resolve: {
       tsconfigPaths: true,
@@ -258,6 +260,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
       ],
     },
     optimizeDeps: {
+      exclude: ["cloudflare:workers"],
       include: [
         "react",
         "react-dom",

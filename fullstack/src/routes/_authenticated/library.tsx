@@ -25,9 +25,9 @@ import { LibraryStatusBreakdown } from "@/components/library/LibraryStatusBreakd
 import { LibraryTypeBreakdown } from "@/components/library/LibraryTypeBreakdown";
 import { OrbitalLoader } from "@/components/ui/orbital-loader";
 import {
-  getLibraryActivity,
-  listLibrary,
-} from "@/features/catalogue/public-catalogue.functions";
+  getOwnLibraryActivity,
+  listOwnLibrary,
+} from "@/features/tracker/tracker.functions";
 import { listOwnComments } from "@/features/community/comment.functions";
 import type { OwnLibraryCommentListResult } from "@/features/community/comment.types";
 import {
@@ -36,12 +36,18 @@ import {
   parseLibraryTab,
   type LibraryTab,
 } from "@/features/library/library-profile";
+import type { LibraryActivity } from "@/features/tracker/tracker.types";
 import { useAuth } from "@/lib/auth";
 import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import { requireUser } from "@/lib/auth.functions";
 import { cn } from "@/lib/utils";
 
 const EMPTY_COMMENTS: OwnLibraryCommentListResult = { items: [], total: 0 };
+const EMPTY_ACTIVITY: LibraryActivity = {
+  chaptersReadLifetime: 0,
+  ratingsCount: 0,
+  memberSince: null,
+};
 
 export const Route = createFileRoute("/_authenticated/library")({
   ssr: true,
@@ -61,24 +67,30 @@ export const Route = createFileRoute("/_authenticated/library")({
       });
     }
 
-    const [libraryResult, activityResult, commentsResult] = await Promise.all([
-      listLibrary(),
-      getLibraryActivity(),
-      listOwnComments(),
-    ]);
+    const [libraryResult, activityResult, commentsResult] =
+      await Promise.allSettled([
+        listOwnLibrary(),
+        getOwnLibraryActivity(),
+        listOwnComments(),
+      ]);
 
-    if (!libraryResult.ok) {
-      throw new Error(libraryResult.error.message);
-    }
-    if (!activityResult.ok) {
-      throw new Error(activityResult.error.message);
-    }
+    const trackerAvailable =
+      libraryResult.status === "fulfilled" &&
+      activityResult.status === "fulfilled";
+    const comments =
+      commentsResult.status === "fulfilled" && commentsResult.value.ok
+        ? commentsResult.value.data
+        : EMPTY_COMMENTS;
 
     return {
       user: userResult.user,
-      library: libraryResult.data,
-      activity: activityResult.data,
-      comments: commentsResult.ok ? commentsResult.data : EMPTY_COMMENTS,
+      library: libraryResult.status === "fulfilled" ? libraryResult.value : [],
+      activity:
+        activityResult.status === "fulfilled"
+          ? activityResult.value
+          : EMPTY_ACTIVITY,
+      comments,
+      trackerAvailable,
     };
   },
   validateSearch: (search: Record<string, unknown>): { tab?: LibraryTab } => {
@@ -116,7 +128,13 @@ export const Route = createFileRoute("/_authenticated/library")({
 
 function LibraryPage() {
   const loaderData = Route.useLoaderData();
-  const { activity, library, user: loaderUser, comments } = loaderData;
+  const {
+    activity,
+    library,
+    user: loaderUser,
+    comments,
+    trackerAvailable,
+  } = loaderData;
   const { user: authUser } = useAuth();
   const user = authUser ?? loaderUser;
   const { tab: searchTab } = Route.useSearch();
@@ -155,6 +173,15 @@ function LibraryPage() {
       <div className="library-monochrome flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
           <CommunityStatusBanner />
+          {!trackerAvailable ? (
+            <p
+              role="status"
+              className="border-y border-border py-3 text-sm text-muted-foreground"
+            >
+              Your tracking data is temporarily unavailable. Please try again
+              later.
+            </p>
+          ) : null}
         </div>
 
         <LibraryProfileHeader user={user} stats={stats} />

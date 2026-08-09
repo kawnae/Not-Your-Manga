@@ -21,6 +21,11 @@ import {
 import { deleteOwnAccountSchema } from "@/lib/auth/schemas";
 import { createAdminClient } from "@/lib/supabase/admin.server";
 import { createClient } from "@/lib/supabase/server.server";
+import {
+  captureProfileMediaKeysForDeletion,
+  deleteCapturedProfileMedia,
+} from "@/features/profile-media/profile-media.server";
+import { safeLog } from "@/lib/security/logger.server";
 
 /**
  * Irreversible self-serve account deletion for ordinary users.
@@ -47,10 +52,25 @@ export const deleteOwnAccount = createServerFn({ method: "POST" })
 
       assertAuthRateLimit("account-delete", user.id);
 
+      // Capture private R2 pointers before the profile row cascades away.
+      const profileMediaKeys = await captureProfileMediaKeysForDeletion(
+        user.id,
+      );
+
       const deleted = await deleteAuthUser(user.id, createAdminClient());
       if (!deleted.ok) {
         return deleted;
       }
+
+      // The identity is already gone. A transient R2 failure must not resurrect
+      // it; log the orphan for operator cleanup without exposing object keys.
+      await deleteCapturedProfileMedia(profileMediaKeys).catch(() => {
+        safeLog("error", {
+          event: "account_profile_media_delete_failed",
+          stage: "account_delete",
+          objectCount: profileMediaKeys.length,
+        });
+      });
 
       // Best-effort cookie clear — Auth user is already gone.
       try {

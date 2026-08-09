@@ -14,7 +14,7 @@ describe("discover routes", () => {
   const thisWeek = readSrc("routes/discover.this-week.tsx");
   const random = readSrc("routes/discover.random.tsx");
   const repository = readSrc(
-    "features/catalogue/public-catalogue.repository.server.ts",
+    "features/catalogue/catalogue.repository.server.ts",
   );
 
   it("disables route preloading for discover redirects", () => {
@@ -41,43 +41,46 @@ describe("discover routes", () => {
     assert.match(random, /NOINDEX_ROBOTS/);
   });
 
-  it("selects this week by manga publication date, not chapter date", () => {
-    assert.match(repository, /getLatestPublishedMangaSlug/);
-    assert.match(repository, /order\("published_at", \{ ascending: false/);
-    assert.match(repository, /order\("created_at", \{ ascending: false/);
-    assert.doesNotMatch(
-      repository.slice(repository.indexOf("getLatestPublishedMangaSlug")),
-      /latestChapter/,
-    );
+  it("uses current provider discovery without chapter assumptions", () => {
+    assert.match(repository, /provider\.discover\(kind, input\)/);
+    assert.doesNotMatch(repository, /latestChapter|published_chapter/);
   });
 
-  it("selects random published manga server-side via offset", () => {
-    assert.match(repository, /getRandomPublishedMangaSlug/);
-    assert.match(repository, /Math\.floor\(Math\.random\(\) \* count\)/);
-    assert.match(repository, /publication_status", "published"/);
+  it("keeps provider reads available when local tracker overlays are unavailable", () => {
+    assert.match(repository, /catalogue_overlay_unavailable/);
+    assert.match(
+      repository,
+      /return fromProvider\(remote, local \?\? undefined\)/,
+    );
+    assert.match(repository, /Tracking mutations still fail closed/);
+  });
+
+  it("selects random manga through the provider boundary", () => {
+    assert.match(repository, /provider\.random\(\)/);
+    assert.doesNotMatch(repository, /publication_status/);
   });
 
   it("resolves discover slugs only through server functions", () => {
     const functionsSource = readSrc(
-      "features/catalogue/public-catalogue.functions.ts",
+      "features/catalogue/catalogue.functions.ts",
     );
-    assert.match(functionsSource, /resolveThisWeekMangaSlug/);
-    assert.match(functionsSource, /resolveRandomMangaSlug/);
-    assert.match(thisWeek, /resolveThisWeekMangaSlug/);
-    assert.match(random, /resolveRandomMangaSlug/);
+    assert.match(functionsSource, /getCurrentManga/);
+    assert.match(functionsSource, /getRandomManga/);
+    assert.match(thisWeek, /getCurrentManga/);
+    assert.match(random, /getRandomManga/);
   });
 });
 
 describe("browse route", () => {
   const browse = readSrc("routes/browse.tsx");
 
-  it("renders browse with pagination and published catalogue query", () => {
+  it("renders browse with pagination through the provider BFF", () => {
     assert.match(browse, /Browse all/);
-    assert.match(browse, /listPublishedManga/);
+    assert.match(browse, /browseManga/);
     assert.match(browse, /MangaCard/);
     assert.match(browse, /validateSearch/);
     assert.match(browse, /Could not load the catalogue/);
-    assert.match(browse, /No published titles yet/);
+    assert.match(browse, /No titles found/);
   });
 
   it("validates page search input", () => {

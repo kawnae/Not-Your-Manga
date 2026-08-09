@@ -1,37 +1,70 @@
 # Supabase
 
-SQL migrations and database tests for Not Your Manga.
+Versioned PostgreSQL migrations and pgTAP tests for the NotYourManga tracker.
 
-**Do not store secrets or real user UUIDs in this repo.** Schema documentation: [docs/database-schema.md](../docs/database-schema.md).
+Do not store secrets, production user IDs, raw provider payloads, or image binaries in this directory. Never push migrations to a linked remote project without an explicit production operation request.
 
-## Apply migrations (manual)
+## Local workflow
 
 ```bash
-# Review
-ls supabase/migrations
-
-# Local (requires Docker + Supabase CLI) — resets local DB
 npx supabase start
 npx supabase db reset
-
-# Linked remote project — only when you intentionally push
-npx supabase db push
+npm run db:types
+npm run db:test
+npm run db:lint
 ```
 
-Or paste ordered `migrations/*.sql` into the Supabase SQL editor. Agents must not run `db push` against production without an explicit request.
+`db reset` applies the complete historical chain and all three tracker-transition stages. `db:types` writes `fullstack/src/types/database.generated.ts`; do not edit that generated file manually.
 
-## Profiles
+## Tracker migration
 
-After applying `20260723120000_create_profiles.sql` and later profile migrations, email/password signup seeds `public.profiles` from Auth metadata using `username` only.
+The forward-only transition is split into:
 
-## Administrator bootstrap (`user_roles`)
+- `20260810090000_tracker_expansion.sql`: additive schema and legacy backfill;
+- `20260810090500_profile_media_expansion.sql`: private profile R2 pointers;
+- `20260810091000_tracker_application_cutover.sql`: final backfill and app contract switch;
+- `20260810092000_reader_cleanup.sql`: post-acceptance legacy table cleanup.
 
-After applying `20260725120000_create_user_roles.sql`, administrators are assigned **manually** by Auth user UUID. Do not use email, username, OAuth provider, or `user_metadata`.
+Historical migrations are retained so existing databases and clean resets converge on the same schema.
 
-There is no public admin-registration route. The first administrator is created through a reviewed migration or the Supabase SQL Editor.
+The migration:
 
-1. Open **Authentication → Users** in the Supabase dashboard and copy the user’s UUID.
-2. Insert the trusted role (placeholder UUID only — never commit a real UUID):
+- retains existing `manga.id` UUIDs and slugs;
+- changes `manga` into a lightweight normalized provider-reference table;
+- adds `(source, external_id)` uniqueness without fuzzy reconciliation;
+- creates `library_entries` for five statuses and manual chapter/volume progress;
+- creates private `tracking_statistics` lifetime aggregates;
+- migrates bookmarks and useful manga-level reading progress;
+- seeds permanent chapter counts from completed legacy chapter history;
+- reparents chapter comments to their manga while retaining chapter number/title context;
+- preserves ratings, reports, moderation state, account enforcement, and audit records;
+- removes reader, chapter/page, genre-join, media metadata, publishing, and upload structures;
+- replaces bookmark/published-chapter statistics with `tracked_count`;
+- replaces publication-aware policies with tracker/community RLS.
+
+Legacy manga remain `source = 'legacy'` with `external_id = null`. They must be reconciled deliberately after a production provider is approved. The migration never guesses provider identity by title.
+
+## Current data ownership
+
+| Table | Purpose | Visibility/mutation |
+| --- | --- | --- |
+| `manga` | Locally relevant normalized provider reference | Public read; trusted server materialization only |
+| `manga_statistics` | Local rating/tracked/comment aggregates | Public read; trigger-managed |
+| `library_entries` | Status and manual progress | Owner only; community-active mutations |
+| `tracking_statistics` | Permanent lifetime chapters | Owner read; trigger-managed |
+| `ratings` | Local 1–5 rating per user/manga | Owner only; community-active mutations |
+| `comments` | Manga-level community comments | Visible public; owner/admin mutation rules |
+| `comment_reports` | Abuse reports | Reporter/admin read; community-active create; admin review |
+| `profile_media` | Private avatar/cover R2 pointers | Trusted server only |
+| moderation tables | Suspensions, bans, audit records | Admin AAL2 |
+
+Database triggers maintain `tracked_count`, rating aggregates, visible-comment counts, timestamps, and chapter high-water totals. Lowering progress or deleting a library entry cannot reduce `chapters_read_lifetime`.
+
+## Authentication and administrators
+
+Supabase Auth inserts seed `profiles` through the hardened auth trigger. Admin roles are trusted database records in `user_roles`, assigned by reviewed operations using the Auth UUID. Browser metadata never grants admin access. Administrative functions require verified admin role and AAL2.
+
+Example manual role grant (placeholder only):
 
 ```sql
 insert into public.user_roles (user_id, role)
@@ -39,43 +72,15 @@ values ('00000000-0000-0000-0000-000000000000'::uuid, 'admin')
 on conflict (user_id, role) do nothing;
 ```
 
-3. To remove admin access:
+## Tests
 
-```sql
-delete from public.user_roles
-where user_id = '00000000-0000-0000-0000-000000000000'::uuid
-  and role = 'admin';
-```
+`supabase/tests/database/` covers:
 
-Ordinary users have no `user_roles` row and are not administrators. Adding `role: "admin"` to Auth `user_metadata` does not grant access.
+- tracker schema and removed reader tables;
+- ownership/RLS and browser materialization denial;
+- permanent lifetime-progress semantics;
+- local aggregates;
+- preserved comment reporting, related-report resolution, moderation, sanctions, and audits;
+- profile function hardening and username-only profiles.
 
-## Catalogue schema (Task 7+)
-
-Ordered migrations:
-
-1. `20260725130000_create_manga_catalogue.sql` — manga, genres, chapters, covers, pages, statistics skeleton
-2. `20260725130100_create_community_tables.sql` — ratings, bookmarks, progress, comments, reports
-3. `20260725130200_catalogue_community_rls.sql` — grants, RLS, aggregate triggers
-4. `20260725140000_admin_catalogue_rpcs.sql` — atomic manga+genre RPCs and media-safe deletes
-
-Deleting manga/chapters cascades **database** metadata only. Cloudflare R2 objects are **not** deleted by SQL cascades. Hard delete is blocked while cover/page metadata rows exist.
-
-**Admin portal** reads/writes live catalogue + media metadata via TanStack server functions + SSR client (`requireAdmin` / `requireAdminAal2`, RLS). **Public UI** reads published catalogue and ready media under RLS; binaries stay in private R2.
-
-## Regenerating TypeScript types
-
-After applying migrations locally:
-
-```bash
-npm run db:types
-```
-
-Writes `fullstack/src/types/database.generated.ts`. Do not edit that file by hand.
-
-## Database tests
-
-```bash
-npx supabase test db --local
-```
-
-pgTAP files: `supabase/tests/database/`. Requires local Supabase. Static migration assertions also run via `npm test` in `fullstack/`.
+See [database-schema.md](../docs/database-schema.md) for the current ER model.

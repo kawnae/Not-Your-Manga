@@ -12,7 +12,6 @@ export type RecentMangaSearchItem = {
   title: string;
   coverUrl: string | null;
   author: string;
-  latestChapterLabel: string | null;
   selectedAt: number;
 };
 
@@ -22,7 +21,6 @@ export type RecentMangaSearchSource = {
   title: string;
   coverUrl: string | null;
   author: string;
-  latestChapterLabel: string | null;
 };
 
 function isNonEmptyString(value: unknown): value is string {
@@ -44,7 +42,6 @@ export function isRecentMangaSearchItem(
     isNonEmptyString(item.title) &&
     isOptionalString(item.coverUrl) &&
     typeof item.author === "string" &&
-    isOptionalString(item.latestChapterLabel) &&
     typeof item.selectedAt === "number" &&
     Number.isFinite(item.selectedAt)
   );
@@ -73,7 +70,6 @@ export function parseRecentMangaSearches(
         title: entry.title.trim(),
         coverUrl: entry.coverUrl,
         author: entry.author.trim(),
-        latestChapterLabel: entry.latestChapterLabel,
         selectedAt: entry.selectedAt,
       });
       if (items.length >= RECENT_MANGA_SEARCHES_LIMIT) break;
@@ -102,7 +98,6 @@ export function upsertRecentMangaSearch(
     title: source.title,
     coverUrl: source.coverUrl,
     author: source.author,
-    latestChapterLabel: source.latestChapterLabel,
     selectedAt,
   };
 

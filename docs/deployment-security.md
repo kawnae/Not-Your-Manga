@@ -1,88 +1,41 @@
-# Deployment security (Task 13)
+# Deployment security
 
-## Production Worker
+## Cloudflare Worker
 
-| Setting | Expected |
-| --- | --- |
-| Worker name | `app` |
-| URL | `https://app.notyourmanga.workers.dev` |
-| `preview_urls` | `false` |
-| `workers_dev` | `true` (intentional until custom domain) |
-| `keep_vars` | `true` |
-| `MEDIA_BUCKET` | `not-your-manga-media` (private) |
-| Compatibility date | match `wrangler.jsonc` (not future-dated) |
+- Deploy the generated Nitro Worker using reviewed Wrangler configuration.
+- Keep `APP_URL` HTTPS and exact; use `CSP_MODE=enforce` in production.
+- Configure public Supabase/Turnstile build values and server-only Supabase/Turnstile/provider secrets in the appropriate scopes.
+- Do not expose provider or Supabase secret credentials through `VITE_`, browser bundles, responses, logs, or source maps.
+- `PROFILE_MEDIA_BUCKET` is a native R2 binding used only for profile avatars/covers. No S3 access keys are required.
 
-### Public / config vars
+## Catalogue provider
 
-- `APP_URL`
-- `R2_ACCOUNT_ID`
-- `R2_BUCKET_NAME`
-- `CSP_MODE`
-- `TURNSTILE_SITE_KEY`
-- `TURNSTILE_HOSTNAMES`
-- Build-time `VITE_SUPABASE_*` and `VITE_TURNSTILE_SITE_KEY`
+- Enable only an adapter in the approved-provider allow-list.
+- Use HTTPS, request timeouts, bounded retries, `Retry-After`, and structured safe errors.
+- Obey documented caching, storage, attribution, cover, rate-limit, and commercial-use rules.
+- Do not use browser-to-provider requests when the architecture requires server mediation.
+- Do not bulk mirror the catalogue or fall back to an unapproved provider.
 
-### Secrets only (`wrangler secret put`)
+## Supabase
 
-- `SUPABASE_SECRET_KEY`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
-- `TURNSTILE_SECRET_KEY`
+- Apply migrations through reviewed operations after backup.
+- Keep service/admin clients server-only.
+- Verify RLS and grants with pgTAP after schema changes.
+- Browser roles must never materialize or alter canonical manga references.
+- Browser roles have no grants on `profile_media`; raw object keys stay server-only.
 
-Never use a `VITE_` prefix for secrets. Never commit `.env.production` or `.env.local`.
+## Profile media
 
-## Obsolete Worker cleanup (manual)
+- Uploads are authenticated, same-origin, server-mediated, size-bounded, and magic-byte/dimension validated.
+- Accepted formats are JPEG, PNG, and WebP; SVG/GIF/HTML are rejected.
+- Object keys are derived from the verified user and constrained to `profiles/<user-id>/avatars/` or `profiles/<user-id>/covers/`.
+- Account deletion captures and removes current profile objects without logging object keys.
 
-An older Worker may still exist as `kawnae-not-your-manga-fullstack`.
+## Edge controls
 
-1. Cloudflare Dashboard → Workers & Pages → list Workers
-2. Confirm whether `kawnae-not-your-manga-fullstack` exists
-3. Open its metrics / routes and confirm it is **not** serving required traffic
-4. Confirm `app` / `https://app.notyourmanga.workers.dev` is the only production surface
-5. Delete or disable the obsolete Worker
-6. Confirm no old `*.workers.dev` URL remains active for the outdated deployment
+- Rate-limit public auth and abusive public search surfaces without blocking ordinary server-function traffic.
+- Preserve CSRF origin validation for state-changing server operations.
+- Keep HSTS, CSP, frame denial, referrer policy, permissions policy, COOP, and no-sniff headers enabled.
+- Cache private/auth/tracker responses as `private, no-store` with appropriate `Vary` headers.
 
-Do not delete Workers from agent automation.
-
-## CSP rollout
-
-### Stage A — report-only
-
-1. Set `CSP_MODE=report-only`
-2. Ensure `VITE_SUPABASE_URL` is available to the Worker so `connect-src` includes the Supabase origin
-3. Build and deploy
-4. Smoke-test: home, catalogue, reader, Google OAuth, email auth, MFA, recovery, Turnstile, R2 uploads, admin
-5. Inspect DevTools console for CSP violations; fix legitimate ones
-
-### Stage B — enforce
-
-1. Set `CSP_MODE=enforce`
-2. Rebuild and deploy
-3. Repeat the full smoke test
-4. Confirm no blank pages, blocked hydration, or failed uploads
-
-Do not leave report-only permanently.
-
-## Recommended Cloudflare WAF / rate limits (manual)
-
-Create carefully — avoid blocking ordinary `/_serverFn/**` traffic or R2 finalize:
-
-- Rate-limit unauthenticated POSTs to auth-related paths if exposed as HTTP routes
-- Bot Fight / Super Bot Fight Mode as account policy allows
-- Do **not** rate-limit media GET for ready public images aggressively
-
-## Source maps
-
-Production builds disable public source maps. Do not upload `.map` files to a public bucket.
-
-## Dependency policy
-
-- Run `npm audit --omit=dev` and `npm audit` before releases
-- Do not run `npm audit fix --force`
-- Do not SemVer-major upgrade frameworks without review
-- Keep `package-lock.json` committed
-- Keep the pinned Supabase CLI
-
-## Paid Supabase limitation
-
-Leaked-password protection may remain unavailable on the current plan. Document as known residual risk; do not claim it is enabled.
+Before production, run the release validation and tracker-specific smoke checklist. Do not combine deployment with remote bucket/object deletion.

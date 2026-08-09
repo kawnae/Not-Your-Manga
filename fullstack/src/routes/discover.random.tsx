@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { resolveRandomMangaSlug } from "@/features/catalogue/public-catalogue.functions";
+import { getRandomMangaSlug } from "@/features/catalogue/catalogue.functions";
 import { NOINDEX_ROBOTS } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/discover/random")({
@@ -10,15 +10,15 @@ export const Route = createFileRoute("/discover/random")({
     meta: [{ name: "robots", content: NOINDEX_ROBOTS }],
   }),
   loader: async () => {
-    const result = await resolveRandomMangaSlug();
+    const slug = await getRandomMangaSlug().catch(() => null);
 
-    if (!result.ok || !result.data.slug) {
+    if (!slug) {
       throw redirect({ to: "/browse", search: { page: 1 }, replace: true });
     }
 
     throw redirect({
       to: "/manga/$slug",
-      params: { slug: result.data.slug },
+      params: { slug },
       replace: true,
     });
   },

@@ -1,45 +1,29 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Bookmark, Star } from "lucide-react";
-import { MangaBookmarkButton } from "@/components/MangaBookmarkButton";
+import type { ReactNode } from "react";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { Bookmark, MessageSquareText, Star } from "lucide-react";
+
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MangaCard } from "@/components/MangaCard";
 import { CommentSection } from "@/components/community/CommentSection";
+import { MangaTrackerPanel } from "@/components/tracker/MangaTrackerPanel";
 import {
-  getLatestMangaReadingProgress,
-  getPublishedManga,
-  getRelatedManga,
-  listPublishedChapters,
-} from "@/features/catalogue/public-catalogue.functions";
-import { publicCatalogueQueryKeys } from "@/features/catalogue/public-catalogue.query-keys";
-import type {
-  PublicChapterSummary,
-  PublicGenre,
-  PublicMangaCard,
-} from "@/features/catalogue/public-catalogue.types";
-import { continueReadingLabel } from "@/features/library/reading-progress.position";
-import { useAuth } from "@/lib/auth";
+  getMangaDetail,
+  getRelatedTitles,
+} from "@/features/catalogue/catalogue.functions";
 import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 
 export const Route = createFileRoute("/manga/$slug/")({
+  staleTime: 60_000,
   loader: async ({ params }) => {
-    const mangaResult = await getPublishedManga({
-      data: { slug: params.slug },
-    });
-    if (!mangaResult.ok) throw notFound();
-    const manga = mangaResult.data;
-
-    const [chaptersResult, relatedResult] = await Promise.all([
-      listPublishedChapters({ data: { slug: params.slug } }),
-      getRelatedManga({ data: { slug: params.slug } }),
-    ]);
-
-    return {
-      manga,
-      chapters: chaptersResult.ok ? chaptersResult.data : [],
-      related: relatedResult.ok ? relatedResult.data : [],
-    };
+    const manga = await getMangaDetail({ data: { slug: params.slug } }).catch(
+      () => null,
+    );
+    if (!manga) throw notFound();
+    const related = await getRelatedTitles({
+      data: { slug: params.slug, limit: 4 },
+    }).catch(() => []);
+    return { manga, related };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) {
@@ -50,325 +34,190 @@ export const Route = createFileRoute("/manga/$slug/")({
         ],
       };
     }
-    const m = loaderData.manga;
+    const manga = loaderData.manga;
     const canonical = toAbsolutePublicUrl(`/manga/${params.slug}`);
     const meta = [
-      { title: `${m.title} — NotYourManga` },
-      { name: "description", content: m.synopsis.slice(0, 155) },
-      { property: "og:title", content: `${m.title} — NotYourManga` },
-      { property: "og:description", content: m.synopsis.slice(0, 155) },
+      { title: `${manga.title} — NotYourManga` },
+      { name: "description", content: manga.synopsis.slice(0, 155) },
+      { property: "og:title", content: `${manga.title} — NotYourManga` },
+      { property: "og:description", content: manga.synopsis.slice(0, 155) },
       { property: "og:type", content: "article" },
       { property: "og:url", content: canonical },
     ];
-    if (m.coverUrl) {
-      meta.push({
-        property: "og:image",
-        content: toAbsolutePublicUrl(m.coverUrl),
-      });
-    }
-    return {
-      meta,
-      links: [{ rel: "canonical", href: canonical }],
-    };
+    if (manga.coverUrl)
+      meta.push({ property: "og:image", content: manga.coverUrl });
+    return { meta, links: [{ rel: "canonical", href: canonical }] };
   },
   component: MangaDetailPage,
 });
 
-const seriesStatusLabel: Record<string, string> = {
+const statusLabel: Record<string, string> = {
   ongoing: "Ongoing",
   completed: "Completed",
   hiatus: "Hiatus",
   cancelled: "Cancelled",
 };
 
-const mangaTypeLabel: Record<string, string> = {
-  manga: "Manga",
-  manhwa: "Manhwa",
-  manhua: "Manhua",
-};
-
 function MangaDetailPage() {
-  const { manga, chapters, related } = Route.useLoaderData();
-  const { user } = useAuth();
-
-  const progressQuery = useQuery({
-    queryKey: publicCatalogueQueryKeys.mangaProgress(user?.id ?? "", manga.id),
-    enabled: Boolean(user),
-    queryFn: async () => {
-      const result = await getLatestMangaReadingProgress({
-        data: { mangaId: manga.id },
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      return result.data;
-    },
-  });
-
-  const firstChapter = chapters[chapters.length - 1] ?? null;
-  const continueProgress = progressQuery.data ?? null;
-  const continueChapter =
-    continueProgress &&
-    chapters.some((chapter) => chapter.id === continueProgress.chapterId)
-      ? continueProgress
-      : null;
+  const { manga, related } = Route.useLoaderData();
 
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-foreground">
       <SiteHeader />
-
-      <div className="mx-auto max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8">
-        <main
-          id="main-content"
-          className="grid gap-10 lg:grid-cols-[300px_1fr]"
-        >
-          {/* Cover column */}
-          <aside className="space-y-4">
-            <div className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
-              {manga.coverUrl ? (
-                <img
-                  src={manga.coverUrl}
-                  alt={manga.title}
-                  width={768}
-                  height={1024}
-                  className="aspect-[3/4] w-full object-cover"
-                />
-              ) : (
-                <div className="flex aspect-[3/4] w-full items-center justify-center bg-[linear-gradient(160deg,var(--surface),var(--background))] px-3 text-center font-meta text-xs text-muted-foreground">
-                  No cover
-                </div>
-              )}
-            </div>
-            <div className="space-y-2">
-              {continueChapter ? (
-                <Link
-                  to="/manga/$slug/chapter/$chapterId"
-                  params={{
-                    slug: manga.slug,
-                    chapterId: continueChapter.chapterId,
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                >
-                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                  {continueReadingLabel(continueChapter.chapterNumber)}
-                </Link>
-              ) : firstChapter ? (
-                <Link
-                  to="/manga/$slug/chapter/$chapterId"
-                  params={{ slug: manga.slug, chapterId: firstChapter.id }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                >
-                  <BookOpen className="h-4 w-4" strokeWidth={1.75} />
-                  Read now
-                </Link>
-              ) : null}
-              {!firstChapter ? (
-                <p className="rounded-md border border-dashed border-border px-4 py-2.5 text-center text-sm text-muted-foreground">
-                  No chapters published yet
-                </p>
-              ) : null}
-              <MangaBookmarkButton mangaId={manga.id} mangaSlug={manga.slug} />
-            </div>
-          </aside>
-
-          {/* Info column */}
-          <div className="min-w-0 space-y-8">
-            <header className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 font-meta text-xs uppercase tracking-widest text-muted-foreground">
-                <span>
-                  {mangaTypeLabel[manga.mangaType] ?? manga.mangaType}
-                </span>
-                {manga.releaseYear ? (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span>{manga.releaseYear}</span>
-                  </>
-                ) : null}
-                <span aria-hidden>·</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-[10px] normal-case tracking-normal">
-                  <span
-                    className={
-                      "h-1.5 w-1.5 rounded-full " +
-                      (manga.seriesStatus === "ongoing"
-                        ? "bg-accent"
-                        : manga.seriesStatus === "completed"
-                          ? "bg-muted-foreground"
-                          : "bg-destructive")
-                    }
-                  />
-                  {seriesStatusLabel[manga.seriesStatus] ?? manga.seriesStatus}
-                </span>
+      <main
+        id="main-content"
+        className="mx-auto grid w-full max-w-7xl flex-1 gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:px-8"
+      >
+        <aside className="space-y-5">
+          <div className="overflow-hidden rounded-md border border-border bg-card">
+            {manga.coverUrl ? (
+              <img
+                src={manga.coverUrl}
+                alt={`${manga.title} cover`}
+                width={768}
+                height={1024}
+                className="aspect-[3/4] w-full object-cover"
+              />
+            ) : (
+              <div className="grid aspect-[3/4] place-items-center bg-surface px-4 text-center text-sm text-muted-foreground">
+                Cover unavailable
               </div>
-              <h1 className="font-display text-3xl font-semibold text-foreground sm:text-4xl">
-                {manga.title}
-              </h1>
-              {manga.alternativeTitles.length > 0 && (
-                <p className="font-meta text-sm text-muted-foreground">
-                  {manga.alternativeTitles.join(" · ")}
-                </p>
-              )}
-              <p className="text-sm text-muted-foreground">
-                Story by <span className="text-foreground">{manga.author}</span>
-                {manga.artist ? (
-                  <>
-                    {" "}
-                    · Art by{" "}
-                    <span className="text-foreground">{manga.artist}</span>
-                  </>
-                ) : null}
+            )}
+          </div>
+          {manga.localId ? (
+            <MangaTrackerPanel mangaId={manga.localId} slug={manga.slug} />
+          ) : null}
+          {manga.sourceUrl ? (
+            <a
+              href={manga.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="block text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Metadata source: {manga.source}
+            </a>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground">
+              Legacy local metadata
+            </p>
+          )}
+        </aside>
+
+        <div className="min-w-0 space-y-9">
+          {manga.stale ? (
+            <p className="border-y border-border py-3 text-sm text-muted-foreground">
+              Live catalogue metadata is unavailable. Showing the last locally
+              saved details.
+            </p>
+          ) : null}
+          <header>
+            <p className="font-meta text-xs uppercase tracking-[0.18em] text-muted-foreground">
+              {manga.mangaType}{" "}
+              {manga.releaseYear ? `· ${manga.releaseYear}` : ""} ·{" "}
+              {statusLabel[manga.seriesStatus] ?? manga.seriesStatus}
+            </p>
+            <h1 className="mt-3 font-display text-4xl font-semibold sm:text-5xl">
+              {manga.title}
+            </h1>
+            {manga.alternativeTitles?.length ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {manga.alternativeTitles.join(" · ")}
               </p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                {manga.genres.map((g: PublicGenre) => (
-                  <span key={g.id} className="tag-chip">
-                    {g.name}
-                  </span>
-                ))}
-              </div>
-            </header>
+            ) : null}
+            <p className="mt-4 text-sm text-muted-foreground">
+              {manga.authors?.length
+                ? `Story by ${manga.authors.join(", ")}`
+                : "Author unknown"}
+              {manga.artists?.length
+                ? ` · Art by ${manga.artists.join(", ")}`
+                : ""}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(manga.genres ?? []).map((genre) => (
+                <span key={genre} className="tag-chip">
+                  {genre}
+                </span>
+              ))}
+            </div>
+          </header>
 
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-3">
-              <Stat
-                icon={<Star className="h-4 w-4" strokeWidth={1.5} />}
-                label="Rating"
+          <section className="grid grid-cols-3 divide-x divide-border border-y border-border">
+            <Stat
+              icon={<Star className="size-4" />}
+              label="NYM rating"
+              value={manga.ratingCount ? manga.ratingAverage.toFixed(1) : "—"}
+            />
+            <Stat
+              icon={<Bookmark className="size-4" />}
+              label="Tracking"
+              value={manga.trackedCount.toLocaleString()}
+            />
+            <Stat
+              icon={<MessageSquareText className="size-4" />}
+              label="Comments"
+              value={manga.commentCount.toLocaleString()}
+            />
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold">Synopsis</h2>
+            <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">
+              {manga.synopsis || "No synopsis is currently available."}
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold">Information</h2>
+            <dl className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+              <Info label="Format" value={manga.mangaType} />
+              <Info
+                label="Status"
+                value={statusLabel[manga.seriesStatus] ?? manga.seriesStatus}
+              />
+              <Info
+                label="Chapters"
                 value={
-                  manga.ratingAverage != null
-                    ? manga.ratingAverage.toFixed(1)
-                    : "—"
+                  manga.totalChapters == null
+                    ? "Unknown"
+                    : String(manga.totalChapters)
                 }
               />
-              <Stat
-                icon={<Bookmark className="h-4 w-4" strokeWidth={1.5} />}
-                label="Bookmarks"
-                value={manga.bookmarkCount.toLocaleString()}
+              <Info
+                label="Volumes"
+                value={
+                  manga.totalVolumes == null
+                    ? "Unknown"
+                    : String(manga.totalVolumes)
+                }
               />
-              <Stat
-                icon={<BookOpen className="h-4 w-4" strokeWidth={1.5} />}
-                label="Chapters"
-                value={String(manga.publishedChapterCount)}
+              <Info
+                label="Authors"
+                value={manga.authors?.join(", ") || "Unknown"}
               />
-            </div>
+              <Info
+                label="Artists"
+                value={manga.artists?.join(", ") || "Unknown"}
+              />
+            </dl>
+          </section>
 
-            {/* Synopsis */}
-            <section>
-              <h2 className="text-lg font-semibold text-foreground">
-                Synopsis
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                {manga.synopsis}
-              </p>
-            </section>
+          {manga.localId ? <CommentSection mangaId={manga.localId} /> : null}
 
-            {/* Information */}
+          {related.length ? (
             <section>
-              <h2 className="text-lg font-semibold text-foreground">
-                Information
-              </h2>
-              <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-                <Info
-                  label="Type"
-                  value={mangaTypeLabel[manga.mangaType] ?? manga.mangaType}
-                />
-                <Info
-                  label="Status"
-                  value={
-                    seriesStatusLabel[manga.seriesStatus] ?? manga.seriesStatus
-                  }
-                />
-                <Info
-                  label="Chapters"
-                  value={String(manga.publishedChapterCount)}
-                />
-                <Info
-                  label="Published"
-                  value={manga.releaseYear ? String(manga.releaseYear) : "—"}
-                />
-                <Info
-                  label="Serialization"
-                  value={manga.serialization ?? "—"}
-                />
-                <Info label="Author" value={manga.author} />
-                <Info label="Artist" value={manga.artist ?? "—"} />
-                <Info
-                  label="Genres"
-                  value={
-                    manga.genres.length > 0
-                      ? manga.genres.map((g) => g.name).join(", ")
-                      : "—"
-                  }
-                />
-              </dl>
-            </section>
-
-            {/* Chapters */}
-            <section>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4">
-                <h2 className="text-lg font-semibold text-foreground">
-                  Chapters
-                </h2>
-                <p className="font-meta text-xs text-muted-foreground">
-                  {chapters.length} published
-                </p>
+              <h2 className="mb-5 text-lg font-semibold">Related titles</h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {related.map((item) => (
+                  <MangaCard
+                    key={`${item.source}:${item.externalId ?? item.slug}`}
+                    manga={item}
+                  />
+                ))}
               </div>
-              {chapters.length === 0 ? (
-                <p className="mt-3 rounded-md border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-                  No chapters have been published yet.
-                </p>
-              ) : (
-                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-                  {chapters.map((ch: PublicChapterSummary) => (
-                    <li key={ch.id}>
-                      <Link
-                        to="/manga/$slug/chapter/$chapterId"
-                        params={{
-                          slug: manga.slug,
-                          chapterId: ch.id,
-                        }}
-                        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 text-sm transition hover:bg-surface"
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full bg-accent"
-                          aria-hidden
-                        />
-                        <span className="min-w-0 truncate">
-                          <span className="font-meta text-muted-foreground">
-                            Ch. {ch.chapterNumber}
-                          </span>
-                          {ch.title ? (
-                            <span className="text-foreground">
-                              {" "}
-                              — {ch.title}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="font-meta text-xs text-muted-foreground">
-                          {ch.publishedAt
-                            ? new Date(ch.publishedAt).toLocaleDateString()
-                            : ""}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </section>
-
-            <CommentSection mangaId={manga.id} />
-
-            {/* Related */}
-            {related.length > 0 ? (
-              <section>
-                <h2 className="text-lg font-semibold text-foreground">
-                  You might also like
-                </h2>
-                <div className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-4">
-                  {related.map((m: PublicMangaCard) => (
-                    <MangaCard key={m.slug} manga={m} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-          </div>
-        </main>
-      </div>
+          ) : null}
+        </div>
+      </main>
       <SiteFooter />
     </div>
   );
@@ -379,30 +228,26 @@ function Stat({
   label,
   value,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   value: string;
 }) {
   return (
-    <div className="bg-card px-4 py-3">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        {icon}
-        <span className="font-meta text-xs uppercase tracking-widest">
-          {label}
-        </span>
-      </div>
-      <p className="mt-1 text-lg font-semibold text-foreground">{value}</p>
+    <div className="flex flex-col items-center gap-1 px-3 py-5 text-center">
+      <span className="text-muted-foreground">{icon}</span>
+      <strong className="text-lg">{value}</strong>
+      <span className="font-meta text-xs uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
     </div>
   );
 }
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-[110px_1fr] gap-3 border-b border-border py-2">
-      <dt className="font-meta text-xs uppercase tracking-widest text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="text-foreground">{value}</dd>
+    <div className="flex justify-between gap-4 border-b border-border py-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right capitalize">{value}</dd>
     </div>
   );
 }

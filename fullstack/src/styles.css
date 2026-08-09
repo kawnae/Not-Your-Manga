@@ -603,19 +603,6 @@
   --ring: color-mix(in srgb, var(--foreground) 35%, transparent);
 }
 
-/* Reader chrome uses deepest palette values; manga panels are unchanged */
-.reader-scope {
-  --background: var(--nym-deepest);
-  --foreground: var(--nym-dark-text);
-  --muted-foreground: var(--nym-dark-muted-text);
-  --border: var(--nym-dark-border);
-  --surface: var(--nym-dark-surface);
-  --card: var(--nym-dark-surface);
-  --popover: var(--nym-dark-elevated);
-  color: var(--foreground);
-  background-color: var(--background);
-}
-
 @layer base {
   * {
     border-color: var(--color-border);
@@ -702,6 +689,104 @@
     @apply bg-[var(--nym-light-background)] text-[var(--nym-deepest)] font-sans dark:bg-[var(--nym-dark-background)] dark:text-[var(--nym-dark-text)];
     min-height: 100%;
     overscroll-behavior: none;
+  }
+
+  /*
+   * Keep the cursor stable across nested text, icons and Radix primitives.
+   * Several interactive components render spans/SVGs inside a button-like
+   * root, while menu libraries default their items to `cursor-default`.
+   * Applying one semantic contract to the root and its descendants prevents
+   * the pointer from changing shape as it crosses those internal boundaries.
+   */
+  :is(
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    input:is(
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+      ):not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="menuitem"]:not([aria-disabled="true"]),
+    [role="menuitemcheckbox"]:not([aria-disabled="true"]),
+    [role="menuitemradio"]:not([aria-disabled="true"]),
+    [role="option"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="checkbox"]:not([aria-disabled="true"]),
+    [role="radio"]:not([aria-disabled="true"]),
+    [role="slider"]:not([aria-disabled="true"])
+  ),
+  :is(
+      a[href],
+      button:not(:disabled),
+      summary,
+      select:not(:disabled),
+      input:is(
+          [type="button"],
+          [type="submit"],
+          [type="reset"],
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="color"],
+          [type="file"]
+        ):not(:disabled),
+      [role="button"]:not([aria-disabled="true"]),
+      [role="menuitem"]:not([aria-disabled="true"]),
+      [role="menuitemcheckbox"]:not([aria-disabled="true"]),
+      [role="menuitemradio"]:not([aria-disabled="true"]),
+      [role="option"]:not([aria-disabled="true"]),
+      [role="tab"]:not([aria-disabled="true"]),
+      [role="checkbox"]:not([aria-disabled="true"]),
+      [role="radio"]:not([aria-disabled="true"]),
+      [role="slider"]:not([aria-disabled="true"])
+    )
+    * {
+    cursor: pointer !important;
+  }
+
+  :is(
+    input:not(
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+      ):not(:disabled),
+    textarea:not(:disabled),
+    [contenteditable="true"]
+  ) {
+    cursor: text !important;
+  }
+
+  :is(
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    textarea:disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ),
+  :is(
+      button:disabled,
+      select:disabled,
+      input:disabled,
+      textarea:disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    )
+    * {
+    cursor: not-allowed !important;
   }
 
   ::selection {

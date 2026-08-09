@@ -12,9 +12,8 @@ const alma = {
   id: "1",
   slug: "alma",
   title: "Alma",
-  coverUrl: "/media/covers/1",
+  coverUrl: "https://images.example.test/alma.jpg",
   author: "A. Writer",
-  latestChapterLabel: "Ch. 12",
 };
 
 const beta = {
@@ -23,16 +22,14 @@ const beta = {
   title: "Beta",
   coverUrl: null,
   author: "B. Author",
-  latestChapterLabel: null,
 };
 
 const gamma = {
   id: "3",
   slug: "gamma",
   title: "Gamma",
-  coverUrl: "/media/covers/3",
+  coverUrl: "https://images.example.test/gamma.jpg",
   author: "C. Creator",
-  latestChapterLabel: "Ch. 1",
 };
 
 describe("recent manga searches", () => {
@@ -73,7 +70,6 @@ describe("recent manga searches", () => {
           title: `Manga ${index}`,
           coverUrl: null,
           author: "Author",
-          latestChapterLabel: null,
         },
         index,
       );

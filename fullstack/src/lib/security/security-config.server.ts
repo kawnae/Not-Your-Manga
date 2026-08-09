@@ -136,13 +136,6 @@ export function getSupabaseOrigin(env: EnvLike = process.env): string | null {
   }
 }
 
-/** Exact R2 S3 API origin used for browser presigned PUTs. */
-export function getR2S3Origin(env: EnvLike = process.env): string | null {
-  const accountId = env.R2_ACCOUNT_ID?.trim();
-  if (!accountId) return null;
-  return `https://${accountId}.r2.cloudflarestorage.com`;
-}
-
 export function getAppOrigin(env: EnvLike = process.env): string | null {
   const raw = env.APP_URL ?? env.VITE_APP_URL;
   if (!raw) return null;

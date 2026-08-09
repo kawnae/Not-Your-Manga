@@ -49,7 +49,7 @@ export const Route = createFileRoute("/sign-in")({
       {
         name: "description",
         content:
-          "Sign in to NotYourManga to sync your library, bookmarks, and reading progress across devices.",
+          "Sign in to NotYourManga to sync your list, statuses, manual progress, ratings, and comments.",
       },
       { property: "og:title", content: "Sign in — NotYourManga" },
       {

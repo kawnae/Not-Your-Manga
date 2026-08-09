@@ -349,19 +349,19 @@ select extensions.lives_ok(
     on conflict do nothing;
 
     insert into public.manga (
-      id, slug, title, synopsis, author, artist, manga_type,
-      series_status, publication_status, published_at, created_by
+      id, source, external_id, slug, title, synopsis, authors, artists,
+      manga_type, series_status, created_by
     ) values (
       'c1111111-1111-4111-8111-111111111111',
+      'fixture',
+      'moderation-1',
       'mod-test-manga',
       'Mod Test Manga',
       'Synopsis',
-      'Author',
-      'Artist',
+      array['Author'],
+      array['Artist'],
       'manga',
       'ongoing',
-      'published',
-      now(),
       'b3333333-3333-4333-8333-333333333333'
     );
   $$,

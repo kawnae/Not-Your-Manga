@@ -26,7 +26,7 @@ import {
   writeRouteAccessCache,
 } from "@/lib/auth/route-access-cache";
 import { type RouteAccessSnapshot } from "@/lib/auth/route-access";
-import { NOINDEX_ROBOTS, toAbsolutePublicUrl } from "@/lib/seo/public-url";
+import { toAbsolutePublicUrl } from "@/lib/seo/public-url";
 import { getSsrNonceForRouter } from "@/lib/security/ssr-nonce-bridge";
 import { subscribeToSystemThemeChanges } from "@/lib/theme";
 

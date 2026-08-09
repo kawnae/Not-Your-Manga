@@ -1,165 +1,80 @@
 # Production release runbook
 
-Repository validation and production deployment are separate. Passing local checks does **not** mean the site is live.
+This runbook does not authorize a deployment, remote database mutation, provider agreement, or infrastructure deletion. Those require explicit reviewed operations.
 
-Current Worker: `app`  
-Current origin: `https://app.notyourmanga.workers.dev`
+## Release gates
 
-## 1. Pre-release checklist
+- [ ] Current provider terms have been reviewed for tracker use, caching/storage, artwork, attribution, limits, commercial status, and bulk collection.
+- [ ] The adapter is implemented, fixture-tested, documented, and listed in the production approved-provider allow-list.
+- [ ] Exact provider/API/image origins are reflected in CSP and privacy copy where required.
+- [ ] A current Supabase backup and rollback application version are available.
+- [ ] The forward migration and row-count/data-preservation review are approved.
+- [ ] No real R2 bucket/object deletion is bundled with the release.
 
-- [ ] Clean working tree on the reviewed commit
-- [ ] GitHub Actions CI green
-- [ ] `npm run release:check` passes locally
-- [ ] `npx supabase db reset` + `npm run db:test` pass locally
-- [ ] `npm run db:types` committed and current
-- [ ] `npm run preflight:production` passes with production env (no secret values printed)
-- [ ] `npm audit --omit=dev` reviewed
-- [ ] Hosted database backup completed — see [production-backup-restore.md](./production-backup-restore.md)
-- [ ] Remote migration state recorded (`npx supabase migration list --linked`)
-- [ ] Supabase dashboard: Site URL, redirect allow-list, Google provider
-- [ ] Turnstile hostnames include `app.notyourmanga.workers.dev`
-- [ ] R2 CORS and lifecycle reviewed
-- [ ] Administrator account exists with verified TOTP (AAL2)
+## Required validation
 
-## 2. Migration order (forward-only)
-
-Migrations are immutable. Never rewrite pushed history.
-
-Pending cleanup migration:
-
-`20260727080000_remove_legal_privacy_subsystem.sql`
-
-This **drops** Task 14 legal/privacy tables and functions. The deployed Worker must **no longer depend** on those objects before applying it remotely.
-
-Recommended sequence:
-
-1. Inspect `npx supabase migration list --linked`
-2. Deploy the Worker build that removed legal/privacy UI and server functions
-3. Apply pending migrations that the Worker requires (if any)
-4. Apply `20260727080000_remove_legal_privacy_subsystem.sql` only after the new Worker is live
-5. Re-run remote pgTAP tests if configured
-
-Do not blindly `db push` without confirming compatibility between the currently deployed Worker and pending SQL.
-
-## 3. Repository validation (local)
+From the repository root:
 
 ```bash
-npm run release:check
+npm install
 npx supabase db reset
-npx supabase db lint
-npm run db:test
 npm run db:types
-git diff --exit-code -- fullstack/src/types/database.generated.ts
+npm run db:test
+npm run db:lint
+npm run typecheck
+npm run lint
+npm test
+npm run format:check
+npm run build
+npm run deploy:dry-run
+npm run preflight:production
+npm run release:check
 ```
 
-From `fullstack/`:
+All must pass. The provider preflight requires `CATALOGUE_PROVIDER=myanimelist` and a server-only `MAL_CLIENT_ID`.
 
-```bash
-npm run cf:types
-npm run r2:check
-npx wrangler deploy --dry-run
-```
+## Configuration
 
-## 4. Production build
-
-Supply build-time public variables through the environment (never commit real values):
+Public build-time values:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `VITE_TURNSTILE_SITE_KEY`
-- `APP_URL=https://app.notyourmanga.workers.dev`
+- optional canonical `VITE_APP_URL`
 
-```bash
-npm run build
-```
+Server/Worker-only values:
 
-Confirm `.output/public` contains **no** `.map` files and passes the build secret scan (`npm run test` with `REQUIRE_BUILD_OUTPUT=1`).
+- `APP_URL`
+- `SUPABASE_SECRET_KEY`
+- `TURNSTILE_SITE_KEY`
+- `TURNSTILE_SECRET_KEY`
+- `TURNSTILE_HOSTNAMES`
+- `CSP_MODE=enforce`
+- `CATALOGUE_PROVIDER=myanimelist`
+- `MAL_CLIENT_ID`
 
-## 5. Worker deployment (manual)
+Never prefix MAL configuration or secrets with `VITE_`. The native `PROFILE_MEDIA_BUCKET` binding is declared in `wrangler.jsonc`; it requires no R2 access-key secrets.
 
-```bash
-cd fullstack
-npx wrangler deploy
-```
+## Database rollout
 
-Ensure Worker secrets and vars are set:
+1. Verify the target migration history and take a restorable backup.
+2. Apply `20260810090000_tracker_expansion.sql` and `20260810090500_profile_media_expansion.sql` while the legacy Worker remains deployed.
+3. Validate expansion row counts, migrated progress/lifetime totals, constraints, and legacy-app reads/writes. Do not run a command that automatically applies every pending migration if cutover is not authorised.
+4. In the cutover window, apply `20260810091000_tracker_application_cutover.sql`. It captures final legacy writes and intentionally makes the legacy Worker incompatible.
+5. Deploy the tracker Worker immediately, then validate internal manga UUIDs, five-status entries, ratings, comments/legacy labels, reports, sanctions, MAL discovery, and profile media.
+6. After the acceptance window, apply `20260810092000_reader_cleanup.sql` to remove disabled legacy tables.
+7. Inventory old R2 prefixes separately. Their deletion is not part of these migrations or the Worker release.
 
-| Name | Kind |
-| --- | --- |
-| `APP_URL` | var |
-| `CSP_MODE=enforce` | var |
-| `R2_ACCOUNT_ID` | var |
-| `R2_BUCKET_NAME=not-your-manga-media` | var |
-| `TURNSTILE_SITE_KEY` | var |
-| `TURNSTILE_HOSTNAMES` | var |
-| `SUPABASE_SECRET_KEY` | secret |
-| `R2_ACCESS_KEY_ID` | secret |
-| `R2_SECRET_ACCESS_KEY` | secret |
-| `TURNSTILE_SECRET_KEY` | secret |
-| `MEDIA_BUCKET` | R2 binding |
+Do not fuzzy-match legacy manga to provider records during SQL rollout. Reconciliation is a later deliberate process.
 
-## 6. Remote migration application (manual)
+## Application rollout
 
-```bash
-npx supabase db push --linked
-```
-
-Review the plan before confirming. Never push from CI.
-
-## 7. Post-deployment smoke tests
-
-Execute [production-smoke-test.md](./production-smoke-test.md) against production with disposable accounts where destructive actions are required.
-
-## 8. Observation period
-
-For at least 30–60 minutes after deploy:
-
-- Watch Cloudflare Worker error rates
-- Watch Supabase Auth and database logs
-- Spot-check `/healthz`, homepage, reader, and admin uploads
-- Confirm CSP reports show no legitimate blocked assets
-
-## 9. Launch approval
-
-Launch approval requires:
-
-1. Smoke tests complete
-2. No critical errors in logs
-3. Security and Performance Advisors reviewed
-4. Operator sign-off
+1. Build with reviewed public values.
+2. Run secret scan and Wrangler dry-run.
+3. Deploy through the approved Cloudflare process.
+4. Run [production-smoke-test.md](./production-smoke-test.md).
+5. Watch Worker, Supabase, provider, auth, tracker, and moderation error signals.
 
 ## Rollback
 
-### Worker rollback
-
-```bash
-cd fullstack
-npx wrangler deployments list
-npx wrangler rollback <DEPLOYMENT_ID>
-```
-
-Record the previous deployment id before every production deploy.
-
-### Environment rollback
-
-Restore prior Worker vars/secrets from secure operator notes if a bad configuration was introduced.
-
-### Database rollback
-
-- Prefer **forward-fix** migrations over destructive down migrations
-- Rolling the Worker back after a destructive SQL migration (such as `20260727080000`) may fail if the old Worker still expects removed tables
-- Decide per incident:
-  - **App rollback** when SQL unchanged and Worker regression is isolated
-  - **Forward-fix** when SQL already advanced
-
-### R2 safety
-
-Do not bulk-delete bucket objects during rollback unless orphaned objects are confirmed. Database restore alone does not restore bytes.
-
-### Emergency secret rotation
-
-Follow [production-backup-restore.md](./production-backup-restore.md#secrets-rotation-order).
-
-### Incident documentation
-
-Record timeline, deployment id, migration versions, request ids, and user impact. Update [data-breach-response.md](./data-breach-response.md) if personal data was involved.
+Before Stage 2, roll back the Worker normally because Stage 1 is additive. After Stage 2, the legacy Worker is no longer schema-compatible; rollback requires restoring the verified backup and matching legacy Worker in a controlled recovery process. Do not improvise reverse SQL. Preserve legacy R2 objects until the release is formally accepted.

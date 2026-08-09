@@ -109,7 +109,7 @@ Server verification requires `success`, matching `action`, and an allowed `hostn
 - Recovery password update (recovery AMR gated)
 - MFA challenge/verify
 - Logout
-- Admin catalogue / media mutations (AAL2 + CSRF)
+- Admin moderation, user-management, and security mutations (AAL2 + CSRF)
 
 ## F. CSP origins
 

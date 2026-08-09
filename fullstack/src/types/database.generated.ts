@@ -9,165 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      bookmarks: {
-        Row: {
-          created_at: string
-          manga_id: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          manga_id: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          manga_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bookmarks_manga_id_fkey"
-            columns: ["manga_id"]
-            isOneToOne: false
-            referencedRelation: "manga"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bookmarks_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      chapter_pages: {
-        Row: {
-          chapter_id: string
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          mime_type: string
-          page_number: number
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        Insert: {
-          chapter_id: string
-          checksum_sha256?: string | null
-          created_at?: string
-          etag?: string | null
-          file_name: string
-          file_size_bytes?: number | null
-          height?: number | null
-          id?: string
-          intent_expires_at?: string | null
-          mime_type: string
-          page_number: number
-          r2_object_key: string
-          updated_at?: string
-          upload_status: string
-          uploaded_by?: string | null
-          width?: number | null
-        }
-        Update: {
-          chapter_id?: string
-          checksum_sha256?: string | null
-          created_at?: string
-          etag?: string | null
-          file_name?: string
-          file_size_bytes?: number | null
-          height?: number | null
-          id?: string
-          intent_expires_at?: string | null
-          mime_type?: string
-          page_number?: number
-          r2_object_key?: string
-          updated_at?: string
-          upload_status?: string
-          uploaded_by?: string | null
-          width?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chapter_pages_chapter_id_fkey"
-            columns: ["chapter_id"]
-            isOneToOne: false
-            referencedRelation: "chapters"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "chapter_pages_uploaded_by_fkey"
-            columns: ["uploaded_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      chapters: {
-        Row: {
-          chapter_number: number
-          created_at: string
-          created_by: string | null
-          id: string
-          manga_id: string
-          publication_status: string
-          published_at: string | null
-          title: string | null
-          updated_at: string
-          volume_number: number | null
-        }
-        Insert: {
-          chapter_number: number
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          manga_id: string
-          publication_status?: string
-          published_at?: string | null
-          title?: string | null
-          updated_at?: string
-          volume_number?: number | null
-        }
-        Update: {
-          chapter_number?: number
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          manga_id?: string
-          publication_status?: string
-          published_at?: string | null
-          title?: string | null
-          updated_at?: string
-          volume_number?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chapters_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "chapters_manga_id_fkey"
-            columns: ["manga_id"]
-            isOneToOne: false
-            referencedRelation: "manga"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       comment_reports: {
         Row: {
           comment_id: string
@@ -238,13 +79,14 @@ export type Database = {
       comments: {
         Row: {
           body: string
-          chapter_id: string | null
           created_at: string
           deleted_at: string | null
           edited_at: string | null
           id: string
           is_spoiler: boolean
-          manga_id: string | null
+          legacy_chapter_number: number | null
+          legacy_chapter_title: string | null
+          manga_id: string
           moderated_at: string | null
           moderated_by: string | null
           moderation_reason: string | null
@@ -254,13 +96,14 @@ export type Database = {
         }
         Insert: {
           body: string
-          chapter_id?: string | null
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_spoiler?: boolean
-          manga_id?: string | null
+          legacy_chapter_number?: number | null
+          legacy_chapter_title?: string | null
+          manga_id: string
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_reason?: string | null
@@ -270,13 +113,14 @@ export type Database = {
         }
         Update: {
           body?: string
-          chapter_id?: string | null
           created_at?: string
           deleted_at?: string | null
           edited_at?: string | null
           id?: string
           is_spoiler?: boolean
-          manga_id?: string | null
+          legacy_chapter_number?: number | null
+          legacy_chapter_title?: string | null
+          manga_id?: string
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_reason?: string | null
@@ -285,13 +129,6 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "comments_chapter_id_fkey"
-            columns: ["chapter_id"]
-            isOneToOne: false
-            referencedRelation: "chapters"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "comments_manga_id_fkey"
             columns: ["manga_id"]
@@ -315,80 +152,128 @@ export type Database = {
           },
         ]
       }
-      genres: {
+      library_entries: {
         Row: {
+          completed_at: string | null
           created_at: string
-          id: number
-          name: string
-          slug: string
+          manga_id: string
+          progress_chapters: number
+          progress_chapters_high_water: number
+          progress_volumes: number
+          started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
         }
         Insert: {
+          completed_at?: string | null
           created_at?: string
-          id?: number
-          name: string
-          slug: string
+          manga_id: string
+          progress_chapters?: number
+          progress_chapters_high_water?: number
+          progress_volumes?: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
         }
         Update: {
+          completed_at?: string | null
           created_at?: string
-          id?: number
-          name?: string
-          slug?: string
+          manga_id?: string
+          progress_chapters?: number
+          progress_chapters_high_water?: number
+          progress_volumes?: number
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "library_entries_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "manga"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "library_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       manga: {
         Row: {
           alternative_titles: string[]
-          artist: string | null
-          author: string
+          artists: string[]
+          authors: string[]
+          cover_url: string | null
           created_at: string
           created_by: string | null
+          external_id: string | null
+          genre_names: string[]
           id: string
           manga_type: string
-          publication_status: string
-          published_at: string | null
+          metadata_synced_at: string | null
           release_year: number | null
-          serialization: string | null
           series_status: string
           slug: string
+          source: string
+          source_url: string | null
           synopsis: string
           title: string
+          total_chapters: number | null
+          total_volumes: number | null
           updated_at: string
         }
         Insert: {
           alternative_titles?: string[]
-          artist?: string | null
-          author: string
+          artists?: string[]
+          authors?: string[]
+          cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          external_id?: string | null
+          genre_names?: string[]
           id?: string
           manga_type: string
-          publication_status?: string
-          published_at?: string | null
+          metadata_synced_at?: string | null
           release_year?: number | null
-          serialization?: string | null
           series_status: string
           slug: string
+          source?: string
+          source_url?: string | null
           synopsis: string
           title: string
+          total_chapters?: number | null
+          total_volumes?: number | null
           updated_at?: string
         }
         Update: {
           alternative_titles?: string[]
-          artist?: string | null
-          author?: string
+          artists?: string[]
+          authors?: string[]
+          cover_url?: string | null
           created_at?: string
           created_by?: string | null
+          external_id?: string | null
+          genre_names?: string[]
           id?: string
           manga_type?: string
-          publication_status?: string
-          published_at?: string | null
+          metadata_synced_at?: string | null
           release_year?: number | null
-          serialization?: string | null
           series_status?: string
           slug?: string
+          source?: string
+          source_url?: string | null
           synopsis?: string
           title?: string
+          total_chapters?: number | null
+          total_volumes?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -401,136 +286,31 @@ export type Database = {
           },
         ]
       }
-      manga_covers: {
-        Row: {
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          is_active: boolean
-          manga_id: string
-          mime_type: string
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        Insert: {
-          checksum_sha256?: string | null
-          created_at?: string
-          etag?: string | null
-          file_name: string
-          file_size_bytes?: number | null
-          height?: number | null
-          id?: string
-          intent_expires_at?: string | null
-          is_active?: boolean
-          manga_id: string
-          mime_type: string
-          r2_object_key: string
-          updated_at?: string
-          upload_status: string
-          uploaded_by?: string | null
-          width?: number | null
-        }
-        Update: {
-          checksum_sha256?: string | null
-          created_at?: string
-          etag?: string | null
-          file_name?: string
-          file_size_bytes?: number | null
-          height?: number | null
-          id?: string
-          intent_expires_at?: string | null
-          is_active?: boolean
-          manga_id?: string
-          mime_type?: string
-          r2_object_key?: string
-          updated_at?: string
-          upload_status?: string
-          uploaded_by?: string | null
-          width?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "manga_covers_manga_id_fkey"
-            columns: ["manga_id"]
-            isOneToOne: false
-            referencedRelation: "manga"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "manga_covers_uploaded_by_fkey"
-            columns: ["uploaded_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      manga_genres: {
-        Row: {
-          genre_id: number
-          manga_id: string
-        }
-        Insert: {
-          genre_id: number
-          manga_id: string
-        }
-        Update: {
-          genre_id?: number
-          manga_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "manga_genres_genre_id_fkey"
-            columns: ["genre_id"]
-            isOneToOne: false
-            referencedRelation: "genres"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "manga_genres_manga_id_fkey"
-            columns: ["manga_id"]
-            isOneToOne: false
-            referencedRelation: "manga"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       manga_statistics: {
         Row: {
-          bookmark_count: number
           comment_count: number
           manga_id: string
-          published_chapter_count: number
           rating_average: number
           rating_count: number
+          tracked_count: number
           updated_at: string
           view_count: number
         }
         Insert: {
-          bookmark_count?: number
           comment_count?: number
           manga_id: string
-          published_chapter_count?: number
           rating_average?: number
           rating_count?: number
+          tracked_count?: number
           updated_at?: string
           view_count?: number
         }
         Update: {
-          bookmark_count?: number
           comment_count?: number
           manga_id?: string
-          published_chapter_count?: number
           rating_average?: number
           rating_count?: number
+          tracked_count?: number
           updated_at?: string
           view_count?: number
         }
@@ -618,6 +398,35 @@ export type Database = {
           },
         ]
       }
+      profile_media: {
+        Row: {
+          avatar_object_key: string | null
+          cover_object_key: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_object_key?: string | null
+          cover_object_key?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_object_key?: string | null
+          cover_object_key?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_media_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -678,75 +487,27 @@ export type Database = {
           },
         ]
       }
-      read_chapter_history: {
+      tracking_statistics: {
         Row: {
-          chapter_id: string
-          first_read_at: string
-          user_id: string
-        }
-        Insert: {
-          chapter_id: string
-          first_read_at?: string
-          user_id: string
-        }
-        Update: {
-          chapter_id?: string
-          first_read_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "read_chapter_history_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      reading_progress: {
-        Row: {
-          chapter_id: string
-          completed: boolean
-          completed_at: string | null
-          created_at: string
-          last_page_number: number
-          page_offset_ratio: number
+          chapters_read_lifetime: number
           updated_at: string
           user_id: string
         }
         Insert: {
-          chapter_id: string
-          completed?: boolean
-          completed_at?: string | null
-          created_at?: string
-          last_page_number: number
-          page_offset_ratio?: number
+          chapters_read_lifetime?: number
           updated_at?: string
           user_id: string
         }
         Update: {
-          chapter_id?: string
-          completed?: boolean
-          completed_at?: string | null
-          created_at?: string
-          last_page_number?: number
-          page_offset_ratio?: number
+          chapters_read_lifetime?: number
           updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "reading_progress_chapter_id_fkey"
-            columns: ["chapter_id"]
-            isOneToOne: false
-            referencedRelation: "chapters"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reading_progress_user_id_fkey"
+            foreignKeyName: "tracking_statistics_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -823,134 +584,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_activate_cover: {
-        Args: { p_cover_id: string }
-        Returns: {
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          is_active: boolean
-          manga_id: string
-          mime_type: string
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "manga_covers"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      admin_create_manga_with_genres: {
-        Args: {
-          p_alternative_titles: string[]
-          p_artist: string
-          p_author: string
-          p_genre_ids: number[]
-          p_manga_type: string
-          p_publication_status: string
-          p_published_at: string
-          p_release_year: number
-          p_serialization: string
-          p_series_status: string
-          p_slug: string
-          p_synopsis: string
-          p_title: string
-        }
-        Returns: string
-      }
-      admin_delete_chapter_safe: {
-        Args: { p_chapter_id: string }
-        Returns: Json
-      }
-      admin_delete_manga_safe: {
-        Args: { p_confirmation_title: string; p_manga_id: string }
-        Returns: Json
-      }
-      admin_finalize_chapter_page_upload: {
-        Args: {
-          p_checksum_sha256?: string
-          p_etag: string
-          p_file_size_bytes: number
-          p_final_object_key: string
-          p_height: number
-          p_page_id: string
-          p_width: number
-        }
-        Returns: {
-          chapter_id: string
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          mime_type: string
-          page_number: number
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "chapter_pages"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      admin_finalize_cover_upload: {
-        Args: {
-          p_activate?: boolean
-          p_checksum_sha256?: string
-          p_cover_id: string
-          p_etag: string
-          p_file_size_bytes: number
-          p_final_object_key: string
-          p_height: number
-          p_width: number
-        }
-        Returns: {
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          is_active: boolean
-          manga_id: string
-          mime_type: string
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "manga_covers"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      admin_mark_media_failed: {
-        Args: { p_id: string; p_kind: string }
-        Returns: undefined
-      }
       admin_moderate_comment: {
         Args: {
           p_action: string
@@ -960,98 +593,6 @@ export type Database = {
           p_request_id?: string
         }
         Returns: Json
-      }
-      admin_reorder_chapter_pages: {
-        Args: { p_chapter_id: string; p_ordered_page_ids: string[] }
-        Returns: {
-          chapter_id: string
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          mime_type: string
-          page_number: number
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "chapter_pages"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      admin_reserve_chapter_page_uploads: {
-        Args: {
-          p_chapter_id: string
-          p_intent_expires_at: string
-          p_pages: Json
-        }
-        Returns: {
-          chapter_id: string
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          mime_type: string
-          page_number: number
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "chapter_pages"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      admin_reserve_cover_upload: {
-        Args: {
-          p_claimed_bytes: number
-          p_file_name: string
-          p_intent_expires_at: string
-          p_manga_id: string
-          p_mime_type: string
-          p_r2_object_key: string
-        }
-        Returns: {
-          checksum_sha256: string | null
-          created_at: string
-          etag: string | null
-          file_name: string
-          file_size_bytes: number | null
-          height: number | null
-          id: string
-          intent_expires_at: string | null
-          is_active: boolean
-          manga_id: string
-          mime_type: string
-          r2_object_key: string
-          updated_at: string
-          upload_status: string
-          uploaded_by: string | null
-          width: number | null
-        }
-        SetofOptions: {
-          from: "*"
-          to: "manga_covers"
-          isOneToOne: true
-          isSetofReturn: false
-        }
       }
       admin_resolve_comment_report: {
         Args: {
@@ -1090,33 +631,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      admin_update_manga_with_genres: {
-        Args: {
-          p_alternative_titles: string[]
-          p_artist: string
-          p_author: string
-          p_genre_ids: number[]
-          p_manga_id: string
-          p_manga_type: string
-          p_publication_status: string
-          p_published_at: string
-          p_release_year: number
-          p_serialization: string
-          p_series_status: string
-          p_slug: string
-          p_synopsis: string
-          p_title: string
-        }
-        Returns: string
-      }
-      chapter_is_publicly_readable: {
-        Args: { p_chapter_id: string }
-        Returns: boolean
-      }
-      comment_parent_manga_id: {
-        Args: { p_chapter_id: string; p_manga_id: string }
-        Returns: string
-      }
       get_own_community_access: {
         Args: never
         Returns: {
@@ -1128,20 +642,15 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_admin_aal2: { Args: never; Returns: boolean }
       is_reserved_username: { Args: { candidate: string }; Returns: boolean }
-      manga_is_published: { Args: { p_manga_id: string }; Returns: boolean }
-      refresh_manga_bookmark_stats: {
-        Args: { p_manga_id: string }
-        Returns: undefined
-      }
       refresh_manga_comment_stats: {
         Args: { p_manga_id: string }
         Returns: undefined
       }
-      refresh_manga_published_chapter_stats: {
+      refresh_manga_rating_stats: {
         Args: { p_manga_id: string }
         Returns: undefined
       }
-      refresh_manga_rating_stats: {
+      refresh_manga_tracked_stats: {
         Args: { p_manga_id: string }
         Returns: undefined
       }

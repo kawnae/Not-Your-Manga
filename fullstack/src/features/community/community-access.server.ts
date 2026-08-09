@@ -2,7 +2,7 @@
  * Community access helpers.
  *
  * - requireCommunityAccess: must not be banned or actively suspended
- *   (comments, reports, ratings, bookmarks, reading progress writes).
+ *   (comments, reports, ratings, list status, and manual progress writes).
  * - requireActiveUser: must not be banned.
  */
 

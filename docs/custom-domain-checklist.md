@@ -9,7 +9,7 @@ Do not change these until a custom domain is purchased and DNS is ready. Update 
 - [ ] Worker custom domain or route for the new hostname
 - [ ] `APP_URL` Worker var
 - [ ] `TURNSTILE_HOSTNAMES` Worker var
-- [ ] R2 CORS allowed origins for admin presigned uploads
+- [ ] Approved catalogue API/image origins and attribution requirements reviewed
 - [ ] WAF / rate-limit host conditions
 - [ ] Uptime monitors
 
@@ -44,6 +44,6 @@ Do not change these until a custom domain is purchased and DNS is ready. Update 
 1. `npm run preflight:production` with production secrets
 2. Email sign-in and OAuth
 3. Admin AAL2 access
-4. Cover/chapter upload finalize
-5. Public reader and media routes
+4. Provider search, browse, and approved cover origins
+5. Public discovery, manga detail, and tracker sign-in flow
 6. `/robots.txt` and `/sitemap.xml`

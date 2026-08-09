@@ -64,11 +64,10 @@ export function LibraryHistoryTab({
     return (
       <div className="px-6 py-14 text-center">
         <p className="text-sm font-medium text-foreground">
-          No reading history
+          No tracking history
         </p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-          Open a chapter from your library and your recent reads will show up
-          here.
+          Changes to statuses and progress in your list will show up here.
         </p>
       </div>
     );
