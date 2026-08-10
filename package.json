@@ -22,6 +22,6 @@
     "release:check": "node scripts/release-check.mjs"
   },
   "devDependencies": {
-    "supabase": "2.109.1"
+    "supabase": "2.111.0"
   }
 }
